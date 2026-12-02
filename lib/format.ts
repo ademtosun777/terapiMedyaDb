@@ -64,8 +64,11 @@ export const ROLE_COLOR: Record<string, string> = {
 /** Per-page pastel tints (menu hover, table headers), Bondlio style. */
 export const TINT = {
   dashboard: '#fde7dc',
+  customers: '#f7ede4',
+  orders: '#d9d3f1',
+  payments: '#caf3dd',
   ads: '#E8F0FE',
-  billing: '#caf3dd',
+  billing: '#fdf1c7',
   users: '#eceaf0',
   profile: '#f7ede4',
 }

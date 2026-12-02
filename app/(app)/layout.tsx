@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
+import { Building2, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, ROLE_LABEL, TINT } from '@/lib/format'
@@ -15,6 +15,9 @@ const MENU: { title: string; items: Item[] }[] = [
   { title: 'Çalışma', items: [
     { href: '/', label: 'Genel Bakış', icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/reklam', label: 'Reklamcı Paneli', icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+  ] },
+  { title: 'Kişiler', items: [
+    { href: '/musteriler', label: 'Müşteriler', icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
   ] },
   { title: 'Para', items: [
     { href: '/borclandir', label: 'Aylık Borçlandır', icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },

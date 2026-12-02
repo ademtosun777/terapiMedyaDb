@@ -91,6 +91,38 @@ try {
   await as(ids.reklamci);
   r = await tryQ(`update ad_spends set spend = 1 where subscription_id = $1 and period = $2 returning spend`, [own, P]);
   check('reklamcı cannot change a billed spend', !!r.error || r.rows.length === 0, r.error ?? 'no rows updated');
+
+  // Payments (Tahsilat ekle on the customer card)
+  const co = (await c.query(`select id from companies where name = 'Akdeniz Dental'`)).rows[0].id;
+  r = await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount) values ($1, 2, current_date, 'TRY', 1000)`, [co]);
+  check('reklamcı cannot enter a payment', !!r.error, r.error);
+  await as(ids.user);
+  r = await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount) values ($1, 2, current_date, 'TRY', 1000)`, [co]);
+  check('user cannot enter a payment', !!r.error, r.error);
+  r = await tryQ(`select count(*)::int n from companies_overview()`);
+  check('user sees the customer list', !r.error && r.rows[0].n > 300, r.error ?? r.rows[0].n);
+
+  await as(ids.muhasebe);
+  const before = (await c.query(`select coalesce(sum(remaining),0) s from order_balances where company_id = $1`, [co])).rows[0].s;
+  const oldest = (await c.query(
+    `select o.id, b.remaining from orders o join order_balances b on b.order_id = o.id
+     where o.company_id = $1 and b.remaining > 0 order by o.due_date_effective, o.id limit 1`, [co])).rows[0];
+  r = await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount, notes)
+                  values ($1, 2, current_date, 'TRY', 100000, 'test') returning id, entity_id, created_by`, [co]);
+  check('muhasebe enters a payment', !r.error, r.error ?? `entity ${r.rows?.[0]?.entity_id}`);
+  const pid = r.rows?.[0]?.id;
+  check('payment remembers who entered it', r.rows?.[0]?.created_by === ids.muhasebe);
+  r = await tryQ(`select order_id, amount from payment_allocations where payment_id = $1 order by amount desc`, [pid]);
+  check('payment goes to the oldest open order first', r.rows.some(x => x.order_id === oldest.id), `${r.rows.length} orders`);
+  const after = (await c.query(`select coalesce(sum(remaining),0) s from order_balances where company_id = $1`, [co])).rows[0].s;
+  check('customer balance drops by the payment', Math.abs(Number(before) - Number(after) - 100000) < 0.01, `${before} → ${after}`);
+  r = await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount, auto_allocate)
+                  values ($1, 5, current_date, 'USD', 50, false) returning fx_rate, entity_id`, [co]);
+  check('USD payment gets a rate, Dubai account → Global entity', !r.error && Number(r.rows[0].fx_rate) > 1 && r.rows[0].entity_id === 2,
+    r.error ?? `rate ${r.rows[0].fx_rate}`);
+  r = await tryQ(`select company_statement($1)->'balances' b`, [co]);
+  check('cari kart shows the USD advance', !r.error && r.rows[0].b.some(x => x.currency === 'USD' && Number(x.advance) === 50),
+    r.error ?? JSON.stringify(r.rows[0].b.map(x => [x.currency, x.advance])));
 } finally {
   await c.query('rollback');
   await c.end();

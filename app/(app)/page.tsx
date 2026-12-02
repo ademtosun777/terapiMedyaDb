@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/me'
@@ -105,7 +106,7 @@ export default function Dashboard() {
                     {data.debtors.map(d => (
                       <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline">
                         <td className="px-4 py-2">
-                          <p className="font-medium">{d.name}</p>
+                          <Link href={`/musteriler/${d.id}`} className="font-semibold hover:text-brand">{d.name}</Link>
                           <p className="text-xs text-muted">{d.orders} sipariş · en eski vade {new Date(d.oldest_due).toLocaleDateString('tr-TR')}</p>
                         </td>
                         <td className="px-4 py-2 text-right tabular font-medium">{money(d.amount, d.currency)}</td>
