@@ -24,7 +24,8 @@ Her **gider** ve her **tahsilat** bir hesaba bağlanır.
 
 | Hesap | Tür | Varsayılan para birimi |
 |---|---|---|
-| Terapi-Cash | Kasa | TRY |
+| Terapi-Ankara | Kasa (Terapi Cash) | TRY |
+| Terapi-Antalya | Kasa (Terapi Cash) | TRY |
 | Terapi-INGBank | Banka | TRY |
 | Terapi-YapıKredi | Banka | TRY |
 | Terapi-QNB | Banka | TRY |
@@ -40,7 +41,7 @@ Böylece her hesabın bakiyesi ve hareket dökümü görülebilir. Hesaplar aras
 
 | Şirket | Ülke | Hesapları |
 |---|---|---|
-| Terapi Medya (TR) | Türkiye | Cash, INGBank, YapıKredi, QNB, Adem-Personal, Tolga-Personal |
+| Terapi Medya (TR) | Türkiye | Ankara, Antalya (Terapi Cash), INGBank, YapıKredi, QNB, Adem-Personal, Tolga-Personal |
 | Terapi Media Global | BAE (Dubai) | Terapi-Dubai |
 
 Her hesap bir şirkete bağlıdır. Her sipariş, tahsilat ve gider de bir şirkete bağlanır, böylece ciro/gider/kâr hem şirket bazında hem toplam olarak görülür. Tahsilat ve giderde şirket, seçilen hesaptan otomatik gelir.
@@ -137,7 +138,13 @@ KDV oranı fatura tipinden otomatik gelir. Abonelikte varsayılan fatura tipi tu
 
 ## 7. Döviz kurları
 
-Her işlem kendi tarihindeki kurla saklanır (`fx_rate`). Kurlar günlük olarak TCMB'den çekilir. TRY raporları geçmişte doğru kalır.
+Her işlem kendi tarihindeki kurla saklanır (`fx_rate`). TRY raporları geçmişte doğru kalır.
+
+- Kaynak: TCMB günlük kur dosyası, **döviz alış** (ForexBuying). USD, EUR, GBP, AED, CAD, AUD, CHF.
+- TCMB sadece iş günleri yayınlar; hafta sonu ve tatilde bir önceki iş gününün kuru kullanılır.
+- Günlük güncelleme: Genel Bakış'taki kur kartı, admin ya da muhasebe açtığında o günün kuru yoksa TCMB'den çeker (`POST /api/rates`). Kartta "Güncelle" düğmesi de var.
+- Geçmiş: `node scripts/rates/tcmb.ts 2025-01-01` ile istenen tarihten itibaren yüklenir (tekrar çalıştırılabilir).
+- Sheets'ten gelen eski kayıtlar kendi kurlarıyla kalır; TCMB kuru sadece yeni girilen dövizli kayıtlara uygulanır.
 
 ## 8. Raporlar
 

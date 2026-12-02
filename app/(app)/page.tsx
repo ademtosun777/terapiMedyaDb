@@ -9,6 +9,7 @@ import { useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money, periodOf } from '@/lib/format'
 import { Card, Empty, PageHeader, PeriodPicker, Stat, field } from '@/components/ui'
+import { RatesCard } from '@/components/RatesCard'
 
 // Charts are left out on purpose for now; they will be designed later around the real data.
 
@@ -77,6 +78,8 @@ export default function Dashboard() {
             <Stat label={tx('Açık alacak', 'Receivables')} value={m(receivableTry)} tone="red"
               hint={tx(`Vadesi geçen ${m(data.overdue_try)}`, `Overdue ${m(data.overdue_try)}`)} />
           </div>
+
+          <div className="max-w-3xl mb-4"><RatesCard /></div>
 
           <Card title={tx('En yüksek açık alacaklar', 'Largest open receivables')} tint={TINT.dashboard}
             icon={<AlertTriangle size={16} color="#E8673A" />} className="max-w-3xl">

@@ -188,7 +188,7 @@ try {
   r = await tryQ(`delete from expenses where id = $1 returning id`, [exp]);
   check('admin deletes an expense', !r.error && r.rows.length === 1, r.error);
 
-  // Accounts (Kasa & Hesaplar). Account 1 = Terapi-Cash (TRY), 3 = YapıKredi (TRY), 5 = Dubai (AED).
+  // Accounts (Kasa & Hesaplar). Account 1 = Terapi-Ankara (cash, TRY), 3 = YapıKredi (TRY), 5 = Dubai (AED).
   const bal = async id => Number((await c.query(`select balance from account_balances() where id = $1`, [id])).rows[0].balance);
   await as(ids.muhasebe);
   r = await tryQ(`update accounts set opening_balance = 1000, opening_date = current_date - 10 where id = 1`);
@@ -217,7 +217,7 @@ try {
   r = await tryQ(`insert into account_transfers (from_account, to_account, transfer_date, amount) values (1, 3, current_date, 5)`);
   check('user cannot make a transfer', !!r.error, r.error);
   r = await tryQ(`select count(*)::int n from account_balances()`);
-  check('user sees the account balances', !r.error && r.rows[0].n === 7, r.error ?? r.rows[0].n);
+  check('user sees the account balances', !r.error && r.rows[0].n === 8, r.error ?? r.rows[0].n);
 } finally {
   await c.query('rollback');
   await c.end();

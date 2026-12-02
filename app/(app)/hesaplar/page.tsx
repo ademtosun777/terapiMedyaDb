@@ -10,7 +10,7 @@ import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, THead, fi
 
 type Account = {
   id: number; name: string; kind: 'cash' | 'bank' | 'personal'; currency: string; entity_id: number; entity: string
-  active: boolean; opening_balance: number; opening_date: string | null; total_in: number; total_out: number
+  active: boolean; group_name: string | null; opening_balance: number; opening_date: string | null; total_in: number; total_out: number
   balance: number; other_currency_count: number; last_movement: string | null
 }
 type Movement = {
@@ -90,11 +90,24 @@ export default function AccountsPage() {
         </Notice></div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 mb-3">
-        {accounts.map(a => {
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3 mb-3">
+        {accounts.flatMap((a, i) => {
+          // A group (e.g. Terapi Cash = Ankara + Antalya) gets a total card before its first account.
+          const groupStart = a.group_name && accounts[i - 1]?.group_name !== a.group_name
+          const members = groupStart ? accounts.filter(x => x.group_name === a.group_name && x.currency === a.currency) : []
+          const groupCard = groupStart ? [(
+            <div key={`g-${a.group_name}`} className="rounded-2xl p-3 border border-line" style={{ background: TINT.accounts }}>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/70"><Wallet size={14} /></span>
+                <span className="text-xs font-semibold truncate flex-1">{a.group_name}</span>
+              </div>
+              <p className="text-lg font-bold mt-2 tabular">{money(members.reduce((s, x) => s + Number(x.balance), 0), a.currency)}</p>
+              <p className="text-[11px] text-muted">{tx('Toplam', 'Total')} · {members.map(x => x.name.replace(/^Terapi-/, '')).join(' + ')}</p>
+            </div>
+          )] : []
           const Icon = ICON[a.kind]
           const on = a.id === selected
-          return (
+          const card = (
             <button key={a.id} onClick={() => { if (a.id !== selected) { setMovements(null); setSelected(a.id) } }}
               className="text-left bg-white rounded-2xl p-3 border transition-all"
               style={{ borderColor: on ? '#E8673A' : '#ede9e3', boxShadow: on ? '0 0 0 1px #E8673A' : undefined, opacity: a.active ? 1 : 0.5 }}>
@@ -107,6 +120,7 @@ export default function AccountsPage() {
                 {a.opening_date ? '' : <> · <span className="text-amber-600">{tx('açılış yok', 'no opening')}</span></>}</p>
             </button>
           )
+          return [...groupCard, card]
         })}
       </div>
       {Object.keys(totals).length > 0 && (

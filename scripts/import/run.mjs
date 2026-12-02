@@ -56,7 +56,7 @@ try {
   await q('delete from lookups');
   await q("select setval(pg_get_serial_sequence('lookups','id'), 1, false)");
   const kept = await one('select (select count(*) from entities) e, (select count(*) from accounts) a');
-  if (Number(kept.e) !== 2 || Number(kept.a) !== 7) throw new Error(`Entities/accounts missing: ${kept.e} entities, ${kept.a} accounts`);
+  if (Number(kept.e) !== 2 || Number(kept.a) !== 8) throw new Error(`Entities/accounts missing: ${kept.e} entities, ${kept.a} accounts`);
 
   // ───────────── 1. Lookups ─────────────
   const lk = { country: new Map(), city: new Map(), sector: new Map(), department: new Map(),

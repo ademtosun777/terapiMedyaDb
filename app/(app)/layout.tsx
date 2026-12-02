@@ -78,7 +78,8 @@ function Shell({ children }: { children: React.ReactNode }) {
           zIndex: isMobile ? 30 : 'auto',
           overflow: 'hidden',
         }}>
-        <div className="flex items-center justify-center px-4 py-4 flex-shrink-0 border-b border-line" style={{ minHeight: 73 }}>
+        {/* Same height as the header (68 px + 1 px border) so the two bottom lines meet. */}
+        <div className={`flex items-center justify-center flex-shrink-0 border-b border-line ${sidebarOpen ? 'px-4' : 'px-0'}`} style={{ height: 69 }}>
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
             ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={200} height={50} className="h-10 w-auto" />
