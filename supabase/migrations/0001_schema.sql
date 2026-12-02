@@ -1,13 +1,52 @@
 -- Terapi App 2026 — initial schema (DRAFT, not applied yet)
 -- See docs/TASARIM.md for the business rules behind these tables.
 
+-- ───────────────────────── Lookups (one table, like Bondlio / SMT) ─────────────────────────
+-- Every simple list lives here, told apart by `type`. Children point to their parent:
+--   country                         (code = ISO2)
+--   city              -> country    (is_capital marks the capital)
+--   sector
+--   department
+--   expense_type
+--   expense_category  -> expense_type
+create table lookups (
+  id          serial primary key,
+  type        text not null check (type in ('country','city','sector','department',
+                                            'expense_type','expense_category')),
+  parent_id   int references lookups(id) on delete restrict,
+  name        text not null,              -- Turkish name, shown in the app
+  name_en     text,
+  code        text,                       -- ISO2 for countries
+  is_capital  boolean not null default false,
+  sort_order  int not null default 0,
+  active      boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+create unique index lookups_type_name_parent_uq on lookups (type, name, coalesce(parent_id, 0));
+create index lookups_type_idx   on lookups (type, sort_order);
+create index lookups_parent_idx on lookups (parent_id);
+
+-- A city must sit under a country, an expense category under an expense type.
+create or replace function lookups_check_parent() returns trigger
+language plpgsql as $$
+declare v_parent_type text;
+begin
+  select type into v_parent_type from lookups where id = new.parent_id;
+  if new.type = 'city' and v_parent_type is distinct from 'country' then
+    raise exception 'A city must belong to a country';
+  elsif new.type = 'expense_category' and v_parent_type is distinct from 'expense_type' then
+    raise exception 'An expense category must belong to an expense type';
+  elsif new.type not in ('city','expense_category') and new.parent_id is not null then
+    raise exception 'Lookup type % has no parent', new.type;
+  end if;
+  return new;
+end $$;
+
+create trigger lookups_parent_check before insert or update on lookups
+  for each row execute function lookups_check_parent();
+
 -- ───────────────────────── Roles & people ─────────────────────────
 create type app_role as enum ('admin', 'muhasebe', 'reklamci', 'user');
-
-create table departments (
-  id   serial primary key,
-  name text not null unique
-);
 
 create table team_members (
   id            serial primary key,
@@ -17,7 +56,7 @@ create table team_members (
   phone         text,
   email         text,
   address       text,
-  department_id int references departments(id),
+  department_id int references lookups(id),   -- type 'department'
   start_date    date,
   end_date      date,
   active        boolean not null default true,
@@ -32,27 +71,8 @@ create table profiles (
   created_at     timestamptz not null default now()
 );
 
--- ───────────────────────── Lookups ─────────────────────────
-create table countries (
-  id      serial primary key,
-  iso2    char(2) unique,
-  name_tr text not null unique,
-  name_en text not null
-);
-
-create table cities (
-  id         serial primary key,
-  country_id int not null references countries(id),
-  name       text not null,
-  is_capital boolean not null default false,
-  unique (country_id, name)
-);
-
-create table sectors (
-  id   serial primary key,
-  name text not null unique
-);
-
+-- ───────────────────────── Currencies, FX, services ─────────────────────────
+-- Kept as own tables: currency code is the key used everywhere, services carry pricing rules.
 create table currencies (
   code   char(3) primary key,   -- TRY, USD, EUR, GBP, AED, CAD, AUD, CHF
   symbol text not null
@@ -81,9 +101,9 @@ create table companies (
   id         serial primary key,
   legacy_cid int unique,                 -- Customers.ID / CID in the sheets
   name       text not null,
-  sector_id  int references sectors(id),
-  country_id int references countries(id),
-  city_id    int references cities(id),
+  sector_id  int references lookups(id),   -- type 'sector'
+  country_id int references lookups(id),   -- type 'country'
+  city_id    int references lookups(id),   -- type 'city', under country_id
   since      date,
   website    text,
   notes      text,                       -- referral source etc.
@@ -110,7 +130,7 @@ create table company_contacts (
 create table entities (
   id         serial primary key,
   name       text not null unique,
-  country_id int references countries(id),
+  country_id int references lookups(id),   -- type 'country'
   currency   char(3) not null references currencies(code)   -- reporting currency
 );
 
@@ -276,21 +296,11 @@ create trigger payments_entity before insert or update of account_id on payments
   for each row execute function set_entity_from_account();
 
 -- ───────────────────────── Expenses ─────────────────────────
-create table expense_types (
-  id   serial primary key,
-  name text not null unique             -- Personel Giderleri, Vergi / Noter / Banka, ...
-);
-
-create table expense_categories (
-  id      serial primary key,
-  name    text not null unique,         -- Maaş, Kira, Vergi Ödemesi, ...
-  type_id int not null references expense_types(id)
-);
-
+-- Expense types (Personel Giderleri, ...) and categories (Maaş, Kira, ...) are in lookups.
 create table expenses (
   id           serial primary key,
   legacy_id    int,                     -- not unique: the sheet has duplicate IDs
-  category_id  int not null references expense_categories(id),
+  category_id  int not null references lookups(id),   -- type 'expense_category'
   account_id   int not null references accounts(id),
   entity_id    int not null references entities(id),   -- filled from account by trigger
   expense_date date not null,

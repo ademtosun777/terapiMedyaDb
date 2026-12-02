@@ -49,10 +49,21 @@ Her hesap bir şirkete bağlıdır. Her sipariş, tahsilat ve gider de bir şirk
 
 ## 3. Lookup'lar: ülke → şehir
 
-- `countries`: ad (TR/EN), ISO kodu, başkent. Dünyadaki bütün ülkeler, en azından başkentleriyle yüklenir.
-- `cities`: her şehir bir ülkeye bağlı. Türkiye'nin 81 ili + mevcut verideki bütün şehirler (Dubai, London, Zurich, Girne…) yüklenir.
+Bondlio ve SMT'deki gibi **tek bir `lookups` tablosu** (TLookUps'ın karşılığı). Her kaydın bir `type`'ı var, alt kayıtlar `parent_id` ile üstüne bağlanır:
+
+| type | Üstü | Örnek |
+|---|---|---|
+| country | — | Türkiye (TR), Birleşik Arap Emirlikleri (AE) |
+| city | country | Antalya → Türkiye, Dubai → BAE |
+| sector | — | Ağız ve Diş Sağlığı, Saç Ekimi |
+| department | — | SEO, SM Ads Management |
+| expense_type | — | Personel Giderleri, Fatura Ödemeleri |
+| expense_category | expense_type | Maaş → Personel Giderleri |
+
+- Dünyadaki bütün ülkeler en azından başkentleriyle (`is_capital`) yüklenir. Türkiye'nin 81 ili + mevcut verideki şehirler (Dubai, London, Zurich, Girne…) eklenir.
 - Müşteri kartında önce ülke seçilir, şehir listesi o ülkeye göre gelir.
-- Sektör, departman, hizmet, gider türü, para birimi de ayrı tablolar olur (TLookUps'ın karşılığı).
+- Veritabanı, şehrin bir ülkeye ve gider kaleminin bir gider türüne bağlı olmasını zorunlu tutar.
+- Para birimleri ve hizmetler kendi tablolarında kalır (para birimi kodu her yerde anahtar; hizmetlerin fiyat/KDV kuralları var).
 
 ---
 
