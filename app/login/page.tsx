@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { useLang } from '@/lib/i18n'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -10,6 +11,7 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const { lang, setLang, tx } = useLang()
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -17,7 +19,7 @@ export default function LoginPage() {
     setError('')
     const { error } = await createClient().auth.signInWithPassword({ email, password })
     if (error) {
-      setError('E-posta veya şifre hatalı.')
+      setError(tx('E-posta veya şifre hatalı.', 'Wrong e-mail or password.'))
       setLoading(false)
       return
     }
@@ -29,19 +31,27 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-bg">
-      <div className="bg-white rounded-2xl shadow-sm w-full max-w-md p-8 border border-line">
+      <div className="bg-white rounded-2xl shadow-sm w-full max-w-md p-8 border border-line relative">
+        <div className="absolute top-4 right-4 flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
+          {(['tr', 'en'] as const).map(l => (
+            <button key={l} type="button" onClick={() => setLang(l)} className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+              style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <div className="flex justify-center mb-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" width={277} height={200} className="h-40 w-auto py-2" />
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block">
-            <span className="block text-xs font-semibold mb-1.5">E-posta</span>
+            <span className="block text-xs font-semibold mb-1.5">{tx('E-posta', 'E-mail')}</span>
             <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}
               placeholder="ornek@terapimedya.com" className={input} />
           </label>
           <label className="block">
-            <span className="block text-xs font-semibold mb-1.5">Şifre</span>
+            <span className="block text-xs font-semibold mb-1.5">{tx('Şifre', 'Password')}</span>
             <input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
               placeholder="••••••••" className={input} />
           </label>
@@ -50,7 +60,7 @@ export default function LoginPage() {
           )}
           <button type="submit" disabled={loading}
             className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-brand hover:opacity-90 transition-opacity disabled:opacity-50">
-            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
+            {loading ? tx('Giriş yapılıyor...', 'Signing in...') : tx('Giriş Yap', 'Sign in')}
           </button>
         </form>
       </div>

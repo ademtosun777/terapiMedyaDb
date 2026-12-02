@@ -1,4 +1,7 @@
-// Turkish number, money and month formatting used across the screens.
+// Number, money and month formatting used across the screens.
+// Money is written the Turkish way (1.234,56) in both languages, as in Bondlio.
+
+import type { Lang } from '@/lib/i18n'
 
 const nf = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 })
@@ -29,12 +32,15 @@ export function parseAmount(s: string): number | null {
   return Number.isFinite(n) ? n : NaN
 }
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+const MONTHS = {
+  tr: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+}
 
-/** '2026-11-01' → 'Kasım 2026' */
-export function monthLabel(period: string) {
+/** '2026-11-01' → 'Kasım 2026' / 'November 2026' */
+export function monthLabel(period: string, lang: Lang = 'tr') {
   const [y, m] = period.split('-').map(Number)
-  return `${MONTHS[m - 1]} ${y}`
+  return `${MONTHS[lang][m - 1]} ${y}`
 }
 
 /** First day of the month, as 'YYYY-MM-01'. offset -1 = previous month. */
@@ -48,13 +54,18 @@ export function shiftPeriod(period: string, offset: number) {
   return periodOf(new Date(y, m - 1, 1), offset)
 }
 
-export const INVOICE_LABEL: Record<string, string> = {
-  faturali: 'Faturalı %20', tevkifatli: 'Tevkifatlı %14', faturasiz: 'Faturasız',
+const INVOICE: Record<string, [string, string]> = {
+  faturali: ['Faturalı %20', 'Invoiced 20%'],
+  tevkifatli: ['Tevkifatlı %14', 'Withholding 14%'],
+  faturasiz: ['Faturasız', 'No invoice'],
 }
+export const invoiceLabel = (type: string, lang: Lang) => INVOICE[type]?.[lang === 'en' ? 1 : 0] ?? type
 
-export const ROLE_LABEL: Record<string, string> = {
-  admin: 'Admin', muhasebe: 'Muhasebe', reklamci: 'Reklamcı', user: 'Kullanıcı',
+const ROLES: Record<string, [string, string]> = {
+  admin: ['Admin', 'Admin'], muhasebe: ['Muhasebe', 'Accounting'], reklamci: ['Reklamcı', 'Ads specialist'], user: ['Kullanıcı', 'User'],
 }
+export const ROLE_KEYS = Object.keys(ROLES)
+export const roleLabel = (role: string, lang: Lang) => ROLES[role]?.[lang === 'en' ? 1 : 0] ?? role
 
 /** Role colours, like Bondlio's header badge. */
 export const ROLE_COLOR: Record<string, string> = {

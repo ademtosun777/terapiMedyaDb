@@ -1,41 +1,43 @@
 'use client'
 
 import { useState } from 'react'
-import { UserRound, KeyRound } from 'lucide-react'
+import { UserRound, KeyRound, Languages } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/me'
-import { ROLE_COLOR, ROLE_LABEL } from '@/lib/format'
+import { useLang } from '@/lib/i18n'
+import { ROLE_COLOR, roleLabel } from '@/lib/format'
 import { Button, Card, Notice, PageHeader, field } from '@/components/ui'
 
 export default function ProfilePage() {
   const { me } = useMe()
+  const { lang, setLang, tx } = useLang()
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
 
   async function changePassword() {
-    if (pw.length < 8) return setMsg({ tone: 'red', text: 'Şifre en az 8 karakter olmalı.' })
-    if (pw !== pw2) return setMsg({ tone: 'red', text: 'Şifreler aynı değil.' })
+    if (pw.length < 8) return setMsg({ tone: 'red', text: tx('Şifre en az 8 karakter olmalı.', 'Password must be at least 8 characters.') })
+    if (pw !== pw2) return setMsg({ tone: 'red', text: tx('Şifreler aynı değil.', 'Passwords do not match.') })
     setSaving(true)
     const { error } = await createClient().auth.updateUser({ password: pw })
     setSaving(false)
     if (error) return setMsg({ tone: 'red', text: error.message })
     setPw(''); setPw2('')
-    setMsg({ tone: 'green', text: 'Şifreniz değiştirildi.' })
+    setMsg({ tone: 'green', text: tx('Şifreniz değiştirildi.', 'Your password has been changed.') })
   }
 
   const rows: [string, React.ReactNode][] = [
-    ['Ad soyad', me?.fullName],
-    ['E-posta', me?.email],
-    ['Rol', me?.role && <span style={{ color: ROLE_COLOR[me.role] }}>{ROLE_LABEL[me.role]}</span>],
+    [tx('Ad soyad', 'Full name'), me?.fullName],
+    [tx('E-posta', 'E-mail'), me?.email],
+    [tx('Rol', 'Role'), me?.role && <span style={{ color: ROLE_COLOR[me.role] }}>{roleLabel(me.role, lang)}</span>],
   ]
 
   return (
     <div className="space-y-4 max-w-xl">
-      <PageHeader title="Profilim" />
+      <PageHeader title={tx('Profilim', 'My profile')} />
 
-      <Card title="Hesap bilgileri" icon={<UserRound size={16} color="#E8673A" />}>
+      <Card title={tx('Hesap bilgileri', 'Account details')} icon={<UserRound size={16} color="#E8673A" />}>
         <div className="divide-y divide-line">
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
@@ -44,19 +46,30 @@ export default function ProfilePage() {
             </div>
           ))}
         </div>
-        <p className="px-4 pb-3 text-[11px] text-muted">Ad ve rol değişikliği için bir admin ile görüşün.</p>
+        <p className="px-4 pb-3 text-[11px] text-muted">{tx('Ad ve rol değişikliği için bir admin ile görüşün.', 'Ask an admin to change your name or role.')}</p>
       </Card>
 
-      <Card title="Şifre değiştir" icon={<KeyRound size={16} color="#E8673A" />}>
+      <Card title={tx('Dil', 'Language')} icon={<Languages size={16} color="#E8673A" />}>
+        <div className="p-4 flex gap-2">
+          {(['tr', 'en'] as const).map(l => (
+            <button key={l} onClick={() => setLang(l)} className="px-4 py-2 rounded-xl text-sm font-semibold"
+              style={lang === l ? { background: '#E8673A', color: '#fff' } : { border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+              {l === 'tr' ? 'Türkçe' : 'English'}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <Card title={tx('Şifre değiştir', 'Change password')} icon={<KeyRound size={16} color="#E8673A" />}>
         <div className="p-4 space-y-3">
-          <label className="block text-xs font-semibold">Yeni şifre
+          <label className="block text-xs font-semibold">{tx('Yeni şifre', 'New password')}
             <input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} className={`${field} w-full mt-1`} />
           </label>
-          <label className="block text-xs font-semibold">Yeni şifre (tekrar)
+          <label className="block text-xs font-semibold">{tx('Yeni şifre (tekrar)', 'New password (again)')}
             <input type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} className={`${field} w-full mt-1`} />
           </label>
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-          <Button onClick={changePassword} disabled={saving || !pw}>{saving ? '…' : 'Şifreyi değiştir'}</Button>
+          <Button onClick={changePassword} disabled={saving || !pw}>{saving ? '…' : tx('Şifreyi değiştir', 'Change password')}</Button>
         </div>
       </Card>
     </div>

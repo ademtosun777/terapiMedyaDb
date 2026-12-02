@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { INVOICE_LABEL, TINT, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
+import { TINT, invoiceLabel, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
+import { useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker } from '@/components/ui'
 
 type Line = {
@@ -22,15 +23,26 @@ type Line = {
   starts_this_month: boolean
 }
 
-const GROUPS: { status: Line['status']; title: string; help: string; tone: 'green' | 'red' | 'amber' | 'gray' }[] = [
-  { status: 'ready', title: 'Borçlandırılacak', help: 'Tutarı 1’den az olanlar varsayılan olarak seçili değil.', tone: 'green' },
-  { status: 'missing_spend', title: 'Harcaması girilmemiş reklam hizmetleri', help: 'Reklamcı harcamayı girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', tone: 'red' },
-  { status: 'legacy_billed', title: "Sheets'ten zaten borçlandırılmış", help: 'Bu müşteri + hizmet + ay için eski sistemden gelen bir sipariş var. Tekrar borçlandırmak için seçin.', tone: 'amber' },
-  { status: 'billed', title: 'Bu ay borçlandırılmış', help: 'Aynı abonelik aynı ay için ikinci kez borçlandırılamaz.', tone: 'gray' },
+type T = [string, string]
+const GROUPS: { status: Line['status']; title: T; help: T; tone: 'green' | 'red' | 'amber' | 'gray' }[] = [
+  { status: 'ready', tone: 'green',
+    title: ['Borçlandırılacak', 'To be billed'],
+    help: ['Tutarı 1’den az olanlar varsayılan olarak seçili değil.', 'Lines under 1 are not selected by default.'] },
+  { status: 'missing_spend', tone: 'red',
+    title: ['Harcaması girilmemiş reklam hizmetleri', 'Ad services without a spend'],
+    help: ['Reklamcı harcamayı girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', 'They become ready once the ads specialist enters the spend. You can also type an amount and bill now.'] },
+  { status: 'legacy_billed', tone: 'amber',
+    title: ["Sheets'ten zaten borçlandırılmış", 'Already billed in Sheets'],
+    help: ['Bu müşteri + hizmet + ay için eski sistemden gelen bir sipariş var. Tekrar borçlandırmak için seçin.', 'An order for this customer + service + month came from the old sheet. Select it to bill again.'] },
+  { status: 'billed', tone: 'gray',
+    title: ['Bu ay borçlandırılmış', 'Billed this month'],
+    help: ['Aynı abonelik aynı ay için ikinci kez borçlandırılamaz.', 'A subscription cannot be billed twice for the same month.'] },
 ]
 
 export default function BillingPage() {
   const supabase = useMemo(() => createClient(), [])
+  const { lang, tx } = useLang()
+  const i = lang === 'en' ? 1 : 0
   // Ay bitip harcamalar girildikten sonra borçlandırılır: varsayılan geçen ay.
   const [period, setPeriod] = useState(periodOf(new Date(), -1))
   const [lines, setLines] = useState<Line[]>([])
@@ -84,20 +96,20 @@ export default function BillingPage() {
     setConfirming(false)
     if (error) { setMessage({ tone: 'red', text: error.message }); return }
     setLoading(true)
-    setMessage({ tone: 'green', text: `${data} sipariş oluşturuldu. Reklam harcamaları kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.` })
+    setMessage({ tone: 'green', text: tx(`${data} sipariş oluşturuldu. Reklam harcamaları kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.`, `${data} orders created. Ad spends are locked and customer advances were applied to the new orders.`) })
     setReload(r => r + 1)
   }
 
   return (
     <>
-      <PageHeader title="Aylık Borçlandır" subtitle="Seçilen ayın aboneliklerinden sipariş oluşturur. Hiçbir şey otomatik borçlandırılmaz.">
+      <PageHeader title={tx('Aylık Borçlandır', 'Monthly Billing')} subtitle={tx('Seçilen ayın aboneliklerinden sipariş oluşturur. Hiçbir şey otomatik borçlandırılmaz.', 'Creates orders from the subscriptions of the chosen month. Nothing is billed automatically.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setMessage(null); setPeriod(p) }} />
       </PageHeader>
 
       {message && <div className="mb-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
 
-      {loading ? <Card><Empty>Yükleniyor…</Empty></Card> : lines.length === 0 ? (
-        <Card><Empty>{monthLabel(period)} için çalışan abonelik yok.</Empty></Card>
+      {loading ? <Card><Empty>{tx('Yükleniyor…', 'Loading…')}</Empty></Card> : lines.length === 0 ? (
+        <Card><Empty>{tx(`${monthLabel(period, lang)} için çalışan abonelik yok.`, `No running subscriptions in ${monthLabel(period, lang)}.`)}</Empty></Card>
       ) : (
         <div className="space-y-4">
           {GROUPS.map(g => {
@@ -108,24 +120,24 @@ export default function BillingPage() {
             return (
               <Card key={g.status} className="overflow-x-auto">
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
-                  <h2 className="text-sm font-semibold">{g.title}</h2>
+                  <h2 className="text-sm font-semibold">{g.title[i]}</h2>
                   <Badge tone={g.tone}>{rows.length}</Badge>
-                  <p className="text-xs text-muted w-full sm:w-auto sm:ml-2">{g.help}</p>
+                  <p className="text-xs text-muted w-full sm:w-auto sm:ml-2">{g.help[i]}</p>
                 </div>
                 <table className="w-full text-sm min-w-[860px]">
                   <thead className="text-xs text-left text-ink" style={{ background: TINT.billing }}>
                     <tr>
                       <th className="pl-4 py-2 w-8">
                         {selectable && (
-                          <input type="checkbox" aria-label="Hepsini seç" checked={allOn}
+                          <input type="checkbox" aria-label={tx('Hepsini seç', 'Select all')} checked={allOn}
                             onChange={e => rows.forEach(r => toggle(r.subscription_id, e.target.checked))} />
                         )}
                       </th>
-                      <th className="px-3 py-2 font-semibold">Müşteri / hizmet</th>
-                      <th className="px-3 py-2 font-semibold">Sorumlu</th>
-                      <th className="px-3 py-2 font-semibold">Fatura</th>
-                      <th className="px-3 py-2 font-semibold text-right">Harcama</th>
-                      <th className="px-3 py-2 font-semibold text-right w-44">Tutar (KDV hariç)</th>
+                      <th className="px-3 py-2 font-semibold">{tx('Müşteri / hizmet', 'Customer / service')}</th>
+                      <th className="px-3 py-2 font-semibold">{tx('Sorumlu', 'Responsible')}</th>
+                      <th className="px-3 py-2 font-semibold">{tx('Fatura', 'Invoice')}</th>
+                      <th className="px-3 py-2 font-semibold text-right">{tx('Harcama', 'Spend')}</th>
+                      <th className="px-3 py-2 font-semibold text-right w-44">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -137,7 +149,7 @@ export default function BillingPage() {
                         <tr key={l.subscription_id} className={`border-t border-hairline ${!on && selectable ? 'text-muted' : ''}`}>
                           <td className="pl-4 py-2">
                             {selectable && (
-                              <input type="checkbox" aria-label={`${l.company} seç`} checked={on}
+                              <input type="checkbox" aria-label={`${l.company} ${tx('seç', 'select')}`} checked={on}
                                 onChange={e => toggle(l.subscription_id, e.target.checked)} />
                             )}
                           </td>
@@ -145,20 +157,20 @@ export default function BillingPage() {
                             <p className="font-medium text-ink">{l.company}</p>
                             <p className="text-xs text-muted">
                               {l.service}
-                              {l.starts_this_month && <> · <span className="text-sky-700">bu ay başladı</span></>}
+                              {l.starts_this_month && <> · <span className="text-sky-700">{tx('bu ay başladı', 'started this month')}</span></>}
                               {l.note && <> · <span className="text-amber-700">{l.note}</span></>}
                             </p>
                           </td>
                           <td className="px-3 py-2 text-xs">{l.responsible ?? '—'}</td>
-                          <td className="px-3 py-2 text-xs whitespace-nowrap">{INVOICE_LABEL[l.invoice_type]}</td>
+                          <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(l.invoice_type, lang)}</td>
                           <td className="px-3 py-2 text-right tabular text-xs">
-                            {l.kind === 'ads' ? (l.spend === null ? <span className="text-red-600">girilmedi</span> : money(l.spend, l.spend_currency ?? l.currency)) : ''}
+                            {l.kind === 'ads' ? (l.spend === null ? <span className="text-red-600">{tx('girilmedi', 'missing')}</span> : money(l.spend, l.spend_currency ?? l.currency)) : ''}
                           </td>
                           <td className="px-3 py-2 text-right">
                             {g.status === 'billed' ? <span className="tabular">{money(l.amount, l.currency)}</span> : (
                               <div className="flex items-center justify-end gap-1.5">
                                 <span className="text-xs text-muted">{l.currency}</span>
-                                <input inputMode="decimal" aria-label={`${l.company} tutar`}
+                                <input inputMode="decimal" aria-label={`${l.company} ${tx('tutar', 'amount')}`}
                                   value={amounts[l.subscription_id] ?? (l.amount === null ? '' : num(l.amount))}
                                   onChange={e => {
                                     setAmounts(m => ({ ...m, [l.subscription_id]: e.target.value }))
@@ -169,7 +181,7 @@ export default function BillingPage() {
                               </div>
                             )}
                             {changed && l.calculated !== null && (
-                              <p className="text-[11px] text-muted mt-0.5">hesaplanan {money(l.calculated, l.currency)}</p>
+                              <p className="text-[11px] text-muted mt-0.5">{tx('hesaplanan', 'calculated')} {money(l.calculated, l.currency)}</p>
                             )}
                           </td>
                         </tr>
@@ -184,21 +196,21 @@ export default function BillingPage() {
       )}
 
       {lines.length > 0 && (
-        <div className="sticky bottom-0 -mx-4 md:-mx-6 -mb-4 md:-mb-6 mt-4 bg-white border-t border-hairline px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-0 -mx-3 md:-mx-4 -mb-3 md:-mb-4 mt-4 bg-white border-t border-hairline px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
           <div className="text-sm">
-            <b>{chosen.length}</b> satır seçili
-            {Object.keys(totals).length > 0 && <> · {Object.entries(totals).map(([c, v]) => money(v, c)).join(' · ')} <span className="text-muted">+ KDV</span></>}
+            <b>{chosen.length}</b> {tx('satır seçili', 'lines selected')}
+            {Object.keys(totals).length > 0 && <> · {Object.entries(totals).map(([c, v]) => money(v, c)).join(' · ')} <span className="text-muted">+ {tx('KDV', 'VAT')}</span></>}
           </div>
-          {invalid.length > 0 && <span className="text-sm text-red-600">{invalid.length} satırın tutarı eksik</span>}
+          {invalid.length > 0 && <span className="text-sm text-red-600">{tx(`${invalid.length} satırın tutarı eksik`, `${invalid.length} lines have no amount`)}</span>}
           <div className="ml-auto flex gap-2">
             {confirming ? (
               <>
-                <span className="text-sm self-center">{monthLabel(period)} için {chosen.length} sipariş oluşturulsun mu?</span>
-                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={running}>Vazgeç</Button>
-                <Button onClick={run} disabled={running}>{running ? 'Oluşturuluyor…' : 'Evet, borçlandır'}</Button>
+                <span className="text-sm self-center">{tx(`${monthLabel(period, lang)} için ${chosen.length} sipariş oluşturulsun mu?`, `Create ${chosen.length} orders for ${monthLabel(period, lang)}?`)}</span>
+                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={running}>{tx('Vazgeç', 'Cancel')}</Button>
+                <Button onClick={run} disabled={running}>{running ? tx('Oluşturuluyor…', 'Creating…') : tx('Evet, borçlandır', 'Yes, bill')}</Button>
               </>
             ) : (
-              <Button onClick={() => setConfirming(true)} disabled={chosen.length === 0 || invalid.length > 0}>Borçlandır</Button>
+              <Button onClick={() => setConfirming(true)} disabled={chosen.length === 0 || invalid.length > 0}>{tx('Borçlandır', 'Bill')}</Button>
             )}
           </div>
         </div>

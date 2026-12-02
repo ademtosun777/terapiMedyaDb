@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthLabel, shiftPeriod } from '@/lib/format'
+import { useLang } from '@/lib/i18n'
 
 // Shared pieces in Bondlio's look: white rounded-2xl cards with a warm border,
 // bold titles, orange primary buttons, pastel table headers.
@@ -60,13 +61,14 @@ export function Button({ variant = 'primary', className = '', ...p }: BtnProps) 
 }
 
 export function PeriodPicker({ value, onChange }: { value: string; onChange: (p: string) => void }) {
+  const { lang, tx } = useLang()
   return (
     <div className="flex items-center bg-white border border-line rounded-xl">
-      <button aria-label="Önceki ay" className="p-2 hover:bg-bg rounded-l-xl" onClick={() => onChange(shiftPeriod(value, -1))}>
+      <button aria-label={tx('Önceki ay', 'Previous month')} className="p-2 hover:bg-bg rounded-l-xl" onClick={() => onChange(shiftPeriod(value, -1))}>
         <ChevronLeft size={16} />
       </button>
-      <span className="px-2 text-sm font-semibold min-w-28 text-center">{monthLabel(value)}</span>
-      <button aria-label="Sonraki ay" className="p-2 hover:bg-bg rounded-r-xl" onClick={() => onChange(shiftPeriod(value, 1))}>
+      <span className="px-2 text-sm font-semibold min-w-28 text-center">{monthLabel(value, lang)}</span>
+      <button aria-label={tx('Sonraki ay', 'Next month')} className="p-2 hover:bg-bg rounded-r-xl" onClick={() => onChange(shiftPeriod(value, 1))}>
         <ChevronRight size={16} />
       </button>
     </div>

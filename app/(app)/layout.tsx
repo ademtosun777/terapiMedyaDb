@@ -6,24 +6,25 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Building2, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
-import { ROLE_COLOR, ROLE_LABEL, TINT } from '@/lib/format'
+import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
+import { useLang, type Lang } from '@/lib/i18n'
 
-type Item = { href: string; label: string; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
+type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
 
 // Menu groups and per-page pastel tints, same pattern as Bondlio.
-const MENU: { title: string; items: Item[] }[] = [
-  { title: 'Çalışma', items: [
-    { href: '/', label: 'Genel Bakış', icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/reklam', label: 'Reklamcı Paneli', icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+const MENU: { title: [string, string]; items: Item[] }[] = [
+  { title: ['Çalışma', 'Work'], items: [
+    { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
+    { href: '/reklam', label: ['Reklamcı Paneli', 'Ad Spend Panel'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
   ] },
-  { title: 'Kişiler', items: [
-    { href: '/musteriler', label: 'Müşteriler', icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
+  { title: ['Kişiler', 'People'], items: [
+    { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
   ] },
-  { title: 'Para', items: [
-    { href: '/borclandir', label: 'Aylık Borçlandır', icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
+  { title: ['Para', 'Money'], items: [
+    { href: '/borclandir', label: ['Aylık Borçlandır', 'Monthly Billing'], icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
   ] },
-  { title: 'Ayarlar', items: [
-    { href: '/kullanicilar', label: 'Kullanıcılar', icon: UsersRound, tint: TINT.users, roles: ['admin'] },
+  { title: ['Ayarlar', 'Settings'], items: [
+    { href: '/kullanicilar', label: ['Kullanıcılar', 'Users'], icon: UsersRound, tint: TINT.users, roles: ['admin'] },
   ] },
 ]
 const ALL = MENU.flatMap(g => g.items)
@@ -46,6 +47,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const setSidebarOpen = (v: boolean | ((x: boolean) => boolean)) =>
     setOpen(typeof v === 'function' ? v(sidebarOpen) : v)
   const [userMenu, setUserMenu] = useState(false)
+  const { lang, setLang, tx } = useLang()
 
   async function logout() {
     await createClient().auth.signOut()
@@ -83,7 +85,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 py-4 overflow-y-auto">
           {/* usePathname() streams in behind a boundary. */}
           <Suspense fallback={null}>
-            <NavGroups groups={groups} sidebarOpen={sidebarOpen} onNavigate={() => isMobile && setSidebarOpen(false)} />
+            <NavGroups groups={groups} lang={lang} sidebarOpen={sidebarOpen} onNavigate={() => isMobile && setSidebarOpen(false)} />
           </Suspense>
         </nav>
       </aside>
@@ -91,17 +93,26 @@ function Shell({ children }: { children: React.ReactNode }) {
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <header className="bg-white px-4 py-3 flex items-center gap-3 flex-shrink-0 border-b border-line">
-          <button onClick={() => setSidebarOpen(v => !v)} aria-label="Menü" className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
+          <button onClick={() => setSidebarOpen(v => !v)} aria-label={tx('Menü', 'Menu')} className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex-1" />
+
+          <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0 bg-bg border border-line">
+            {(['tr', 'en'] as const).map(l => (
+              <button key={l} onClick={() => setLang(l)} className="px-2.5 py-1 rounded-md text-xs font-semibold transition-all"
+                style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
 
           {/* Signed-in user → menu: Profil / Çıkış */}
           <div className="relative pl-3 ml-1 flex-shrink-0 border-l border-line">
             <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-bg">
               <div className="hidden sm:block text-right leading-tight">
                 <p className="text-sm font-semibold text-ink">{name}</p>
-                {me?.role && <p className="text-[11px] font-semibold" style={{ color: roleColor }}>{ROLE_LABEL[me.role]}</p>}
+                {me?.role && <p className="text-[11px] font-semibold" style={{ color: roleColor }}>{roleLabel(me.role, lang)}</p>}
               </div>
               <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: roleColor }}>
                 {initials || 'T'}
@@ -115,14 +126,14 @@ function Shell({ children }: { children: React.ReactNode }) {
                   <div className="px-3 py-2 mb-1 border-b border-line">
                     <p className="text-sm font-semibold text-ink">{name}</p>
                     {me?.email && <p className="text-xs text-muted truncate">{me.email}</p>}
-                    {me?.role && <p className="text-[11px] font-semibold mt-0.5" style={{ color: roleColor }}>{ROLE_LABEL[me.role]}</p>}
+                    {me?.role && <p className="text-[11px] font-semibold mt-0.5" style={{ color: roleColor }}>{roleLabel(me.role, lang)}</p>}
                   </div>
                   <Link href="/profil" onClick={() => setUserMenu(false)}
                     className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-brand-soft">
-                    <UserRound size={16} /> Profilim
+                    <UserRound size={16} /> {tx('Profilim', 'My profile')}
                   </Link>
                   <button onClick={logout} className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-brand hover:bg-brand-soft">
-                    <LogOut size={16} /> Çıkış Yap
+                    <LogOut size={16} /> {tx('Çıkış Yap', 'Log out')}
                   </button>
                 </div>
               </>
@@ -132,7 +143,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
           <Suspense fallback={null}>
-            <Guard loading={loading} role={me?.role ?? null}>{children}</Guard>
+            <Guard loading={loading} role={me?.role ?? null} tx={tx}>{children}</Guard>
           </Suspense>
         </main>
       </div>
@@ -150,37 +161,41 @@ function useIsMobile() {
 }
 
 /** Shows the page only to roles that may open it; the data itself is protected by row level security. */
-function Guard({ loading, role, children }: { loading: boolean; role: Role | null; children: React.ReactNode }) {
+function Guard({ loading, role, tx, children }: {
+  loading: boolean; role: Role | null; tx: (tr: string, en: string) => string; children: React.ReactNode
+}) {
   const pathname = usePathname()
-  if (loading) return <p className="text-sm text-muted">Yükleniyor…</p>
-  if (!role) return <p className="text-sm text-muted">Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.</p>
+  if (loading) return <p className="text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p>
+  if (!role) return <p className="text-sm text-muted">{tx('Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.', 'Your account has no role yet. Ask an admin to give you one.')}</p>
   const page = ALL.find(i => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)))
   // Reklamcılar Genel Bakış'ta durmaz, kendi panellerine yönlenir (sayfa kendisi yönlendirir).
   const allowed = !page || page.roles.includes(role) || (role === 'reklamci' && pathname === '/')
-  if (!allowed) return <p className="text-sm text-muted">Bu sayfayı görme yetkiniz yok.</p>
+  if (!allowed) return <p className="text-sm text-muted">{tx('Bu sayfayı görme yetkiniz yok.', 'You do not have access to this page.')}</p>
   return <>{children}</>
 }
 
-function NavGroups({ groups, sidebarOpen, onNavigate }: {
-  groups: { title: string; items: Item[] }[]
+function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
+  groups: { title: [string, string]; items: Item[] }[]
+  lang: Lang
   sidebarOpen: boolean
   onNavigate: () => void
 }) {
   const pathname = usePathname()
+  const i = lang === 'en' ? 1 : 0
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
   return (
     <>
       {groups.map(group => (
-        <div key={group.title} className="mb-3">
+        <div key={group.title[0]} className="mb-3">
           {sidebarOpen && (
-            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{group.title}</p>
+            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{group.title[i]}</p>
           )}
           {group.items.map(item => {
             const active = isActive(item.href)
             const Icon = item.icon
             return (
               <Link key={item.href} href={item.href} onClick={onNavigate}
-                title={sidebarOpen ? undefined : item.label}
+                title={sidebarOpen ? undefined : item.label[i]}
                 className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
                 style={active ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
                 onMouseEnter={e => { if (!active) e.currentTarget.style.background = item.tint }}
@@ -189,7 +204,7 @@ function NavGroups({ groups, sidebarOpen, onNavigate }: {
                   style={{ background: active ? 'rgba(255,255,255,0.18)' : item.tint }}>
                   <Icon size={16} />
                 </span>
-                {sidebarOpen && <span className="text-sm font-medium whitespace-nowrap">{item.label}</span>}
+                {sidebarOpen && <span className="text-sm font-medium whitespace-nowrap">{item.label[i]}</span>}
               </Link>
             )
           })}

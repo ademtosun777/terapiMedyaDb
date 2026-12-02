@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT, money } from '@/lib/format'
+import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Card, Empty, Notice, PageHeader, THead, field, th } from '@/components/ui'
 
 type Row = {
@@ -14,10 +15,13 @@ type Row = {
 }
 
 type Filter = 'all' | 'debt' | 'overdue' | 'active'
-const FILTERS: [Filter, string][] = [['all', 'Hepsi'], ['debt', 'Borcu olanlar'], ['overdue', 'Vadesi geçen'], ['active', 'Aktif abonelikli']]
+const FILTERS: [Filter, string, string][] = [
+  ['all', 'Hepsi', 'All'], ['debt', 'Borcu olanlar', 'With balance'], ['overdue', 'Vadesi geçen', 'Overdue'], ['active', 'Aktif abonelikli', 'Active subscriptions'],
+]
 type Sort = 'name' | 'open' | 'last'
 
 export default function CustomersPage() {
+  const { lang, tx } = useLang()
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -49,39 +53,39 @@ export default function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Müşteriler" subtitle="Cari kartı açmak için müşteriye tıklayın. Tahsilat cari karttan girilir." />
+      <PageHeader title={tx('Müşteriler', 'Customers')} subtitle={tx('Cari kartı açmak için müşteriye tıklayın. Tahsilat cari karttan girilir.', 'Click a customer to open their account card. Payments are entered there.')} />
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3 border border-line">
         <div className="relative flex-1 min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Müşteri veya şehir ara" className={`${field} w-full pl-9`} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Müşteri veya şehir ara', 'Search customer or city')} className={`${field} w-full pl-9`} />
         </div>
         <div className="flex flex-wrap gap-1">
-          {FILTERS.map(([k, label]) => (
+          {FILTERS.map(([k, tr, en]) => (
             <button key={k} onClick={() => setFilter(k)} className="px-3 py-1.5 rounded-full text-xs font-semibold"
               style={filter === k ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB', color: '#4A4A4A' }}>
-              {label}
+              {tx(tr, en)}
             </button>
           ))}
         </div>
-        <select value={sort} onChange={e => setSort(e.target.value as Sort)} className={field} aria-label="Sıralama">
-          <option value="open">Borca göre</option>
-          <option value="name">Ada göre</option>
-          <option value="last">Son siparişe göre</option>
+        <select value={sort} onChange={e => setSort(e.target.value as Sort)} className={field} aria-label={tx('Sıralama', 'Sort')}>
+          <option value="open">{tx('Borca göre', 'By balance')}</option>
+          <option value="name">{tx('Ada göre', 'By name')}</option>
+          <option value="last">{tx('Son siparişe göre', 'By last order')}</option>
         </select>
       </div>
 
       <Card className="overflow-x-auto">
-        {loading ? <Empty>Yükleniyor…</Empty> : visible.length === 0 ? <Empty>Bu filtrede müşteri yok.</Empty> : (
+        {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : visible.length === 0 ? <Empty>{tx('Bu filtrede müşteri yok.', 'No customers match this filter.')}</Empty> : (
           <table className="w-full text-sm min-w-[760px]">
             <THead tint={TINT.customers}>
-              <th className={th}>Müşteri</th>
-              <th className={th}>Sektör / şehir</th>
-              <th className={`${th} text-center`}>Abonelik</th>
-              <th className={th}>Son sipariş</th>
-              <th className={`${th} text-right`}>Açık borç</th>
-              <th className={`${th} text-right`}>Vadesi geçen</th>
+              <th className={th}>{tx('Müşteri', 'Customer')}</th>
+              <th className={th}>{tx('Sektör / şehir', 'Sector / city')}</th>
+              <th className={`${th} text-center`}>{tx('Abonelik', 'Subscriptions')}</th>
+              <th className={th}>{tx('Son sipariş', 'Last order')}</th>
+              <th className={`${th} text-right`}>{tx('Açık borç', 'Open balance')}</th>
+              <th className={`${th} text-right`}>{tx('Vadesi geçen', 'Overdue')}</th>
             </THead>
             <tbody>
               {visible.map(r => {
@@ -90,11 +94,11 @@ export default function CustomersPage() {
                   <tr key={r.id} className="border-t border-hairline hover:bg-bg">
                     <td className="px-3 py-2">
                       <Link href={`/musteriler/${r.id}`} className="font-semibold hover:text-brand">{r.name}</Link>
-                      {Number(r.advance_try) > 0.05 && <span className="ml-2"><Badge tone="green">avans {money(r.advance_try, 'TRY', false)}</Badge></span>}
+                      {Number(r.advance_try) > 0.05 && <span className="ml-2"><Badge tone="green">{tx('avans', 'advance')} {money(r.advance_try, 'TRY', false)}</Badge></span>}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted">{[r.sector, r.city].filter(Boolean).join(' · ') || '—'}</td>
                     <td className="px-3 py-2 text-center">{r.active_subscriptions > 0 ? <Badge tone="blue">{r.active_subscriptions}</Badge> : <span className="text-muted">—</span>}</td>
-                    <td className="px-3 py-2 text-xs whitespace-nowrap">{r.last_order ? new Date(r.last_order).toLocaleDateString('tr-TR') : '—'}</td>
+                    <td className="px-3 py-2 text-xs whitespace-nowrap">{fmtDate(r.last_order, lang)}</td>
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.open_try) > 0 ? '#C2410C' : '#9CA3AF' }}>
                       {curs.length > 1 || (curs.length === 1 && curs[0][0] !== 'TRY')
                         ? curs.map(([c, v]) => <div key={c}>{money(v, c)}</div>)
@@ -109,7 +113,7 @@ export default function CustomersPage() {
             </tbody>
             <tfoot>
               <tr className="border-t border-line font-semibold text-sm">
-                <td className="px-3 py-2.5" colSpan={4}>{visible.length} müşteri</td>
+                <td className="px-3 py-2.5" colSpan={4}>{visible.length} {tx('müşteri', 'customers')}</td>
                 <td className="px-3 py-2.5 text-right tabular">{money(total)}</td>
                 <td className="px-3 py-2.5 text-right tabular text-red-500">{money(overdue)}</td>
               </tr>

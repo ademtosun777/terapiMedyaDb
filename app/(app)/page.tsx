@@ -3,21 +3,25 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { AlertTriangle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/me'
-import { money, monthLabel, periodOf } from '@/lib/format'
-import { Card, Empty, PageHeader, PeriodPicker, Stat } from '@/components/ui'
+import { fmtDate, useLang } from '@/lib/i18n'
+import { TINT, money, periodOf } from '@/lib/format'
+import { Card, Empty, PageHeader, PeriodPicker, Stat, field } from '@/components/ui'
+
+// Charts are left out on purpose for now; they will be designed later around the real data.
 
 type Summary = {
   billed: number; billed_net: number; cost: number; collected: number; expense: number; order_count: number
   overdue_try: number
   receivable: { currency: string; amount: number; amount_try: number; companies: number }[]
-  series: { m: string; billed_net: number; collected: number; expense: number }[]
   debtors: { id: number; name: string; currency: string; amount: number; oldest_due: string; orders: number }[]
 }
 
 export default function Dashboard() {
   const { me } = useMe()
+  const { lang, tx } = useLang()
   const router = useRouter()
   const [period, setPeriod] = useState(periodOf())
   const [entity, setEntity] = useState<string>('')
@@ -46,14 +50,14 @@ export default function Dashboard() {
 
   const receivableTry = data?.receivable.reduce((s, r) => s + Number(r.amount_try), 0) ?? 0
   const profit = data ? Number(data.billed_net) - Number(data.cost) - Number(data.expense) : 0
-  const maxBar = Math.max(1, ...(data?.series ?? []).flatMap(s => [Number(s.billed_net), Number(s.collected), Number(s.expense)]))
+  const m = (v: number) => money(v, 'TRY', false)
 
   return (
     <>
-      <PageHeader title="Genel Bakış" subtitle="Tutarlar TL'ye her kaydın kendi kuruyla çevrilir">
-        <select value={entity} onChange={e => setEntity(e.target.value)}
-          className="bg-white border border-line rounded-xl px-3 py-2 text-sm">
-          <option value="">Tüm şirketler</option>
+      <PageHeader title={tx('Genel Bakış', 'Dashboard')}
+        subtitle={tx("Tutarlar TL'ye her kaydın kendi kuruyla çevrilir", 'Amounts are converted to TRY at each record’s own rate')}>
+        <select value={entity} onChange={e => setEntity(e.target.value)} className={field} aria-label={tx('Şirket', 'Company')}>
+          <option value="">{tx('Tüm şirketler', 'All companies')}</option>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
         <PeriodPicker value={period} onChange={setPeriod} />
@@ -63,65 +67,42 @@ export default function Dashboard() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-            <Stat label="Ciro (KDV hariç)" value={money(data.billed_net, 'TRY', false)} hint={`${data.order_count} sipariş · KDV dahil ${money(data.billed, 'TRY', false)}`} />
-            <Stat label="Tahsilat" value={money(data.collected, 'TRY', false)} tone="green" />
-            <Stat label="Gider" value={money(data.expense, 'TRY', false)} hint={`Dış maliyet ${money(data.cost, 'TRY', false)}`} />
-            <Stat label="Net kâr (tahmini)" value={money(profit, 'TRY', false)} tone={profit < 0 ? 'red' : 'green'} hint="Ciro − maliyet − gider" />
-            <Stat label="Açık alacak" value={money(receivableTry, 'TRY', false)} tone="red" hint={`Vadesi geçen ${money(data.overdue_try, 'TRY', false)}`} />
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+            <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={m(data.billed_net)}
+              hint={tx(`${data.order_count} sipariş · KDV dahil ${m(data.billed)}`, `${data.order_count} orders · incl. VAT ${m(data.billed)}`)} />
+            <Stat label={tx('Tahsilat', 'Collected')} value={m(data.collected)} tone="green" />
+            <Stat label={tx('Gider', 'Expenses')} value={m(data.expense)} hint={tx(`Dış maliyet ${m(data.cost)}`, `Outsourcing cost ${m(data.cost)}`)} />
+            <Stat label={tx('Net kâr (tahmini)', 'Net profit (estimate)')} value={m(profit)} tone={profit < 0 ? 'red' : 'green'}
+              hint={tx('Ciro − maliyet − gider', 'Revenue − cost − expenses')} />
+            <Stat label={tx('Açık alacak', 'Receivables')} value={m(receivableTry)} tone="red"
+              hint={tx(`Vadesi geçen ${m(data.overdue_try)}`, `Overdue ${m(data.overdue_try)}`)} />
           </div>
 
-          <div className="grid lg:grid-cols-5 gap-3">
-            <Card className="lg:col-span-3 p-4">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold">Son 12 ay</h2>
-                <div className="flex gap-3 text-xs text-muted">
-                  <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm bg-brand" />Ciro</span>
-                  <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm bg-emerald-400" />Tahsilat</span>
-                  <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm bg-rose-300" />Gider</span>
-                </div>
-              </div>
-              <div className="flex items-end gap-1.5 h-48">
-                {data.series.map(s => (
-                  <div key={s.m} className="flex-1 flex flex-col items-center gap-1 min-w-0" title={
-                    `${monthLabel(s.m)}\nCiro ${money(s.billed_net, 'TRY', false)}\nTahsilat ${money(s.collected, 'TRY', false)}\nGider ${money(s.expense, 'TRY', false)}`}>
-                    <div className="w-full flex items-end gap-px h-40">
-                      <div className="flex-1 bg-brand rounded-t-sm" style={{ height: `${(Number(s.billed_net) / maxBar) * 100}%` }} />
-                      <div className="flex-1 bg-emerald-400 rounded-t-sm" style={{ height: `${(Number(s.collected) / maxBar) * 100}%` }} />
-                      <div className="flex-1 bg-rose-300 rounded-t-sm" style={{ height: `${(Number(s.expense) / maxBar) * 100}%` }} />
-                    </div>
-                    <span className={`text-[10px] ${s.m === period ? 'font-semibold' : 'text-muted'}`}>
-                      {monthLabel(s.m).slice(0, 3)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card className="lg:col-span-2">
-              <h2 className="text-sm font-semibold px-4 pt-4 pb-2">En yüksek açık alacaklar</h2>
-              {data.debtors.length === 0 ? <Empty>Açık alacak yok.</Empty> : (
-                <table className="w-full text-sm">
-                  <tbody>
-                    {data.debtors.map(d => (
-                      <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline">
-                        <td className="px-4 py-2">
-                          <Link href={`/musteriler/${d.id}`} className="font-semibold hover:text-brand">{d.name}</Link>
-                          <p className="text-xs text-muted">{d.orders} sipariş · en eski vade {new Date(d.oldest_due).toLocaleDateString('tr-TR')}</p>
-                        </td>
-                        <td className="px-4 py-2 text-right tabular font-medium">{money(d.amount, d.currency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {data.receivable.length > 1 && (
-                <p className="px-4 py-3 border-t border-hairline text-xs text-muted">
-                  Para birimine göre: {data.receivable.map(r => money(r.amount, r.currency)).join(' · ')}
-                </p>
-              )}
-            </Card>
-          </div>
+          <Card title={tx('En yüksek açık alacaklar', 'Largest open receivables')} tint={TINT.dashboard}
+            icon={<AlertTriangle size={16} color="#E8673A" />} className="max-w-3xl">
+            {data.debtors.length === 0 ? <Empty>{tx('Açık alacak yok.', 'No open receivables.')}</Empty> : (
+              <table className="w-full text-sm">
+                <tbody>
+                  {data.debtors.map(d => (
+                    <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline first:border-t-0">
+                      <td className="px-4 py-2">
+                        <Link href={`/musteriler/${d.id}`} className="font-semibold hover:text-brand">{d.name}</Link>
+                        <p className="text-xs text-muted">
+                          {tx(`${d.orders} sipariş · en eski vade ${fmtDate(d.oldest_due, lang)}`, `${d.orders} orders · oldest due ${fmtDate(d.oldest_due, lang)}`)}
+                        </p>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular font-semibold" style={{ color: '#C2410C' }}>{money(d.amount, d.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {data.receivable.length > 1 && (
+              <p className="px-4 py-3 border-t border-hairline text-xs text-muted">
+                {tx('Para birimine göre', 'By currency')}: {data.receivable.map(r => money(r.amount, r.currency)).join(' · ')}
+              </p>
+            )}
+          </Card>
         </>
       )}
     </>
