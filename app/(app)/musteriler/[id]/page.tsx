@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
+import { CompanyAccounts } from '@/components/CompanyAccounts'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
@@ -14,7 +15,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Notice, THead, field, th } from '@/components/ui'
 
 type Statement = {
-  company: (CompanyRow & { legacy_cid: number | null; sector: string | null; city: string | null; country: string | null; first_order: string | null }) | null
+  company: (CompanyRow & { sector: string | null; city: string | null; country: string | null; first_order: string | null }) | null
   contacts: ContactRow[]
   balances: { currency: string; billed: number; paid: number; remaining: number | null; overdue: number | null; advance: number }[]
   subscriptions: (SubscriptionRow & { responsible: string | null })[]
@@ -127,17 +128,16 @@ export default function CustomerCard() {
             [tx('Vergi no', 'Tax number'), c.tax_number],
             [tx('Vergi dairesi', 'Tax office'), c.tax_office],
             [tx('Müşteri olduğu tarih', 'Customer since'), c.since ? d(c.since) : c.first_order ? d(c.first_order) : null],
-            [tx('Eski CID', 'Old CID'), c.legacy_cid ? String(c.legacy_cid) : null],
+            [tx('Adres', 'Address'), c.address],
           ].map(([label, value]) => (
             <div key={label} className="bg-white px-4 py-2.5">
               <p className="text-[11px] text-muted">{label}</p>
-              <p className="text-sm font-semibold tabular">{value || <span className="text-muted font-normal">—</span>}</p>
+              <p className={`text-sm ${label === tx('Adres', 'Address') ? 'text-xs leading-snug' : 'font-semibold tabular'}`}>{value || <span className="text-muted font-normal">—</span>}</p>
             </div>
           ))}
         </div>
-        {(c.address || c.notes) && (
+        {c.notes && (
           <div className="px-4 py-2.5 border-t border-line text-xs space-y-1">
-            {c.address && <p className="flex gap-1.5"><MapPin size={12} className="mt-0.5 flex-shrink-0 text-muted" /> {c.address}</p>}
             {c.notes && <p className="text-muted">{c.notes}</p>}
           </div>
         )}
@@ -194,6 +194,7 @@ export default function CustomerCard() {
       )}
 
       <div className="grid lg:grid-cols-3 gap-4">
+        <div className="space-y-4">
         <Card title={tx('Kişiler', 'Contacts')} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
           action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
@@ -209,8 +210,10 @@ export default function CustomerCard() {
             ))}
           </div>
         </Card>
+        <CompanyAccounts companyId={c.id} canEdit={finance} />
+        </div>
 
-        <Card className="lg:col-span-2 overflow-x-auto" title={tx('Abonelikler', 'Subscriptions')} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
+        <Card className="lg:col-span-2 self-start overflow-x-auto" title={tx('Abonelikler', 'Subscriptions')} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
           action={<div className="flex items-center gap-3">
             {ended.length > 0 && <label className="flex items-center gap-1.5 text-xs font-normal"><input type="checkbox" checked={showEnded} onChange={e => setShowEnded(e.target.checked)} /> {tx(`Bitenler (${ended.length})`, `Ended (${ended.length})`)}</label>}
             {finance && <button onClick={() => { setSubForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Abonelik ekle', 'Add subscription')}</button>}

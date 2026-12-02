@@ -7,6 +7,7 @@ import { ArrowLeft, Printer } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { money, num } from '@/lib/format'
+import type { PayAccount } from '@/components/CompanyAccounts'
 
 // Borç kartı: a printable statement of account for one customer, in Terapi's colours.
 // Print → "Save as PDF" in the browser gives the PDF to send.
@@ -39,6 +40,7 @@ export default function DebtStatement() {
   const [to, setTo] = useState('')
   const [data, setData] = useState<Statement | null>(null)
   const [error, setError] = useState('')
+  const [payAccounts, setPayAccounts] = useState<PayAccount[]>([])
 
   useEffect(() => {
     let live = true
@@ -51,10 +53,23 @@ export default function DebtStatement() {
     return () => { live = false }
   }, [supabase, id, all, from, to])
 
+  useEffect(() => {
+    let live = true
+    supabase.rpc('company_pay_accounts', { p_company: Number(id) }).then(({ data }) => { if (live) setPayAccounts((data as PayAccount[]) ?? []) })
+    return () => { live = false }
+  }, [supabase, id])
+
   const today = new Date().toLocaleDateString('sv-SE')
   const c = data?.company
   const open = data?.totals.filter(t => Number(t.remaining ?? 0) > 0.05) ?? []
-  const banks = data?.entities.filter(e => e.iban) ?? []
+  // The customer's own pay-in accounts (for the currencies on this statement + the default);
+  // without any, the company's general bank details.
+  const curs = new Set(data?.totals.map(t => t.currency) ?? [])
+  const assigned = payAccounts.filter(a => a.currency === null || curs.has(a.currency))
+  const banks = assigned.length || payAccounts.length
+    ? (assigned.length ? assigned : payAccounts).map(a => ({ id: a.account_id, name: a.holder ?? a.entity, legal_name: a.holder, bank_name: a.bank_name,
+        iban: a.iban, account_no: null as string | null, swift: a.swift, currency: a.currency, kind: a.kind, account: a.name }))
+    : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null }))
 
   useEffect(() => {
     if (c) document.title = `${tx('Borç Kartı', 'Statement')} · ${c.name} · ${fmtDate(today, lang)}`
@@ -213,15 +228,16 @@ export default function DebtStatement() {
               <p className="w-full text-sm font-bold" style={{ color: ORANGE }}>{tx('Ödeme bilgileri', 'Payment details')}</p>
               {banks.map(b => (
                 <div key={b.id} className="space-y-0.5">
-                  <p><span style={{ color: '#8A8A8A' }}>{tx('Alıcı', 'Beneficiary')}:</span> <b>{b.legal_name ?? b.name}</b></p>
+                  {b.currency && <p className="text-[11px] font-bold" style={{ color: ORANGE }}>{tx(`${b.currency} ödemeleri için`, `For ${b.currency} payments`)}</p>}
+                  {b.kind === 'cash'
+                    ? <p><b>{tx('Elden / nakit ödeme', 'Cash payment')}</b>{b.account ? <span style={{ color: '#8A8A8A' }}> · {b.account}</span> : null}</p>
+                    : <p><span style={{ color: '#8A8A8A' }}>{tx('Alıcı', 'Beneficiary')}:</span> <b>{b.legal_name ?? b.name}</b></p>}
                   {b.bank_name && <p><span style={{ color: '#8A8A8A' }}>{tx('Banka', 'Bank')}:</span> {b.bank_name}</p>}
                   {b.iban && <p><span style={{ color: '#8A8A8A' }}>IBAN:</span> <b className="tabular tracking-wide">{b.iban}</b></p>}
+                  {b.swift && <p><span style={{ color: '#8A8A8A' }}>SWIFT/BIC:</span> {b.swift}</p>}
                   {b.account_no && <p><span style={{ color: '#8A8A8A' }}>{tx('Hesap no', 'Account no')}:</span> {b.account_no}</p>}
                 </div>
               ))}
-              <p className="w-full" style={{ color: '#8A8A8A' }}>
-                {tx('Ödemenizi yaparken açıklamaya müşteri adınızı yazmanızı rica ederiz.', 'Please include your company name in the payment description.')}
-              </p>
             </div>
           )}
           <p className="text-[10px] mt-6 text-center" style={{ color: '#A0A0A0' }}>
