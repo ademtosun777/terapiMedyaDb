@@ -78,12 +78,13 @@ function Shell({ children }: { children: React.ReactNode }) {
           zIndex: isMobile ? 30 : 'auto',
           overflow: 'hidden',
         }}>
-        {/* Same height as the header (68 px + 1 px border) so the two bottom lines meet. */}
-        <div className={`flex items-center justify-center flex-shrink-0 border-b border-line ${sidebarOpen ? 'px-4' : 'px-0'}`} style={{ height: 69 }}>
+        {/* Same height as the header (68 px + 1 px border) so the two bottom lines meet.
+            Logos start 16 px from the left, on the same line as the menu icons (32 px wide). */}
+        <div className="flex items-center justify-start px-4 flex-shrink-0 border-b border-line" style={{ height: 69 }}>
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
-            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={200} height={50} className="h-10 w-auto" />
-            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={50} height={50} className="h-9 w-9" />}
+            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={160} height={40} className="shrink-0 max-w-none" style={{ width: 160, height: 40 }} />
+            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>
         <nav className="flex-1 py-4 overflow-y-auto">
