@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText } from 'lucide-react'
+import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText, Share2 } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { CompanyAccounts } from '@/components/CompanyAccounts'
@@ -15,7 +15,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Notice, THead, field, th } from '@/components/ui'
 
 type Statement = {
-  company: (CompanyRow & { sector: string | null; city: string | null; country: string | null; first_order: string | null }) | null
+  company: (CompanyRow & { sector: string | null; source: string | null; city: string | null; country: string | null; first_order: string | null }) | null
   contacts: ContactRow[]
   balances: { currency: string; billed: number; paid: number; remaining: number | null; overdue: number | null; advance: number }[]
   subscriptions: (SubscriptionRow & { responsible: string | null })[]
@@ -86,6 +86,10 @@ export default function CustomerCard() {
   })()
   const ended = data.subscriptions.filter(s => s.status === 'ended')
   const subs = showEnded ? data.subscriptions : data.subscriptions.filter(s => s.status !== 'ended')
+  const open = data.balances.filter(b => Number(b.remaining ?? 0) > 0.05)
+  const overdue = data.balances.filter(b => Number(b.overdue ?? 0) > 0.05)
+  const openCount = data.orders.filter(o => Number(o.remaining) > 0.05).length
+  const overdueCount = data.orders.filter(o => Number(o.remaining) > 0.05 && o.due_date < today()).length
   const saved = (text: string) => { setEditCompany(false); setContactForm(null); setSubForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }
 
   return (
@@ -113,6 +117,7 @@ export default function CustomerCard() {
               {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
               {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
               {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {c.sector}</span>}
+              {c.source && <span className="inline-flex items-center gap-1 text-muted" title={tx('Müşteri kaynağı', 'Customer source')}><Share2 size={12} /> {c.source}</span>}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -142,30 +147,27 @@ export default function CustomerCard() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-line">
-          {data.balances.length === 0 && <span className="text-xs text-muted">{tx('Henüz sipariş yok.', 'No orders yet.')}</span>}
-          {data.balances.map(b => {
-            const open = Number(b.remaining ?? 0)
-            return (
-              <span key={b.currency} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                style={{ background: open > 0 ? '#fff7ed' : '#ecfdf5', color: open > 0 ? '#C2410C' : '#16A34A' }}
-                title={tx(`Toplam ${money(b.billed, b.currency)} · ödenen ${money(b.paid, b.currency)}`, `Billed ${money(b.billed, b.currency)} · paid ${money(b.paid, b.currency)}`)}>
-                <Wallet size={13} /> {open > 0 ? `${tx('Açık borç', 'Open')} ${money(open, b.currency)}` : `${money(b.billed, b.currency, false)} ✓`}
-                {Number(b.overdue ?? 0) > 0 && <span className="font-normal text-red-500">· {tx('gecikmiş', 'overdue')} {money(b.overdue, b.currency, false)}</span>}
-              </span>
-            )
-          })}
+      </div>
+
+      {/* Financial summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3">
+        <div className="col-span-2 lg:col-span-1 rounded-2xl p-4 border" style={{ background: open.length ? '#fff7ed' : '#ecfdf5', borderColor: open.length ? '#fed7aa' : '#bbf7d0' }}>
+          <p className="text-xs font-semibold" style={{ color: open.length ? '#C2410C' : '#16A34A' }}>{tx('Anlık borç', 'Current balance due')}</p>
+          {open.length === 0
+            ? <p className="text-3xl font-bold mt-1" style={{ color: '#16A34A' }}>{data.orders.length ? tx('Borcu yok ✓', 'Nothing due ✓') : '—'}</p>
+            : open.map(b => <p key={b.currency} className="text-3xl font-bold tabular mt-1" style={{ color: '#C2410C' }}>{money(b.remaining, b.currency)}</p>)}
           {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
-            <span key={`a${b.currency}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: '#ecfdf5', color: '#16A34A' }}>
-              {tx('Avans', 'Advance')} {money(b.advance, b.currency)}
-            </span>
+            <p key={b.currency} className="text-xs font-semibold mt-1" style={{ color: '#16A34A' }}>{tx('Avans', 'Advance')} {money(b.advance, b.currency)}</p>
           ))}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.ads, color: '#1D4ED8' }}>
-            <Repeat size={13} /> {data.subscriptions.filter(s => s.status === 'active').length} <span className="font-normal">{tx('aktif abonelik', 'active subscriptions')}</span>
-          </span>
-          <span className="flex-1" />
-          <span className="text-xs text-muted">{tx(`${data.orders.length} sipariş · ${data.payments.length} tahsilat`, `${data.orders.length} orders · ${data.payments.length} payments`)}</span>
         </div>
+        <SummaryTile label={tx('Geciken ödeme', 'Overdue')} tone={overdue.length ? 'red' : undefined}
+          value={overdue.length ? overdue.map(b => <span key={b.currency} className="block">{money(b.overdue, b.currency)}</span>) : '—'}
+          hint={overdueCount ? tx(`${overdueCount} sipariş`, `${overdueCount} orders`) : undefined} />
+        <SummaryTile label={tx('Sipariş sayısı', 'Orders')} value={data.orders.length}
+          hint={openCount ? tx(`${openCount} açık`, `${openCount} open`) : undefined} />
+        <SummaryTile label={tx('Tahsilat sayısı', 'Payments')} value={data.payments.length}
+          hint={data.payments[0] ? tx(`son: ${d(data.payments[0].payment_date)}`, `last: ${d(data.payments[0].payment_date)}`) : undefined} />
+        <SummaryTile label={tx('Aktif abonelik', 'Active subscriptions')} value={data.subscriptions.filter(s => s.status === 'active').length} />
       </div>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -397,5 +399,15 @@ function PaymentForm({ tx, companyId, currencies, onCancel, onSaved }: {
         </div>
       </div>
     </Card>
+  )
+}
+
+function SummaryTile({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: string; tone?: 'red' }) {
+  return (
+    <div className="bg-white rounded-2xl p-4 border border-line">
+      <p className="text-xs font-semibold text-muted">{label}</p>
+      <p className="text-xl font-bold tabular mt-1" style={{ color: tone === 'red' ? '#EF4444' : undefined }}>{value}</p>
+      {hint && <p className="text-[11px] text-muted mt-0.5">{hint}</p>}
+    </div>
   )
 }

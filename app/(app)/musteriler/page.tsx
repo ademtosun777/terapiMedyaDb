@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Pencil, Trash2, ChevronRight } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ChevronRight, FileCheck2, FileMinus2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, money } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 import { CustomerForm, type CompanyRow } from '@/components/CustomerForms'
 import { Pager } from '@/components/Pager'
 
@@ -15,6 +15,8 @@ type Row = {
   id: number; name: string; legal_name: string | null; sector: string | null; city: string | null; country: string | null
   active: boolean; contacts: string | null; active_subscriptions: number; open_try: number; overdue_try: number
   advance_try: number; open_by_currency: Record<string, number>; last_order: string | null; has_records: boolean
+  source_id: number | null; source: string | null; invoice_type: 'faturali' | 'tevkifatli' | 'faturasiz' | null
+  order_count: number; payment_count: number; last_payment: string | null
 }
 
 type Filter = 'all' | 'debt' | 'overdue' | 'active' | 'inactive'
@@ -24,6 +26,8 @@ const FILTERS: [Filter, string, string][] = [
 ]
 type Sort = 'name' | 'open' | 'last'
 const PAGE = 100
+// Faturalı / faturasız by the customer's latest order.
+const isInvoiced = (r: Row) => r.invoice_type === 'faturali' || r.invoice_type === 'tevkifatli'
 
 export default function CustomersPage() {
   const { lang, tx } = useLang()
@@ -39,6 +43,8 @@ export default function CustomersPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('open')
   const [page, setPage] = useState(0)
+  const [source, setSource] = useState('')
+  const [invoiced, setInvoiced] = useState<'' | 'yes' | 'no'>('')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<CompanyRow | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
@@ -59,10 +65,13 @@ export default function CustomersPage() {
       .filter(r => !needle || has(r.name) || has(r.city) || has(r.contacts) || has(r.legal_name))
       .filter(r => filter === 'all' || (filter === 'debt' && r.open_try > 0) || (filter === 'overdue' && r.overdue_try > 0)
         || (filter === 'active' && r.active_subscriptions > 0) || (filter === 'inactive' && !r.active))
+      .filter(r => !source || r.source === source)
+      .filter(r => !invoiced || (invoiced === 'yes') === isInvoiced(r))
       .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name, 'tr')
         : sort === 'open' ? Number(b.open_try) - Number(a.open_try) || a.name.localeCompare(b.name, 'tr')
         : (b.last_order ?? '').localeCompare(a.last_order ?? ''))
-  }, [rows, q, filter, sort])
+  }, [rows, q, filter, sort, source, invoiced])
+  const sources = [...new Set(rows.map(r => r.source).filter(Boolean))] as string[]
 
   const shown = visible.slice(page * PAGE, (page + 1) * PAGE)
   const total = visible.reduce((s, r) => s + Number(r.open_try), 0)
@@ -71,7 +80,7 @@ export default function CustomersPage() {
 
   async function openEdit(id: number) {
     const { data } = await supabase.from('companies')
-      .select('id, name, website, notes, since, active, sector_id, country_id, city_id, legal_name, tax_number, tax_office, address, e_invoice, e_archive')
+      .select('id, name, website, notes, since, active, sector_id, country_id, city_id, source_id, legal_name, tax_number, tax_office, address, e_invoice, e_archive')
       .eq('id', id).single()
     if (data) setEditing(data as CompanyRow)
   }
@@ -106,6 +115,14 @@ export default function CustomersPage() {
       {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
+        <Stat label={tx('Müşteri', 'Customers')} value={visible.length} hint={tx(`${visible.filter(r => r.active).length} aktif`, `${visible.filter(r => r.active).length} active`)} tint={TINT.customers} />
+        <Stat label={tx('Aktif aboneli müşteri', 'With active subscriptions')} value={visible.filter(r => r.active_subscriptions > 0).length} />
+        <Stat label={tx('Borçlu müşteri', 'Customers with balance')} value={visible.filter(r => Number(r.open_try) > 0.05).length} hint={money(total)} tone="orange" />
+        <Stat label={tx('Vadesi geçen', 'Overdue')} value={money(overdue, 'TRY', false)} hint={tx(`${visible.filter(r => Number(r.overdue_try) > 0.05).length} müşteri`, `${visible.filter(r => Number(r.overdue_try) > 0.05).length} customers`)} tone="red" />
+        <Stat label={tx('Faturalı müşteri', 'Invoiced customers')} value={visible.filter(isInvoiced).length} hint={tx('son siparişine göre', 'by their latest order')} />
+      </div>
+
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3 border border-line">
         <div className="relative flex-1 min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -119,6 +136,12 @@ export default function CustomersPage() {
             </button>
           ))}
         </div>
+        <select value={source} onChange={e => changeFilter(() => setSource(e.target.value))} className={field} aria-label={tx('Kaynak', 'Source')}>
+          <option value="">{tx('Tüm kaynaklar', 'All sources')}</option>{sources.map(x => <option key={x}>{x}</option>)}
+        </select>
+        <select value={invoiced} onChange={e => changeFilter(() => setInvoiced(e.target.value as '' | 'yes' | 'no'))} className={field} aria-label={tx('Fatura', 'Invoice')}>
+          <option value="">{tx('Faturalı + faturasız', 'Invoiced + not')}</option><option value="yes">{tx('Faturalı', 'Invoiced')}</option><option value="no">{tx('Faturasız', 'Not invoiced')}</option>
+        </select>
         <select value={sort} onChange={e => changeFilter(() => setSort(e.target.value as Sort))} className={field} aria-label={tx('Sıralama', 'Sort')}>
           <option value="open">{tx('Borca göre', 'By balance')}</option>
           <option value="name">{tx('Ada göre', 'By name')}</option>
@@ -134,9 +157,11 @@ export default function CustomersPage() {
                 <th className={th}>{tx('Müşteri', 'Customer')}</th>
                 <th className={th}>{tx('Sektör / şehir', 'Sector / city')}</th>
                 <th className={`${th} text-center`}>{tx('Abonelik', 'Subscriptions')}</th>
+                <th className={`${th} text-center`}>{tx('Sipariş / tahsilat', 'Orders / payments')}</th>
                 <th className={th}>{tx('Son sipariş', 'Last order')}</th>
                 <th className={`${th} text-right`}>{tx('Açık borç', 'Open balance')}</th>
                 <th className={`${th} text-right`}>{tx('Vadesi geçen', 'Overdue')}</th>
+                <th className={`${th} text-center`}>{tx('Fatura', 'Invoice')}</th>
                 <th className={th} />
               </THead>
               <tbody>
@@ -153,8 +178,9 @@ export default function CustomersPage() {
                         </p>
                         <p className="text-xs text-muted truncate max-w-md">{r.contacts ?? tx('Kişi eklenmemiş', 'No contacts')}</p>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-muted">{[r.sector, r.city].filter(Boolean).join(' · ') || '—'}</td>
+                      <td className="px-3 py-2.5 text-xs text-muted"><p>{[r.sector, r.city].filter(Boolean).join(' · ') || '—'}</p>{r.source && <p className="text-[11px]">{r.source}</p>}</td>
                       <td className="px-3 py-2.5 text-center">{r.active_subscriptions > 0 ? <Badge tone="blue">{r.active_subscriptions}</Badge> : <span className="text-muted">—</span>}</td>
+                      <td className="px-3 py-2.5 text-center text-xs tabular whitespace-nowrap" title={r.last_payment ? tx(`Son tahsilat ${fmtDate(r.last_payment, lang)}`, `Last payment ${fmtDate(r.last_payment, lang)}`) : undefined}>{r.order_count} / {r.payment_count}</td>
                       <td className="px-3 py-2.5 text-xs whitespace-nowrap">{fmtDate(r.last_order, lang)}</td>
                       <td className="px-3 py-2.5 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.open_try) > 0 ? '#C2410C' : '#9CA3AF' }}>
                         {curs.length > 1 || (curs.length === 1 && curs[0][0] !== 'TRY')
@@ -163,6 +189,11 @@ export default function CustomersPage() {
                       </td>
                       <td className="px-3 py-2.5 text-right tabular whitespace-nowrap" style={{ color: Number(r.overdue_try) > 0 ? '#EF4444' : '#9CA3AF' }}>
                         {Number(r.overdue_try) > 0 ? money(r.overdue_try) : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        {r.invoice_type && (isInvoiced(r)
+                          ? <span title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı)', 'Invoiced (withholding)') : tx('Faturalı', 'Invoiced')}><FileCheck2 size={17} color="#16A34A" className="inline" /></span>
+                          : <span title={tx('Faturasız', 'Not invoiced')}><FileMinus2 size={17} color="#9CA3AF" className="inline" /></span>)}
                       </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         {finance && (
@@ -183,10 +214,10 @@ export default function CustomersPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t border-line font-semibold text-sm">
-                  <td className="px-3 py-2.5" colSpan={4}>{visible.length} {tx('müşteri', 'customers')}</td>
+                  <td className="px-3 py-2.5" colSpan={5}>{visible.length} {tx('müşteri', 'customers')}</td>
                   <td className="px-3 py-2.5 text-right tabular">{money(total)}</td>
                   <td className="px-3 py-2.5 text-right tabular text-red-500">{money(overdue)}</td>
-                  <td />
+                  <td colSpan={2} />
                 </tr>
               </tfoot>
             </table>
