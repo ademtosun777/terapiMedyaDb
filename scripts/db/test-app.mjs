@@ -218,6 +218,56 @@ try {
   check('user cannot make a transfer', !!r.error, r.error);
   r = await tryQ(`select count(*)::int n from account_balances()`);
   check('user sees the account balances', !r.error && r.rows[0].n === 8, r.error ?? r.rows[0].n);
+
+  // Customers and contacts
+  r = await tryQ(`insert into companies (name) values ('Test Klinik')`);
+  check('user cannot add a customer', !!r.error, r.error);
+  await as(ids.muhasebe);
+  r = await tryQ(`insert into companies (name, website) values ('  Test   Klinik ', ' ') returning id, name, website`);
+  check('muhasebe adds a customer, name tidied', !r.error && r.rows[0].name === 'Test Klinik' && r.rows[0].website === null, r.error ?? JSON.stringify(r.rows[0]));
+  const newCo = r.rows?.[0]?.id;
+  r = await tryQ(`insert into companies (name) values ('test klinik')`);
+  check('same name in other case is refused', !!r.error, r.error);
+  r = await tryQ(`insert into contacts (full_name, email) values ('Ayşe Test', ' AYSE@Example.com ') returning id, email`);
+  check('contact e-mail is tidied', !r.error && r.rows[0].email === 'ayse@example.com', r.error ?? r.rows[0].email);
+  const k1 = r.rows[0].id;
+  const k2 = (await c.query(`insert into contacts (full_name) values ('Mehmet Test') returning id`)).rows[0].id;
+  r = await tryQ(`insert into company_contacts (company_id, contact_id, is_primary) values ($1, $2, true), ($1, $3, true)`, [newCo, k1, k2]);
+  check('only one main contact per customer', !!r.error, r.error);
+
+  // Subscriptions
+  const sw = (await c.query(`select id from services where name = 'SEO Çalışması TR'`)).rows[0].id;
+  const sa = svc['Reklam Ynt - Google'];
+  r = await tryQ(`insert into subscriptions (company_id, service_id, currency, entity_id, start_date) values ($1, $2, 'TRY', 1, current_date)`, [newCo, sw]);
+  check('monthly service needs a price', !!r.error, r.error);
+  r = await tryQ(`insert into subscriptions (company_id, service_id, currency, entity_id, start_date, unit_price) values ($1, $2, 'TRY', 1, current_date, 15000) returning id`, [newCo, sw]);
+  check('muhasebe adds a monthly subscription', !r.error, r.error);
+  const fixedSub = r.rows?.[0]?.id;
+  r = await tryQ(`insert into subscriptions (company_id, service_id, currency, entity_id, start_date, ads_pricing, ratio) values ($1, $2, 'TRY', 1, current_date, 'commission', 1.5)`, [newCo, sa]);
+  check('commission over 100% is refused', !!r.error, r.error);
+  r = await tryQ(`insert into subscriptions (company_id, service_id, currency, entity_id, start_date, ads_pricing, ratio, invoice_type)
+                  values ($1, $2, 'TRY', 1, date_trunc('month', current_date)::date, 'commission', 0.10, 'faturali') returning id, invoice_type`, [newCo, sa]);
+  check('ad subscription added, invoiced tevkifatlı', !r.error && r.rows[0].invoice_type === 'tevkifatli', r.error ?? r.rows[0].invoice_type);
+  const adSub = r.rows?.[0]?.id;
+  r = await tryQ(`insert into subscriptions (company_id, service_id, currency, entity_id, start_date, ads_pricing, ratio) values ($1, $2, 'TRY', 1, current_date, 'commission', 0) returning id`, [newCo, sa]);
+  check('0% commission (free) is allowed', !r.error, r.error);
+  r = await tryQ(`update subscriptions set status = 'ended' where id = $1`, [fixedSub]);
+  check('ending needs an end date', !!r.error, r.error);
+  r = await tryQ(`update subscriptions set status = 'ended', end_date = current_date - 400 where id = $1`, [fixedSub]);
+  check('end date before start is refused', !!r.error, r.error);
+  r = await tryQ(`update subscriptions set status = 'ended', end_date = current_date where id = $1`, [fixedSub]);
+  check('subscription can be ended', !r.error, r.error);
+  await c.query('reset role');
+  await c.query(`insert into ad_spends (subscription_id, period, spend, spend_currency) values ($1, date_trunc('month', current_date)::date, 100000, 'TRY')`, [adSub]);
+  await as(ids.muhasebe);
+  r = await tryQ(`update subscriptions set ratio = 0.15 where id = $1`, [adSub]);
+  const fee = (await c.query(`select calculated_fee from ad_spends where subscription_id = $1`, [adSub])).rows[0].calculated_fee;
+  check('new rate recalculates the unbilled spend', !r.error && Number(fee) === 15000, r.error ?? fee);
+  r = await tryQ(`update subscriptions set notes = 'not düzeltildi' where id = 197`);
+  check('an old subscription with odd pricing can still be edited', !r.error, r.error);
+  const billedSub = (await c.query(`select subscription_id from orders where subscription_id is not null limit 1`)).rows[0]?.subscription_id;
+  r = await tryQ(`update subscriptions set service_id = $2 where id = $1`, [billedSub, sw]);
+  check('a billed subscription keeps its service', !!r.error, r.error);
 } finally {
   await c.query('rollback');
   await c.end();

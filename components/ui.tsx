@@ -106,3 +106,24 @@ export const th = 'px-3 py-2.5 text-left text-xs font-semibold'
 
 /** Inputs and selects, Bondlio style. */
 export const field = 'px-3 py-2 rounded-xl text-sm outline-none bg-bg border border-line text-ink focus:border-brand'
+
+/** Popup window with a tinted title bar, Bondlio style. Clicking outside closes it. */
+export function Modal({ title, icon, tint = '#f7ede4', onClose, footer, wide, children }: {
+  title: React.ReactNode; icon?: React.ReactNode; tint?: string; onClose: () => void
+  footer?: React.ReactNode; wide?: boolean; children: React.ReactNode
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-3 overflow-y-auto"
+      onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={`bg-white rounded-2xl border border-line w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} my-8 shadow-lg`}>
+        <div className="flex items-center gap-2 px-4 py-3 rounded-t-2xl border-b border-line" style={{ background: tint }}>
+          {icon}
+          <p className="text-sm font-semibold flex-1">{title}</p>
+          <button onClick={onClose} aria-label="×" className="p-1 rounded-lg hover:bg-white/60 text-lg leading-none">×</button>
+        </div>
+        <div className="p-4 space-y-3">{children}</div>
+        {footer && <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-line">{footer}</div>}
+      </div>
+    </div>
+  )
+}

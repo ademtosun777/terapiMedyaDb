@@ -2,14 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Plus } from 'lucide-react'
+import { canFinance, useMe } from '@/lib/me'
+import { CustomerForm } from '@/components/CustomerForms'
 import { Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT, money } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Card, Empty, Notice, PageHeader, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Notice, PageHeader, THead, field, th } from '@/components/ui'
 
 type Row = {
-  id: number; name: string; sector: string | null; city: string | null; country: string | null
+  id: number; name: string; sector: string | null; city: string | null; country: string | null; active: boolean
   active_subscriptions: number; open_try: number; overdue_try: number; advance_try: number
   open_by_currency: Record<string, number>; last_order: string | null
 }
@@ -22,6 +26,9 @@ type Sort = 'name' | 'open' | 'last'
 
 export default function CustomersPage() {
   const { lang, tx } = useLang()
+  const { me } = useMe()
+  const router = useRouter()
+  const [adding, setAdding] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -53,7 +60,10 @@ export default function CustomersPage() {
 
   return (
     <>
-      <PageHeader title={tx('Müşteriler', 'Customers')} subtitle={tx('Cari kartı açmak için müşteriye tıklayın. Tahsilat cari karttan girilir.', 'Click a customer to open their account card. Payments are entered there.')} />
+      <PageHeader title={tx('Müşteriler', 'Customers')} subtitle={tx('Cari kartı açmak için müşteriye tıklayın. Tahsilat cari karttan girilir.', 'Click a customer to open their account card. Payments are entered there.')}>
+        {canFinance(me?.role) && <Button onClick={() => setAdding(true)}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Müşteri ekle', 'Add customer')}</span></Button>}
+      </PageHeader>
+      {adding && <CustomerForm onClose={() => setAdding(false)} onSaved={id => router.push(`/musteriler/${id}`)} />}
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3 border border-line">
@@ -93,7 +103,8 @@ export default function CustomersPage() {
                 return (
                   <tr key={r.id} className="border-t border-hairline hover:bg-bg">
                     <td className="px-3 py-2">
-                      <Link href={`/musteriler/${r.id}`} className="font-semibold hover:text-brand">{r.name}</Link>
+                      <Link href={`/musteriler/${r.id}`} className={`font-semibold hover:text-brand ${r.active ? '' : 'text-muted'}`}>{r.name}</Link>
+                      {!r.active && <span className="ml-2"><Badge>{tx('pasif', 'inactive')}</Badge></span>}
                       {Number(r.advance_try) > 0.05 && <span className="ml-2"><Badge tone="green">{tx('avans', 'advance')} {money(r.advance_try, 'TRY', false)}</Badge></span>}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted">{[r.sector, r.city].filter(Boolean).join(' · ') || '—'}</td>

@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Building2, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
+import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
+import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num, parseAmount } from '@/lib/format'
@@ -12,13 +14,10 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 
 type Statement = {
-  company: { id: number; name: string; website: string | null; notes: string | null; since: string | null
-    legacy_cid: number | null; sector: string | null; city: string | null; country: string | null } | null
-  contacts: { full_name: string; phone: string | null; email: string | null; is_primary: boolean }[]
+  company: (CompanyRow & { legacy_cid: number | null; sector: string | null; city: string | null; country: string | null }) | null
+  contacts: ContactRow[]
   balances: { currency: string; billed: number; paid: number; remaining: number | null; overdue: number | null; advance: number }[]
-  subscriptions: { id: number; service: string; kind: 'fixed' | 'ads'; currency: string; unit_price: number | null
-    ads_pricing: string | null; ratio: number | null; min_fee: number | null; invoice_type: string
-    start_date: string; end_date: string | null; status: string; responsible: string | null }[]
+  subscriptions: (SubscriptionRow & { responsible: string | null })[]
   orders: { id: number; legacy_id: number | null; order_date: string; due_date: string; period: string | null; service: string
     project: string | null; currency: string; subtotal: number; tax: number; total: number; invoice_type: string
     paid: number; remaining: number; notes: string | null; responsible: string | null }[]
@@ -48,6 +47,10 @@ export default function CustomerCard() {
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [orderForm, setOrderForm] = useState<OrderRow | 'new' | null>(null)
+  const [editCompany, setEditCompany] = useState(false)
+  const [contactForm, setContactForm] = useState<ContactRow | 'new' | null>(null)
+  const [subForm, setSubForm] = useState<SubscriptionRow | 'new' | null>(null)
+  const [showEnded, setShowEnded] = useState(false)
   const [message, setMessage] = useState<{ tone: 'green' | 'red' | 'amber'; text: string } | null>(null)
 
   useEffect(() => {
@@ -74,6 +77,9 @@ export default function CustomerCard() {
   const c = data.company
   const orders = onlyOpen ? data.orders.filter(o => Number(o.remaining) > 0.05) : data.orders
   const hasAdvance = data.balances.some(b => Number(b.advance) > 0.05)
+  const ended = data.subscriptions.filter(s => s.status === 'ended')
+  const subs = showEnded ? data.subscriptions : data.subscriptions.filter(s => s.status !== 'ended')
+  const saved = (text: string) => { setEditCompany(false); setContactForm(null); setSubForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }
 
   return (
     <div className="space-y-4">
@@ -81,7 +87,8 @@ export default function CustomerCard() {
         <Link href="/musteriler" className="inline-flex items-center gap-1 text-xs text-muted hover:text-brand mb-1">
           <ArrowLeft size={13} /> {tx('Müşteriler', 'Customers')}
         </Link>
-        <PageHeader title={c.name} subtitle={[c.sector, c.city, c.country].filter(Boolean).join(' · ') || undefined}>
+        <PageHeader title={c.name} subtitle={[c.active ? null : tx('Pasif müşteri', 'Inactive customer'), c.sector, c.city, c.country].filter(Boolean).join(' · ') || undefined}>
+          {finance && <Button variant="ghost" onClick={() => { setEditCompany(true); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Pencil size={14} /> {tx('Düzenle', 'Edit')}</span></Button>}
           {finance && <Button variant="ghost" onClick={() => { setOrderForm('new'); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
           {finance && <Button onClick={() => { setShowForm(v => !v); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Tahsilat ekle', 'Add payment')}</span></Button>}
         </PageHeader>
@@ -99,6 +106,11 @@ export default function CustomerCard() {
         <OrderForm order={orderForm === 'new' ? null : orderForm} companyId={c.id} onClose={() => setOrderForm(null)}
           onSaved={text => { setOrderForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
       )}
+
+      {editCompany && <CustomerForm company={c} onClose={() => setEditCompany(false)} onSaved={(_, text) => saved(text)} />}
+      {contactForm && <ContactForm companyId={c.id} contact={contactForm === 'new' ? null : contactForm}
+        hasPrimary={data.contacts.some(k => k.is_primary)} onClose={() => setContactForm(null)} onSaved={saved} />}
+      {subForm && <SubscriptionForm companyId={c.id} sub={subForm === 'new' ? null : subForm} onClose={() => setSubForm(null)} onSaved={saved} />}
 
       {/* Balances per currency */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -122,12 +134,16 @@ export default function CustomerCard() {
       )}
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <Card title={tx('Firma bilgileri', 'Company details')} icon={<Building2 size={16} color="#E8673A" />} tint={TINT.customers}>
+        <Card title={tx('Firma bilgileri', 'Company details')} icon={<Building2 size={16} color="#E8673A" />} tint={TINT.customers}
+          action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
+            {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
             {c.website && <p className="px-4 py-2.5 truncate"><a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">{c.website}</a></p>}
             {data.contacts.map(k => (
-              <div key={k.full_name} className="px-4 py-2.5">
-                <p className="font-semibold">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('ana kişi', 'main contact')}</Badge>}</p>
+              <div key={k.id} className="px-4 py-2.5 group">
+                <p className="font-semibold flex items-center gap-1.5">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('ana kişi', 'main contact')}</Badge>}
+                  {finance && <button onClick={() => { setContactForm(k); setMessage(null) }} aria-label={tx('Düzenle', 'Edit')}
+                    className="ml-auto p-1 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={13} /></button>}</p>
                 {k.phone && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Phone size={12} /> {k.phone}</p>}
                 {k.email && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Mail size={12} /> {k.email}</p>}
               </div>
@@ -137,12 +153,17 @@ export default function CustomerCard() {
           </div>
         </Card>
 
-        <Card className="lg:col-span-2 overflow-x-auto" title={tx('Abonelikler', 'Subscriptions')} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}>
-          {data.subscriptions.length === 0 ? <Empty>{tx('Abonelik yok.', 'No subscriptions.')}</Empty> : (
+        <Card className="lg:col-span-2 overflow-x-auto" title={tx('Abonelikler', 'Subscriptions')} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
+          action={<div className="flex items-center gap-3">
+            {ended.length > 0 && <label className="flex items-center gap-1.5 text-xs font-normal"><input type="checkbox" checked={showEnded} onChange={e => setShowEnded(e.target.checked)} /> {tx(`Bitenler (${ended.length})`, `Ended (${ended.length})`)}</label>}
+            {finance && <button onClick={() => { setSubForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Abonelik ekle', 'Add subscription')}</button>}
+          </div>}>
+          {subs.length === 0 ? <Empty>{tx('Aktif abonelik yok.', 'No active subscriptions.')}</Empty> : (
             <table className="w-full text-sm">
               <tbody>
-                {data.subscriptions.map(s => (
-                  <tr key={s.id} className="border-t border-hairline first:border-t-0">
+                {subs.map(s => (
+                  <tr key={s.id} className={`border-t border-hairline first:border-t-0 ${s.status === 'ended' ? 'opacity-50' : ''} ${finance ? 'cursor-pointer hover:bg-bg' : ''}`}
+                    onClick={() => { if (finance) { setSubForm(s); setMessage(null) } }}>
                     <td className="px-4 py-2">
                       <p className="font-semibold">{s.service}</p>
                       <p className="text-xs text-muted">{s.responsible ?? tx('Sorumlu yok', 'No one assigned')} · {tx(`${d(s.start_date)}’den beri`, `since ${d(s.start_date)}`)}</p>
@@ -153,7 +174,10 @@ export default function CustomerCard() {
                         : `${money(s.unit_price, s.currency)} / ${tx('ay', 'month')}`}
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(s.invoice_type, lang)}</td>
-                    <td className="px-3 py-2 text-right">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge> : <Badge tone="gray">{tx('Durduruldu', 'Paused')}</Badge>}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
+                      : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
+                      : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
+                      {finance && <Pencil size={13} className="inline ml-2 text-muted" />}</td>
                   </tr>
                 ))}
               </tbody>
