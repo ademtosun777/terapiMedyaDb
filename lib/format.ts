@@ -79,8 +79,9 @@ export const TINT = {
   orders: '#d9d3f1',
   payments: '#caf3dd',
   ads: '#E8F0FE',
-  billing: '#fdf1c7',
+  billing: '#e9fdfd',
   expenses: '#ffccd3',
+  accounts: '#fdf1c7',
   users: '#eceaf0',
   profile: '#f7ede4',
 }

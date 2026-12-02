@@ -187,6 +187,37 @@ try {
   await as(ids.admin);
   r = await tryQ(`delete from expenses where id = $1 returning id`, [exp]);
   check('admin deletes an expense', !r.error && r.rows.length === 1, r.error);
+
+  // Accounts (Kasa & Hesaplar). Account 1 = Terapi-Cash (TRY), 3 = YapıKredi (TRY), 5 = Dubai (AED).
+  const bal = async id => Number((await c.query(`select balance from account_balances() where id = $1`, [id])).rows[0].balance);
+  await as(ids.muhasebe);
+  r = await tryQ(`update accounts set opening_balance = 1000, opening_date = current_date - 10 where id = 1`);
+  check('muhasebe cannot set an opening balance', !!r.error, r.error);
+  await as(ids.admin);
+  r = await tryQ(`update accounts set opening_balance = 1000, opening_date = current_date - 10 where id in (1, 3)`);
+  check('admin sets opening balances', !r.error, r.error);
+  r = await tryQ(`update accounts set opening_balance = 500, opening_date = current_date - 10 where id = 5`);
+  const cash0 = await bal(1);
+  await as(ids.muhasebe);
+  await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount) values ($1, 1, current_date, 'TRY', 300)`, [co]);
+  await tryQ(`insert into payments (company_id, account_id, payment_date, currency, amount) values ($1, 1, current_date - 20, 'TRY', 999)`, [co]);
+  await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount) values ($1, 1, current_date, 'TRY', 50)`, [maas]);
+  r = await tryQ(`insert into account_transfers (from_account, to_account, transfer_date, amount) values (1, 3, current_date, 200) returning to_amount`);
+  check('same-currency transfer receives the same amount', !r.error && Number(r.rows[0].to_amount) === 200, r.error ?? r.rows[0].to_amount);
+  check('cash balance = opening + payment − expense − transfer (older payment ignored)', await bal(1) === cash0 + 300 - 50 - 200, `${cash0} → ${await bal(1)}`);
+  check('bank balance gets the transfer', await bal(3) === 1200, await bal(3));
+  r = await tryQ(`insert into account_transfers (from_account, to_account, transfer_date, amount, to_amount) values (3, 5, current_date, 1000, 80)`);
+  check('cross-currency transfer', !r.error && await bal(3) === 200 && await bal(5) === 580, r.error ?? `${await bal(3)} / ${await bal(5)}`);
+  r = await tryQ(`select kind, amount_in, amount_out, balance from account_statement(1, current_date - 30, current_date) order by day, kind`);
+  check('statement shows the movements with a running balance', !r.error && r.rows.length === 3 && Number(r.rows.at(-1).balance) === 1050,
+    r.error ?? JSON.stringify(r.rows.map(x => [x.kind, x.balance])));
+  r = await tryQ(`insert into account_transfers (from_account, to_account, transfer_date, amount) values (1, 1, current_date, 5)`);
+  check('transfer to the same account is refused', !!r.error, r.error);
+  await as(ids.user);
+  r = await tryQ(`insert into account_transfers (from_account, to_account, transfer_date, amount) values (1, 3, current_date, 5)`);
+  check('user cannot make a transfer', !!r.error, r.error);
+  r = await tryQ(`select count(*)::int n from account_balances()`);
+  check('user sees the account balances', !r.error && r.rows[0].n === 7, r.error ?? r.rows[0].n);
 } finally {
   await c.query('rollback');
   await c.end();
