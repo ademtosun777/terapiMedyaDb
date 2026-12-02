@@ -1,0 +1,142 @@
+# Terapi App 2026 — Tasarım
+
+Google Sheets'teki `terapi_db` çalışma kitabının yerini alacak ajans yönetim sistemi.
+Teknoloji: web uygulaması + Supabase (PostgreSQL, giriş sistemi, satır bazlı yetki).
+
+---
+
+## 1. Roller
+
+| Rol | Görebildikleri | Yapabildikleri |
+|---|---|---|
+| **admin** | Her şey | Her şey + kullanıcı/rol yönetimi, ayarlar, "Aylık Borçlandır", silme |
+| **muhasebe** | Müşteriler, siparişler, tahsilatlar, giderler, hesaplar, raporlar | Sipariş/tahsilat/gider girişi ve düzeltme, "Aylık Borçlandır", reklam harcamalarını kontrol |
+| **reklamcı** | Sadece sorumlu olduğu müşteriler ve onların reklam hizmetleri | O ayın reklam harcamasını girer/düzeltir. Ay borçlandırıldıktan sonra kayıt kilitlenir |
+| **user** | Genel görünüm (ekranları görür) | Sadece okuma, hiçbir kayıt değiştiremez |
+
+> `user` şimdilik genel, salt-okunur bir rol. Kapsamı ileride daraltılabilir.
+
+---
+
+## 2. Hesaplar (kasa / banka)
+
+Her **gider** ve her **tahsilat** bir hesaba bağlanır.
+
+| Hesap | Tür | Varsayılan para birimi |
+|---|---|---|
+| Terapi-Cash | Kasa | TRY |
+| Terapi-INGBank | Banka | TRY |
+| Terapi-YapıKredi | Banka | TRY |
+| Terapi-QNB | Banka | TRY |
+| Terapi-Dubai | Banka | AED |
+| Adem-Personal | Şahsi | TRY |
+| Tolga-Personal | Şahsi | TRY |
+
+Böylece her hesabın bakiyesi ve hareket dökümü görülebilir. Hesaplar arası virman ileride eklenebilir.
+
+### Şirketler (tüzel kişilik)
+
+İki şirket var ve **ikisi de** raporlanır:
+
+| Şirket | Ülke | Hesapları |
+|---|---|---|
+| Terapi Medya (TR) | Türkiye | Cash, INGBank, YapıKredi, QNB, Adem-Personal, Tolga-Personal |
+| Terapi Media Global | BAE (Dubai) | Terapi-Dubai |
+
+Her hesap bir şirkete bağlıdır. Her sipariş, tahsilat ve gider de bir şirkete bağlanır, böylece ciro/gider/kâr hem şirket bazında hem toplam olarak görülür. Tahsilat ve giderde şirket, seçilen hesaptan otomatik gelir.
+
+---
+
+## 3. Lookup'lar: ülke → şehir
+
+- `countries`: ad (TR/EN), ISO kodu, başkent. Dünyadaki bütün ülkeler, en azından başkentleriyle yüklenir.
+- `cities`: her şehir bir ülkeye bağlı. Türkiye'nin 81 ili + mevcut verideki bütün şehirler (Dubai, London, Zurich, Girne…) yüklenir.
+- Müşteri kartında önce ülke seçilir, şehir listesi o ülkeye göre gelir.
+- Sektör, departman, hizmet, gider türü, para birimi de ayrı tablolar olur (TLookUps'ın karşılığı).
+
+---
+
+## 4. Müşteri yapısı
+
+- **Firma** (`companies`): eski CID burada saklanır (`legacy_cid`). Sipariş, tahsilat, abonelik firmaya bağlanır.
+- **Kişi** (`contacts`): telefon, e-posta. Bir kişi birden çok firmaya bağlanabilir (Önder Yalçınkaya → WahaAir, MagicWall, Dental A.R.T., Roxay).
+- İçe aktarmada aynı kaydın farklı yazımları birleştirilir (WahaAir/Wahaair, Idea/İdea Dental, Akdeniz Dental/Akdeniz Dental Clinic vb.).
+
+---
+
+## 5. Abonelikler ve "Aylık Borçlandır"
+
+### Abonelik
+Bir firmanın düzenli aldığı hizmet: hizmet, para birimi, fiyat, KDV oranı, sorumlu, başlangıç/bitiş, durum (aktif / durduruldu / bitti).
+
+İki tür fiyatlama:
+- **Sabit:** her ay aynı tutar (SEO, sosyal medya…).
+- **Reklam komisyonu:** oran + alt sınır ücreti, ya da sabit yönetim ücreti.
+
+### Reklam komisyonu kuralı (mevcut veriden çıkarıldı)
+```
+Sabit ücretli ise ("-%")      → sabit ücret (harcama 0 olsa bile)
+Harcama = 0 ise               → 0
+Değilse                       → max(harcama × oran, alt sınır ücreti)
+Gerekirse                     → elle tutar (override) + açıklama
+```
+Örnekler: Onur Oğan 73.982 × %10 = 7.398 → alt sınır 7.500. Ümit Küçüktepe sabit 9.000.
+Idea Dental SM (2.377 harcama → 750) gibi istisnalar elle tutar olarak girilir.
+
+### Aylık akış
+1. Ay bitince reklamcılar **Reklamcı Paneli**'nden kendi müşterilerinin harcamasını girer (ayın 2'si, 3'ü olabilir). Google Sheets artık kullanılmaz.
+   - Panel: dönem seçilir, reklamcının sorumlu olduğu reklam abonelikleri liste halinde gelir; her satıra harcama yazılır, hesaplanan ücret anında görünür.
+   - Girilmemiş satırlar kırmızı görünür. Borçlandırılmış (kilitli) satırlar gri ve değiştirilemez.
+2. Admin ya da muhasebe **"Aylık Borçlandır"** ekranını açar ve dönemi seçer (örneğin 2026-11).
+3. Ekran bir **önizleme** gösterir:
+   - o dönem aktif olan bütün abonelikler ve hesaplanan tutarlar,
+   - **harcaması henüz girilmemiş reklam hizmetleri** (uyarı olarak),
+   - yeni başlayan / biten abonelikler.
+4. Satırlar tek tek düzeltilebilir ya da hariç tutulabilir.
+5. **Onayla** → siparişler oluşur. Borçlandırılan reklam harcamaları kilitlenir.
+6. Buton aynı dönem için tekrar basılabilir: **sadece henüz borçlandırılmamış** satırları ekler (sonradan gelen harcama, yeni müşteri). Aynı abonelik aynı dönem için asla iki kez borçlandırılmaz.
+
+Hiçbir şey otomatik borçlandırılmaz.
+
+---
+
+## 6. Sipariş, tahsilat, cari
+
+- Sipariş: şirket, firma, hizmet, dönem, tarih, vade, para birimi, maliyet, adet, birim fiyat, **fatura tipi**, KDV, toplam, sorumlu, not.
+- Tahsilat: firma, **hesap** (zorunlu; şirket hesaptan gelir), tarih, para birimi, tutar, not.
+
+### Fatura tipi
+
+| Fatura tipi | KDV oranı | Açıklama |
+|---|---|---|
+| Faturalı | %20 | Normal fatura |
+| Tevkifatlı | %14 | Tevkifatlı fatura (müşteriden tahsil edilen KDV) |
+| Faturasız | — | Nakit, faturasız |
+
+KDV oranı fatura tipinden otomatik gelir. Abonelikte varsayılan fatura tipi tutulur, borçlandırmada siparişe kopyalanır. Raporlarda faturalı / faturasız ciro ayrı görülebilir.
+
+### Tahsilatın siparişlere dağıtılması
+- Tahsilat kaydedilince **otomatik** olarak o firmanın aynı para birimindeki açık siparişlerine, **en eski vadeden başlayarak** dağıtılır.
+- İstenirse elle dağıtılır: hangi siparişe ne kadar düşüleceği tek tek seçilir, otomatik dağıtım geri alınıp yeniden yapılabilir.
+- Dağıtılamayan kısım firmanın **avansı** olarak kalır ve yeni sipariş gelince "Avansı dağıt" ile kapatılır.
+- Siparişin "Ödendi" durumu elle işaretlenmez; dağıtılan tutardan hesaplanır (Ödenmedi / Kısmi / Ödendi).
+- Cari: firma bazında borç/alacak, para birimi bazında, gecikme günleriyle.
+
+## 7. Döviz kurları
+
+Her işlem kendi tarihindeki kurla saklanır (`fx_rate`). Kurlar günlük olarak TCMB'den çekilir. TRY raporları geçmişte doğru kalır.
+
+## 8. Raporlar
+
+Her rapor şirket filtresiyle (TR / Dubai / toplam) çalışır.
+Dashboard (ay/yıl ciro, tahsilat, açık alacak, gider, net kâr), borçlular listesi, hizmet bazında kâr, sorumlu bazında performans, reklam istatistikleri (AdsStats), hesap bakiyeleri.
+
+---
+
+## Kararlar (2026-12-02)
+
+1. KDV: %20 faturalı, %14 tevkifatlı, boş faturasız nakit.
+2. Terapi Media Global (Dubai) hem ayrı şirket hem Terapi-Dubai hesabı olarak tutulur.
+3. `user` şimdilik genel salt-okunur rol.
+4. Tahsilatlar hesaplara bağlı; siparişlere otomatik dağıtılır, elle de dağıtılabilir.
+5. Reklam harcamaları Google Sheets yerine Reklamcı Paneli'nden girilir.
