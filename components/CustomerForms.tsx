@@ -10,7 +10,7 @@ import { LookupSelect, type Lookup } from '@/components/LookupSelect'
 
 export type CompanyRow = {
   id: number; name: string; website: string | null; notes: string | null; since: string | null
-  active: boolean; sector_id: number | null; country_id: number | null; city_id: number | null
+  active: boolean; sector_id: number | null; country_id: number | null; city_id: number | null; source_id: number | null
   legal_name: string | null; tax_number: string | null; tax_office: string | null; address: string | null
   e_invoice: boolean; e_archive: boolean
 }
@@ -34,6 +34,7 @@ export function CustomerForm({ company, onClose, onSaved }: {
   const [sector, setSector] = useState<number | null>(company?.sector_id ?? null)
   const [country, setCountry] = useState<number | null>(company?.country_id ?? null)
   const [city, setCity] = useState<number | null>(company?.city_id ?? null)
+  const [source, setSource] = useState<number | null>(company?.source_id ?? null)
   const [since, setSince] = useState(company?.since ?? new Date().toLocaleDateString('sv-SE'))
   const [website, setWebsite] = useState(company?.website ?? '')
   const [notes, setNotes] = useState(company?.notes ?? '')
@@ -48,12 +49,13 @@ export function CustomerForm({ company, onClose, onSaved }: {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    supabase.from('lookups').select('id, name, parent_id, type').in('type', ['sector', 'country', 'city'])
-      .eq('active', true).order('name').then(({ data }) => {
+    supabase.from('lookups').select('id, name, parent_id, type').in('type', ['sector', 'country', 'city', 'customer_source'])
+      .eq('active', true).order('sort_order').order('name').then(({ data }) => {
         const rows = (data ?? []) as (Lookup & { type: string })[]
         setLookups(rows)
-        // New customer: Türkiye by default.
+        // New customer: Türkiye and Referans by default.
         if (!company) setCountry(c => c ?? rows.find(r => r.type === 'country' && r.name === 'Türkiye')?.id ?? null)
+        if (!company) setSource(s => s ?? rows.find(r => r.type === 'customer_source' && r.name === 'Referans')?.id ?? null)
       })
   }, [supabase, company])
 
@@ -62,11 +64,11 @@ export function CustomerForm({ company, onClose, onSaved }: {
 
   async function save() {
     if (!name.trim()) return setError(tx('Müşteri adını yazın.', 'Enter the customer name.'))
-    const vkn = taxNumber.replace(/s/g, '')
-    if (vkn && !/^d{10,11}$/.test(vkn) && !/^d{15}$/.test(vkn)) return setError(tx('Vergi no 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı.', 'Tax number must be 10 digits (VKN) or 11 digits (TCKN).'))
+    const vkn = taxNumber.replace(/\s/g, '')
+    if (vkn && !/^\d{10,11}$/.test(vkn) && !/^\d{15}$/.test(vkn)) return setError(tx('Vergi no 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı.', 'Tax number must be 10 digits (VKN) or 11 digits (TCKN).'))
     setSaving(true); setError('')
-    const row = { name, sector_id: sector, country_id: country, city_id: city, since: since || null, website, notes, active,
-      legal_name: legalName.trim() || null, tax_number: taxNumber.replace(/s/g, '') || null, tax_office: taxOffice.trim() || null,
+    const row = { name, sector_id: sector, country_id: country, city_id: city, source_id: source, since: since || null, website, notes, active,
+      legal_name: legalName.trim() || null, tax_number: vkn || null, tax_office: taxOffice.trim() || null,
       address: address.trim() || null, e_invoice: eInvoice, e_archive: eArchive }
     const res = editing
       ? await supabase.from('companies').update(row).eq('id', company!.id).select('id').single()
@@ -99,7 +101,13 @@ export function CustomerForm({ company, onClose, onSaved }: {
             parentId={country} disabled={!country} onAdded={added('city')} />
         </label>
       </div>
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-3 gap-3">
+        <label className={label}>{tx('Kaynak', 'Source')}
+          <select value={source ?? ''} onChange={e => setSource(Number(e.target.value) || null)} className={`${field} w-full mt-1`}>
+            <option value="">—</option>
+            {of('customer_source').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
         <label className={label}>{tx('Müşteri olduğu tarih', 'Customer since')}
           <input type="date" value={since ?? ''} onChange={e => setSince(e.target.value)} className={`${field} w-full mt-1`} />
         </label>
