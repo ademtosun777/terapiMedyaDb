@@ -9,3 +9,4 @@ scripts/import/out/
 next-env.d.ts
 *.tsbuildinfo
 .claude/settings.local.json
+backups/

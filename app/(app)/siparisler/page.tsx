@@ -88,8 +88,8 @@ export default function OrdersPage() {
 
   const statusBadge = (r: Row) => Number(r.remaining) <= 0.05 ? <Badge tone="green">{tx('Ödendi', 'Paid')}</Badge>
     : Number(r.paid) > 0.05 ? <Badge tone="amber">{tx('Kısmi', 'Partly paid')}</Badge>
-    : (r.due_date ?? r.order_date) < today() ? <Badge tone="red">{tx('Gecikmiş', 'Overdue')}</Badge>
-    : <Badge tone="gray">{tx('Ödenmedi', 'Unpaid')}</Badge>
+      : (r.due_date ?? r.order_date) < today() ? <Badge tone="red">{tx('Gecikmiş', 'Overdue')}</Badge>
+        : <Badge tone="gray">{tx('Ödenmedi', 'Unpaid')}</Badge>
 
   return (
     <>

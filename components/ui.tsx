@@ -38,9 +38,9 @@ export function Card({ title, icon, action, tint, children, className = '' }: {
 }
 
 export function Stat({ label, value, hint, tone, tint }: {
-  label: string; value: React.ReactNode; hint?: string; tone?: 'red' | 'green'; tint?: string
+  label: string; value: React.ReactNode; hint?: string; tone?: 'red' | 'green' | 'orange'; tint?: string
 }) {
-  const color = tone === 'red' ? '#EF4444' : tone === 'green' ? '#16A34A' : undefined
+  const color = tone === 'red' ? '#EF4444' : tone === 'green' ? '#16A34A' : tone === 'orange' ? '#E8673A' : undefined
   return (
     <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: tint }}>
       <p className="text-xs font-semibold text-muted">{label}</p>

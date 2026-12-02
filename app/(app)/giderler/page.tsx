@@ -74,7 +74,7 @@ export default function ExpensesPage() {
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
-        <Stat label={tx('Toplam gider (TL)', 'Total expenses (TRY)')} value={money(totalTry, 'TRY', false)} tone="red"
+        <Stat label={tx('Toplam gider (TL)', 'Total expenses (TRY)')} value={money(totalTry, 'TRY', false)} tone="orange"
           hint={tx(`${rows.length} kayıt`, `${rows.length} records`)} tint={TINT.expenses} />
         {byType.slice(0, 4).map(([t, v]) => <Stat key={t} label={t} value={money(v, 'TRY', false)} />)}
       </div>

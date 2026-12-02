@@ -16,11 +16,15 @@ const INK = '#3A3A3A'
 const SOFT = '#FFF4E5'
 
 type Statement = {
-  company: { id: number; name: string; legal_name: string | null; tax_number: string | null; tax_office: string | null
-    address: string | null; legacy_cid: number | null; city: string | null; country: string | null; contact: string | null } | null
-  orders: { id: number; number: number; order_date: string; due_date: string; service: string; project: string | null
+  company: {
+    id: number; name: string; legal_name: string | null; tax_number: string | null; tax_office: string | null
+    address: string | null; city: string | null; country: string | null; contact: string | null
+  } | null
+  orders: {
+    id: number; number: number; order_date: string; due_date: string; service: string; project: string | null
     notes: string | null; responsible: string | null; currency: string; quantity: number; unit_price: number; subtotal: number
-    tax_rate: number | null; tax: number; total: number; paid: number; remaining: number; entity_id: number }[]
+    tax_rate: number | null; tax: number; total: number; paid: number; remaining: number; entity_id: number
+  }[]
   totals: { currency: string; n: number; subtotal: number; tax: number; total: number; paid: number; remaining: number | null; overdue: number | null }[]
   advance: { currency: string; amount: number }[]
   entities: { id: number; name: string; legal_name: string | null; bank_name: string | null; iban: string | null; account_no: string | null }[]
@@ -119,7 +123,7 @@ export default function DebtStatement() {
               {c.legal_name && <p className="text-sm mt-0.5">{c.legal_name}</p>}
               <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs mt-3">
                 {c.contact && <p><span style={{ color: '#8A8A8A' }}>{tx('Yetkili', 'Contact')}:</span> {c.contact}</p>}
-                {c.legacy_cid && <p><span style={{ color: '#8A8A8A' }}>{tx('Müşteri no', 'Customer no')}:</span> {c.legacy_cid}</p>}
+                {c.id && <p><span style={{ color: '#8A8A8A' }}>{tx('Müşteri no', 'Customer no')}:</span> {c.id}</p>}
                 {c.tax_number && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi no', 'Tax no')}:</span> {c.tax_number}</p>}
                 {c.tax_office && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi dairesi', 'Tax office')}:</span> {c.tax_office}</p>}
               </div>

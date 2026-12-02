@@ -45,6 +45,15 @@ async function insertMany(table, rows, returning = 'id') {
 }
 
 try {
+  // The app is live since 2026-12-02: this import empties the tables and loads the old sheets again,
+  // which would delete everything entered in the app. It refuses once the app has its own records.
+  const live = await one(`select (select count(*) from payments where not is_legacy) p,
+                                 (select count(*) from orders where created_by is not null) o,
+                                 (select count(*) from profiles) u`);
+  if ((Number(live.p) || Number(live.o) || Number(live.u)) && !process.argv.includes('--i-know-this-deletes-live-data')) {
+    throw new Error(`The app already has its own data (${live.p} payments, ${live.o} orders, ${live.u} logins). ` +
+      'This import would delete it. Not running.')
+  }
   await q('begin');
 
   // ───────────── 0. Empty everything the import owns ─────────────

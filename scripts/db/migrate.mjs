@@ -15,6 +15,8 @@ try {
   await c.query(fs.readFileSync(file, 'utf8'));
   for (const q of checks) console.table((await c.query(q)).rows);
   await c.query(dry ? 'rollback' : 'commit');
+  // New tables are invisible to the API until PostgREST reloads its schema cache.
+  if (!dry) await c.query(`notify pgrst, 'reload schema'`);
   console.log(dry ? 'OK - rolled back (dry run)' : 'COMMITTED');
 } catch (e) {
   await c.query('rollback');
