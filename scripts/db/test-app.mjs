@@ -23,7 +23,7 @@ try {
   await c.query('begin');
   // Three test logins. The auth trigger must create their profiles.
   const ids = {};
-  for (const r of ['muhasebe', 'reklamci', 'user']) {
+  for (const r of ['admin', 'muhasebe', 'reklamci', 'user']) {
     const { rows } = await c.query(
       `insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
        values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $1, '{}', now(), now())
@@ -31,7 +31,8 @@ try {
     ids[r] = rows[0].id;
   }
   const prof = await c.query(`select count(*)::int n from profiles where id = any($1)`, [Object.values(ids)]);
-  check('new login gets a profile', prof.rows[0].n === 3, prof.rows[0].n);
+  check('new login gets a profile', prof.rows[0].n === 4, prof.rows[0].n);
+  await c.query(`update profiles set role = 'admin' where id = $1`, [ids.admin]);
 
   // Reklamcı = Batuhan Tosun's team member.
   const tm = (await c.query(`select id from team_members where full_name = 'Batuhan Tosun'`)).rows[0].id;
@@ -123,6 +124,39 @@ try {
   r = await tryQ(`select company_statement($1)->'balances' b`, [co]);
   check('cari kart shows the USD advance', !r.error && r.rows[0].b.some(x => x.currency === 'USD' && Number(x.advance) === 50),
     r.error ?? JSON.stringify(r.rows[0].b.map(x => [x.currency, x.advance])));
+
+  // Orders (Sipariş ekle / düzenle)
+  const svc = Object.fromEntries((await c.query(`select name, id from services where name in ('Reklam Ynt - Google', 'Web Hosting')`)).rows.map(x => [x.name, x.id]));
+  r = await tryQ(`insert into orders (entity_id, company_id, service_id, order_date, currency, quantity, unit_price, invoice_type)
+                  values (1, $1, $2, current_date, 'TRY', 2, 1000, 'faturali') returning id, tax_rate, tax, total, created_by`, [co, svc['Web Hosting']]);
+  check('muhasebe adds an order, VAT 20%', !r.error && Number(r.rows[0].total) === 2400, r.error ?? `total ${r.rows?.[0]?.total}`);
+  check('order remembers who added it', r.rows?.[0]?.created_by === ids.muhasebe);
+  const webOrder = r.rows?.[0]?.id;
+  r = await tryQ(`insert into orders (entity_id, company_id, service_id, order_date, currency, unit_price, invoice_type)
+                  values (1, $1, $2, current_date, 'TRY', 5000, 'faturali') returning invoice_type, tax_rate, total`, [co, svc['Reklam Ynt - Google']]);
+  check('faturalı ad order becomes tevkifatlı 14%', r.rows?.[0]?.invoice_type === 'tevkifatli' && Number(r.rows[0].total) === 5700, r.error ?? JSON.stringify(r.rows[0]));
+  r = await tryQ(`insert into orders (entity_id, company_id, service_id, order_date, currency, unit_price, invoice_type)
+                  values (2, $1, $2, current_date, 'USD', 30, 'faturasiz') returning id, fx_rate`, [co, svc['Web Hosting']]);
+  const usdOrder = r.rows?.[0]?.id;
+  check('USD order gets the day rate', !r.error && Number(r.rows[0].fx_rate) > 1, r.error ?? r.rows[0].fx_rate);
+  r = await tryQ(`select paid, remaining from order_balances where order_id = $1`, [usdOrder]);
+  check('new order picks up the USD advance', Number(r.rows[0].paid) === 30 && Number(r.rows[0].remaining) === 0, JSON.stringify(r.rows[0]));
+  r = await tryQ(`update orders set unit_price = 10 where id = $1`, [usdOrder]);
+  check('order cannot go below what was paid', !!r.error, r.error);
+  r = await tryQ(`update orders set unit_price = 1500, notes = 'edited' where id = $1 returning total`, [webOrder]);
+  check('muhasebe edits an order', !r.error && Number(r.rows[0].total) === 3600, r.error ?? r.rows[0].total);
+  r = await tryQ(`delete from orders where id = $1 returning id`, [webOrder]);
+  check('muhasebe cannot delete an order', !!r.error || r.rows.length === 0, r.error ?? 'no rows deleted');
+  await as(ids.user);
+  r = await tryQ(`insert into orders (entity_id, company_id, service_id, order_date, currency, unit_price) values (1, $1, $2, current_date, 'TRY', 1)`, [co, svc['Web Hosting']]);
+  check('user cannot add an order', !!r.error, r.error);
+  r = await tryQ(`select count(*)::int n from orders_search(date_trunc('month', current_date)::date)`);
+  check('user sees the order list', !r.error && r.rows[0].n >= 3, r.error ?? r.rows[0].n);
+  await as(ids.admin);
+  r = await tryQ(`delete from orders where id = $1 returning id`, [usdOrder]);
+  check('admin deletes an order', !r.error && r.rows.length === 1, r.error);
+  r = await tryQ(`select unallocated from payment_unallocated where company_id = $1 and currency = 'USD'`, [co]);
+  check('deleted order gives the advance back', Number(r.rows[0]?.unallocated) === 50, JSON.stringify(r.rows));
 } finally {
   await c.query('rollback');
   await c.end();

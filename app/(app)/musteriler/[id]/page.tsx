@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Building2, Phone, Mail, Wallet, ReceiptText, Repeat, Plus } from 'lucide-react'
+import { ArrowLeft, Building2, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil } from 'lucide-react'
+import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num, parseAmount } from '@/lib/format'
@@ -46,6 +47,7 @@ export default function CustomerCard() {
   const [reload, setReload] = useState(0)
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [orderForm, setOrderForm] = useState<OrderRow | 'new' | null>(null)
   const [message, setMessage] = useState<{ tone: 'green' | 'red' | 'amber'; text: string } | null>(null)
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export default function CustomerCard() {
           <ArrowLeft size={13} /> {tx('Müşteriler', 'Customers')}
         </Link>
         <PageHeader title={c.name} subtitle={[c.sector, c.city, c.country].filter(Boolean).join(' · ') || undefined}>
+          {finance && <Button variant="ghost" onClick={() => { setOrderForm('new'); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
           {finance && <Button onClick={() => { setShowForm(v => !v); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Tahsilat ekle', 'Add payment')}</span></Button>}
         </PageHeader>
       </div>
@@ -90,6 +93,11 @@ export default function CustomerCard() {
         <PaymentForm tx={tx} companyId={c.id} currencies={data.balances.map(b => b.currency)}
           onCancel={() => setShowForm(false)}
           onSaved={text => { setShowForm(false); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
+      )}
+
+      {orderForm && (
+        <OrderForm order={orderForm === 'new' ? null : orderForm} companyId={c.id} onClose={() => setOrderForm(null)}
+          onSaved={text => { setOrderForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
       )}
 
       {/* Balances per currency */}
@@ -162,7 +170,7 @@ export default function CustomerCard() {
             <THead tint="#f6f4fb">
               <th className={th}>{tx('Tarih', 'Date')}</th><th className={th}>{tx('Vade', 'Due')}</th><th className={th}>{tx('Hizmet', 'Service')}</th><th className={th}>{tx('Fatura', 'Invoice')}</th>
               <th className={`${th} text-right`}>{tx('Toplam', 'Total')}</th><th className={`${th} text-right`}>{tx('Ödenen', 'Paid')}</th>
-              <th className={`${th} text-right`}>{tx('Kalan', 'Remaining')}</th><th className={th}>{tx('Durum', 'Status')}</th>
+              <th className={`${th} text-right`}>{tx('Kalan', 'Remaining')}</th><th className={th}>{tx('Durum', 'Status')}</th>{finance && <th className={th} />}
             </THead>
             <tbody>
               {orders.map(o => (
@@ -180,6 +188,13 @@ export default function CustomerCard() {
                     {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}
                   </td>
                   <td className="px-3 py-2">{payStatus(o, tx)}</td>
+                  {finance && (
+                    <td className="px-2 py-2 text-right">
+                      <button aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                        onClick={async () => { setMessage(null); const row = await loadOrder(supabase, o.id); if (row) setOrderForm(row) }}
+                        className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
