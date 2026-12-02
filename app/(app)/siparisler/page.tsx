@@ -6,12 +6,17 @@ import { Plus, Search, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { TINT, invoiceLabel, money, periodOf } from '@/lib/format'
+import { TINT, invoiceLabel, money, periodOf, shiftPeriod } from '@/lib/format'
 import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, THead, field, th } from '@/components/ui'
 import { OrderForm, type OrderRow } from '@/components/OrderForm'
+import { Pager } from '@/components/Pager'
 
 type Row = OrderRow & { service: string; responsible: string | null; remaining: number; subscription_id: number | null }
 type Status = '' | 'open' | 'overdue' | 'paid'
+// latest = newest records first (no date limit); month = one chosen month; 3m / 6m = the last 3 / 6 months.
+type Range = 'latest' | 'month' | '3m' | '6m'
+type Totals = { currency: string; subtotal: number; total: number; remaining: number | null; n: number }
+const PAGE = 100
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 
@@ -21,7 +26,11 @@ export default function OrdersPage() {
   const finance = canFinance(me?.role)
   const { lang, tx } = useLang()
 
+  const [range, setRange] = useState<Range>('latest')
   const [month, setMonth] = useState(periodOf())
+  const [page, setPage] = useState(0)
+  const [count, setCount] = useState(0)
+  const [totals, setTotals] = useState<Totals[]>([])
   const [entity, setEntity] = useState('')
   const [service, setService] = useState('')
   const [status, setStatus] = useState<Status>('')
@@ -49,24 +58,33 @@ export default function OrdersPage() {
 
   useEffect(() => {
     let live = true
-    supabase.rpc('orders_search', {
-      p_month: month, p_entity: entity ? Number(entity) : null, p_service: service ? Number(service) : null,
+    const end = (p: string) => { const d = new Date(shiftPeriod(p, 1)); d.setDate(d.getDate() - 1); return d.toLocaleDateString('sv-SE') }
+    const now = periodOf()
+    const [from, to] = range === 'month' ? [month, end(month)]
+      : range === '3m' ? [shiftPeriod(now, -2), null] : range === '6m' ? [shiftPeriod(now, -5), null] : [null, null]
+    const filter = {
+      p_from: from, p_to: to, p_entity: entity ? Number(entity) : null, p_service: service ? Number(service) : null,
       p_status: status || null, p_q: query || null,
-    }).then(({ data, error }) => {
+    }
+    Promise.all([
+      supabase.rpc('orders_page', { ...filter, p_limit: PAGE, p_offset: page * PAGE }),
+      supabase.rpc('orders_totals', filter),
+    ]).then(([list, sums]) => {
       if (!live) return
       setLoading(false)
-      if (error) setError(error.message)
-      else { setError(''); setRows(data as Row[]) }
+      if (list.error) return setError(list.error.message)
+      setError('')
+      const data = list.data as (Row & { total_count: number })[]
+      setRows(data)
+      setCount(Number(data[0]?.total_count ?? 0))
+      setTotals((sums.data as Totals[]) ?? [])
     })
     return () => { live = false }
-  }, [supabase, month, entity, service, status, query, reload])
+  }, [supabase, range, month, page, entity, service, status, query, reload])
 
   const refresh = () => { setLoading(true); setReload(r => r + 1) }
-  const totals = rows.reduce<Record<string, { sub: number; total: number; rem: number }>>((t, r) => {
-    const x = (t[r.currency] ??= { sub: 0, total: 0, rem: 0 })
-    x.sub += Number(r.subtotal); x.total += Number(r.total); x.rem += Number(r.remaining) > 0.05 ? Number(r.remaining) : 0
-    return t
-  }, {})
+  // Any filter change goes back to the first page.
+  const change = (fn: () => void) => { setLoading(true); setPage(0); fn() }
 
   const statusBadge = (r: Row) => Number(r.remaining) <= 0.05 ? <Badge tone="green">{tx('Ödendi', 'Paid')}</Badge>
     : Number(r.paid) > 0.05 ? <Badge tone="amber">{tx('Kısmi', 'Partly paid')}</Badge>
@@ -76,8 +94,14 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader title={tx('Siparişler', 'Orders')}
-        subtitle={tx('Seçilen ayın siparişleri (sipariş tarihine göre). Aylık abonelikler Aylık Borçlandır’dan gelir.', 'Orders of the chosen month (by order date). Monthly subscriptions come from Monthly Billing.')}>
-        <PeriodPicker value={month} onChange={m => { setLoading(true); setMonth(m) }} />
+        subtitle={tx('En yeni siparişler üstte. Aylık abonelikler Aylık Borçlandır’dan gelir.', 'Newest orders first. Monthly subscriptions come from Monthly Billing.')}>
+        <div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
+          {([['latest', 'Son kayıtlar', 'Latest'], ['month', 'Ay', 'Month'], ['3m', 'Son 3 ay', 'Last 3 months'], ['6m', 'Son 6 ay', 'Last 6 months']] as const).map(([k, tr, en]) => (
+            <button key={k} onClick={() => change(() => setRange(k))} className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={range === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
+          ))}
+        </div>
+        {range === 'month' && <PeriodPicker value={month} onChange={m => change(() => setMonth(m))} />}
         {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
       </PageHeader>
 
@@ -87,19 +111,19 @@ export default function OrdersPage() {
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
         <div className="relative flex-1 min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
+          <input value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
         </div>
-        <select value={status} onChange={e => { setLoading(true); setStatus(e.target.value as Status) }} className={field} aria-label={tx('Durum', 'Status')}>
+        <select value={status} onChange={e => change(() => setStatus(e.target.value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
           <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
           <option value="open">{tx('Ödenmemiş', 'Unpaid')}</option>
           <option value="overdue">{tx('Vadesi geçen', 'Overdue')}</option>
           <option value="paid">{tx('Ödenmiş', 'Paid')}</option>
         </select>
-        <select value={service} onChange={e => { setLoading(true); setService(e.target.value) }} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
+        <select value={service} onChange={e => change(() => setService(e.target.value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
           <option value="">{tx('Tüm hizmetler', 'All services')}</option>
           {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <select value={entity} onChange={e => { setLoading(true); setEntity(e.target.value) }} className={field} aria-label={tx('Şirket', 'Company')}>
+        <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
           <option value="">{tx('Tüm şirketler', 'All companies')}</option>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
@@ -151,18 +175,19 @@ export default function OrdersPage() {
               ))}
             </tbody>
             <tfoot>
-              {Object.entries(totals).map(([c, t]) => (
-                <tr key={c} className="border-t border-line font-semibold">
-                  <td className="px-3 py-2.5" colSpan={4}>{tx(`${rows.length} sipariş`, `${rows.length} orders`)} · {c}</td>
-                  <td className="px-3 py-2.5 text-right tabular">{money(t.sub, c)}</td>
-                  <td className="px-3 py-2.5 text-right tabular">{money(t.total, c)}</td>
-                  <td className="px-3 py-2.5 text-right tabular" style={{ color: '#C2410C' }}>{money(t.rem, c)}</td>
+              {totals.map(t => (
+                <tr key={t.currency} className="border-t border-line font-semibold">
+                  <td className="px-3 py-2.5" colSpan={4}>{tx(`${Number(t.n).toLocaleString('tr-TR')} sipariş`, `${Number(t.n).toLocaleString('en-GB')} orders`)} · {t.currency}</td>
+                  <td className="px-3 py-2.5 text-right tabular">{money(t.subtotal, t.currency)}</td>
+                  <td className="px-3 py-2.5 text-right tabular">{money(t.total, t.currency)}</td>
+                  <td className="px-3 py-2.5 text-right tabular" style={{ color: '#C2410C' }}>{money(t.remaining ?? 0, t.currency)}</td>
                   <td colSpan={finance ? 2 : 1} />
                 </tr>
               ))}
             </tfoot>
           </table>
         )}
+        {!loading && <Pager page={page} size={PAGE} total={count} onPage={p => { setLoading(true); setPage(p) }} />}
       </Card>
 
       {editing && (

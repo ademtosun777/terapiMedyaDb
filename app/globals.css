@@ -31,3 +31,13 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* Printing (borç kartı): landscape A4, keep the colours. */
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+@media print {
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet tr { break-inside: avoid; }
+}

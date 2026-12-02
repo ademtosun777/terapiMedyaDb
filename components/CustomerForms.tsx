@@ -11,6 +11,8 @@ import { LookupSelect, type Lookup } from '@/components/LookupSelect'
 export type CompanyRow = {
   id: number; name: string; website: string | null; notes: string | null; since: string | null
   active: boolean; sector_id: number | null; country_id: number | null; city_id: number | null
+  legal_name: string | null; tax_number: string | null; tax_office: string | null; address: string | null
+  e_invoice: boolean; e_archive: boolean
 }
 export type ContactRow = {
   id: number; full_name: string; phone: string | null; email: string | null; notes: string | null
@@ -36,6 +38,12 @@ export function CustomerForm({ company, onClose, onSaved }: {
   const [website, setWebsite] = useState(company?.website ?? '')
   const [notes, setNotes] = useState(company?.notes ?? '')
   const [active, setActive] = useState(company?.active ?? true)
+  const [legalName, setLegalName] = useState(company?.legal_name ?? '')
+  const [taxNumber, setTaxNumber] = useState(company?.tax_number ?? '')
+  const [taxOffice, setTaxOffice] = useState(company?.tax_office ?? '')
+  const [address, setAddress] = useState(company?.address ?? '')
+  const [eInvoice, setEInvoice] = useState(company?.e_invoice ?? false)
+  const [eArchive, setEArchive] = useState(company?.e_archive ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -54,8 +62,12 @@ export function CustomerForm({ company, onClose, onSaved }: {
 
   async function save() {
     if (!name.trim()) return setError(tx('Müşteri adını yazın.', 'Enter the customer name.'))
+    const vkn = taxNumber.replace(/s/g, '')
+    if (vkn && !/^d{10,11}$/.test(vkn) && !/^d{15}$/.test(vkn)) return setError(tx('Vergi no 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı.', 'Tax number must be 10 digits (VKN) or 11 digits (TCKN).'))
     setSaving(true); setError('')
-    const row = { name, sector_id: sector, country_id: country, city_id: city, since: since || null, website, notes, active }
+    const row = { name, sector_id: sector, country_id: country, city_id: city, since: since || null, website, notes, active,
+      legal_name: legalName.trim() || null, tax_number: taxNumber.replace(/s/g, '') || null, tax_office: taxOffice.trim() || null,
+      address: address.trim() || null, e_invoice: eInvoice, e_archive: eArchive }
     const res = editing
       ? await supabase.from('companies').update(row).eq('id', company!.id).select('id').single()
       : await supabase.from('companies').insert(row).select('id').single()
@@ -94,6 +106,27 @@ export function CustomerForm({ company, onClose, onSaved }: {
         <label className={label}>{tx('Web sitesi', 'Website')}
           <input value={website} onChange={e => setWebsite(e.target.value)} placeholder="ornekklinik.com" className={`${field} w-full mt-1`} />
         </label>
+      </div>
+      <div className="rounded-xl bg-bg p-3 space-y-3">
+        <p className="text-xs font-semibold text-muted">{tx('Fatura bilgileri', 'Invoice details')}</p>
+        <label className={label}>{tx('Ticari unvan', 'Legal name')}
+          <input value={legalName} onChange={e => setLegalName(e.target.value)} className={`${field} w-full mt-1 bg-white`} />
+        </label>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className={label}>{tx('Vergi no / TCKN', 'Tax number')}
+            <input value={taxNumber} onChange={e => setTaxNumber(e.target.value)} inputMode="numeric" className={`${field} w-full mt-1 bg-white tabular`} />
+          </label>
+          <label className={label}>{tx('Vergi dairesi', 'Tax office')}
+            <input value={taxOffice} onChange={e => setTaxOffice(e.target.value)} className={`${field} w-full mt-1 bg-white`} />
+          </label>
+        </div>
+        <label className={label}>{tx('Fatura adresi', 'Billing address')}
+          <textarea value={address} onChange={e => setAddress(e.target.value)} rows={2} className={`${field} w-full mt-1 bg-white`} />
+        </label>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={eInvoice} onChange={e => setEInvoice(e.target.checked)} /> {tx('e-Fatura mükellefi', 'e-Invoice registered')}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={eArchive} onChange={e => setEArchive(e.target.checked)} /> e-Arşiv</label>
+        </div>
       </div>
       <label className={label}>{tx('Not (ör. referans)', 'Note (e.g. referral)')}
         <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className={`${field} w-full mt-1`} />

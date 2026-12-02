@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Building2, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil } from 'lucide-react'
+import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
@@ -11,10 +11,10 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num, parseAmount } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Notice, THead, field, th } from '@/components/ui'
 
 type Statement = {
-  company: (CompanyRow & { legacy_cid: number | null; sector: string | null; city: string | null; country: string | null }) | null
+  company: (CompanyRow & { legacy_cid: number | null; sector: string | null; city: string | null; country: string | null; first_order: string | null }) | null
   contacts: ContactRow[]
   balances: { currency: string; billed: number; paid: number; remaining: number | null; overdue: number | null; advance: number }[]
   subscriptions: (SubscriptionRow & { responsible: string | null })[]
@@ -77,21 +77,95 @@ export default function CustomerCard() {
   const c = data.company
   const orders = onlyOpen ? data.orders.filter(o => Number(o.remaining) > 0.05) : data.orders
   const hasAdvance = data.balances.some(b => Number(b.advance) > 0.05)
+  const main = data.contacts.find(k => k.is_primary) ?? data.contacts[0]
+  // WhatsApp: the first number only; 0xxx → 90xxx.
+  const waPhone = (() => {
+    const n = main?.phone?.split(/[-/,;]/)[0].replace(/[^\d]/g, '')
+    return !n ? '' : n.startsWith('0') ? `9${n}` : n
+  })()
   const ended = data.subscriptions.filter(s => s.status === 'ended')
   const subs = showEnded ? data.subscriptions : data.subscriptions.filter(s => s.status !== 'ended')
   const saved = (text: string) => { setEditCompany(false); setContactForm(null); setSubForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }
 
   return (
     <div className="space-y-4">
-      <div>
-        <Link href="/musteriler" className="inline-flex items-center gap-1 text-xs text-muted hover:text-brand mb-1">
-          <ArrowLeft size={13} /> {tx('Müşteriler', 'Customers')}
-        </Link>
-        <PageHeader title={c.name} subtitle={[c.active ? null : tx('Pasif müşteri', 'Inactive customer'), c.sector, c.city, c.country].filter(Boolean).join(' · ') || undefined}>
-          {finance && <Button variant="ghost" onClick={() => { setEditCompany(true); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Pencil size={14} /> {tx('Düzenle', 'Edit')}</span></Button>}
-          {finance && <Button variant="ghost" onClick={() => { setOrderForm('new'); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
-          {finance && <Button onClick={() => { setShowForm(v => !v); setMessage(null) }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Tahsilat ekle', 'Add payment')}</span></Button>}
-        </PageHeader>
+      <div className="rounded-2xl overflow-hidden bg-white border border-line">
+        <div className="px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, #fdf1ec 100%)` }}>
+          <Link href="/musteriler" className="p-1 rounded-lg hover:bg-white/70 mt-1" title={tx('Müşteriler', 'Customers')}><ArrowLeft size={18} /></Link>
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center text-base font-bold text-white flex-shrink-0"
+            style={{ background: c.active ? '#E8673A' : '#9CA3AF' }}>
+            {c.name.replace(/^(Op\.?|Prof\.?|Doç\.?|Dr\.?|Dt\.?)\s*/gi, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-[240px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold">{c.name}</h1>
+              {!c.active && <Badge>{tx('pasif', 'inactive')}</Badge>}
+              {c.e_invoice && <Badge tone="blue">e-Fatura</Badge>}
+              {c.e_archive && <Badge tone="blue">e-Arşiv</Badge>}
+            </div>
+            {c.legal_name && <p className="text-xs text-muted mt-0.5">{c.legal_name}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
+              {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="#E8673A" /> {main.full_name}</span>}
+              {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#E8673A" /> {main.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="#16A34A" /> WhatsApp</a>}
+              {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="#E8673A" /> {main.email}</a>}
+              {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
+              {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
+              {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {c.sector}</span>}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Borç kartı', 'Statement')}</Link>
+            {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
+            {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
+            {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-line border-t border-line">
+          {[
+            [tx('Vergi no', 'Tax number'), c.tax_number],
+            [tx('Vergi dairesi', 'Tax office'), c.tax_office],
+            [tx('Müşteri olduğu tarih', 'Customer since'), c.since ? d(c.since) : c.first_order ? d(c.first_order) : null],
+            [tx('Eski CID', 'Old CID'), c.legacy_cid ? String(c.legacy_cid) : null],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-white px-4 py-2.5">
+              <p className="text-[11px] text-muted">{label}</p>
+              <p className="text-sm font-semibold tabular">{value || <span className="text-muted font-normal">—</span>}</p>
+            </div>
+          ))}
+        </div>
+        {(c.address || c.notes) && (
+          <div className="px-4 py-2.5 border-t border-line text-xs space-y-1">
+            {c.address && <p className="flex gap-1.5"><MapPin size={12} className="mt-0.5 flex-shrink-0 text-muted" /> {c.address}</p>}
+            {c.notes && <p className="text-muted">{c.notes}</p>}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-line">
+          {data.balances.length === 0 && <span className="text-xs text-muted">{tx('Henüz sipariş yok.', 'No orders yet.')}</span>}
+          {data.balances.map(b => {
+            const open = Number(b.remaining ?? 0)
+            return (
+              <span key={b.currency} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+                style={{ background: open > 0 ? '#fff7ed' : '#ecfdf5', color: open > 0 ? '#C2410C' : '#16A34A' }}
+                title={tx(`Toplam ${money(b.billed, b.currency)} · ödenen ${money(b.paid, b.currency)}`, `Billed ${money(b.billed, b.currency)} · paid ${money(b.paid, b.currency)}`)}>
+                <Wallet size={13} /> {open > 0 ? `${tx('Açık borç', 'Open')} ${money(open, b.currency)}` : `${money(b.billed, b.currency, false)} ✓`}
+                {Number(b.overdue ?? 0) > 0 && <span className="font-normal text-red-500">· {tx('gecikmiş', 'overdue')} {money(b.overdue, b.currency, false)}</span>}
+              </span>
+            )
+          })}
+          {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
+            <span key={`a${b.currency}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: '#ecfdf5', color: '#16A34A' }}>
+              {tx('Avans', 'Advance')} {money(b.advance, b.currency)}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.ads, color: '#1D4ED8' }}>
+            <Repeat size={13} /> {data.subscriptions.filter(s => s.status === 'active').length} <span className="font-normal">{tx('aktif abonelik', 'active subscriptions')}</span>
+          </span>
+          <span className="flex-1" />
+          <span className="text-xs text-muted">{tx(`${data.orders.length} sipariş · ${data.payments.length} tahsilat`, `${data.orders.length} orders · ${data.payments.length} payments`)}</span>
+        </div>
       </div>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -112,20 +186,6 @@ export default function CustomerCard() {
         hasPrimary={data.contacts.some(k => k.is_primary)} onClose={() => setContactForm(null)} onSaved={saved} />}
       {subForm && <SubscriptionForm companyId={c.id} sub={subForm === 'new' ? null : subForm} onClose={() => setSubForm(null)} onSaved={saved} />}
 
-      {/* Balances per currency */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {data.balances.length === 0 && <Stat label={tx('Açık borç', 'Open balance')} value="—" />}
-        {data.balances.map(b => (
-          <Stat key={b.currency} label={`${tx('Açık borç', 'Open balance')} (${b.currency})`} value={money(b.remaining ?? 0, b.currency)}
-            tone={Number(b.remaining ?? 0) > 0 ? 'red' : undefined}
-            hint={tx(`Vadesi geçen ${money(b.overdue ?? 0, b.currency)} · Toplam ${money(b.billed, b.currency, false)} / ödenen ${money(b.paid, b.currency, false)}`,
-              `Overdue ${money(b.overdue ?? 0, b.currency)} · Billed ${money(b.billed, b.currency, false)} / paid ${money(b.paid, b.currency, false)}`)} />
-        ))}
-        {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
-          <Stat key={`adv-${b.currency}`} label={`${tx('Avans', 'Advance')} (${b.currency})`} value={money(b.advance, b.currency)} tone="green"
-            hint={tx('Henüz bir siparişe dağıtılmamış tahsilat', 'Payment not yet applied to an order')} />
-        ))}
-      </div>
       {finance && hasAdvance && (
         <Notice tone="green">
           {tx('Bu müşterinin dağıtılmamış avansı var.', 'This customer has an unapplied advance.')}{' '}
@@ -134,11 +194,10 @@ export default function CustomerCard() {
       )}
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <Card title={tx('Firma bilgileri', 'Company details')} icon={<Building2 size={16} color="#E8673A" />} tint={TINT.customers}
+        <Card title={tx('Kişiler', 'Contacts')} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
           action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
-            {c.website && <p className="px-4 py-2.5 truncate"><a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">{c.website}</a></p>}
             {data.contacts.map(k => (
               <div key={k.id} className="px-4 py-2.5 group">
                 <p className="font-semibold flex items-center gap-1.5">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('ana kişi', 'main contact')}</Badge>}
@@ -148,8 +207,6 @@ export default function CustomerCard() {
                 {k.email && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Mail size={12} /> {k.email}</p>}
               </div>
             ))}
-            {c.notes && <p className="px-4 py-2.5 text-xs text-muted">{c.notes}</p>}
-            <p className="px-4 py-2.5 text-xs text-muted">{c.since ? `${tx('Müşteri', 'Customer since')}: ${d(c.since)}` : ''}{c.legacy_cid ? ` · ${tx('Eski CID', 'Old CID')} ${c.legacy_cid}` : ''}</p>
           </div>
         </Card>
 

@@ -1,0 +1,230 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { ArrowLeft, Printer } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { fmtDate, useLang } from '@/lib/i18n'
+import { money, num } from '@/lib/format'
+
+// Borç kartı: a printable statement of account for one customer, in Terapi's colours.
+// Print → "Save as PDF" in the browser gives the PDF to send.
+
+const ORANGE = '#F39200'      // logo orange
+const INK = '#3A3A3A'
+const SOFT = '#FFF4E5'
+
+type Statement = {
+  company: { id: number; name: string; legal_name: string | null; tax_number: string | null; tax_office: string | null
+    address: string | null; legacy_cid: number | null; city: string | null; country: string | null; contact: string | null } | null
+  orders: { id: number; number: number; order_date: string; due_date: string; service: string; project: string | null
+    notes: string | null; responsible: string | null; currency: string; quantity: number; unit_price: number; subtotal: number
+    tax_rate: number | null; tax: number; total: number; paid: number; remaining: number; entity_id: number }[]
+  totals: { currency: string; n: number; subtotal: number; tax: number; total: number; paid: number; remaining: number | null; overdue: number | null }[]
+  advance: { currency: string; amount: number }[]
+  entities: { id: number; name: string; legal_name: string | null; bank_name: string | null; iban: string | null; account_no: string | null }[]
+}
+
+export default function DebtStatement() {
+  const { id } = useParams<{ id: string }>()
+  const supabase = useMemo(() => createClient(), [])
+  const { lang, setLang, tx } = useLang()
+  const [all, setAll] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [data, setData] = useState<Statement | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    supabase.rpc('debt_statement', { p_company: Number(id), p_all: all, p_from: from || null, p_to: to || null })
+      .then(({ data, error }) => {
+        if (!live) return
+        if (error) setError(error.message)
+        else setData(data as Statement)
+      })
+    return () => { live = false }
+  }, [supabase, id, all, from, to])
+
+  const today = new Date().toLocaleDateString('sv-SE')
+  const c = data?.company
+  const open = data?.totals.filter(t => Number(t.remaining ?? 0) > 0.05) ?? []
+  const banks = data?.entities.filter(e => e.iban) ?? []
+
+  useEffect(() => {
+    if (c) document.title = `${tx('Borç Kartı', 'Statement')} · ${c.name} · ${fmtDate(today, lang)}`
+  }, [c, lang, today, tx])
+
+  return (
+    <div className="min-h-screen bg-bg print:bg-white">
+      {/* Screen-only toolbar */}
+      <div className="print:hidden sticky top-0 z-10 bg-white border-b border-line">
+        <div className="max-w-[1120px] mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3">
+          <Link href={`/musteriler/${id}`} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-brand">
+            <ArrowLeft size={15} /> {tx('Cari karta dön', 'Back to customer')}
+          </Link>
+          <div className="flex gap-1 p-1 rounded-xl bg-bg border border-line">
+            {([[false, 'Açık borçlar', 'Open items'], [true, 'Tüm siparişler', 'All orders']] as const).map(([v, tr, en]) => (
+              <button key={String(v)} onClick={() => setAll(v)} className="px-3 py-1 rounded-lg text-xs font-semibold"
+                style={all === v ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
+            ))}
+          </div>
+          <label className="text-xs text-muted flex items-center gap-1.5">{tx('Tarih', 'From')}
+            <input type="date" value={from} onChange={e => setFrom(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
+          </label>
+          <label className="text-xs text-muted flex items-center gap-1.5">–
+            <input type="date" value={to} onChange={e => setTo(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
+          </label>
+          <span className="flex-1" />
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
+            {(['tr', 'en'] as const).map(l => (
+              <button key={l} onClick={() => setLang(l)} className="px-2.5 py-1 rounded-md text-xs font-semibold"
+                style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>{l.toUpperCase()}</button>
+            ))}
+          </div>
+          <button onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5">
+            <Printer size={15} /> {tx('Yazdır / PDF', 'Print / PDF')}
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="max-w-[1120px] mx-auto p-4 text-sm text-red-500">{error}</p>}
+      {!data ? <p className="max-w-[1120px] mx-auto p-6 text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p> : !c ? (
+        <p className="max-w-[1120px] mx-auto p-6 text-sm text-red-500">{tx('Müşteri bulunamadı.', 'Customer not found.')}</p>
+      ) : (
+        <div className="sheet max-w-[1120px] mx-auto my-6 print:my-0 bg-white rounded-2xl print:rounded-none shadow-sm print:shadow-none border border-line print:border-0 px-10 py-9 print:p-0" style={{ color: INK }}>
+          {/* Header */}
+          <div className="flex items-start gap-6">
+            <div className="flex-1">
+              <p className="text-xs" style={{ color: '#8A8A8A' }}>{banks[0]?.legal_name ?? 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'}</p>
+              <h1 className="text-3xl font-bold mt-1 leading-tight">
+                <span style={{ color: ORANGE }}>{tx('Borç Kartı.', 'The Debt Whisperer.')}</span>{' '}
+                <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Unraveling the Mystery')}</span>
+              </h1>
+              <div className="h-[3px] w-24 mt-3 rounded-full" style={{ background: ORANGE }} />
+            </div>
+            <div className="text-right">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/terapi-logo-reports.png" alt="Terapi" width={84} height={84} className="ml-auto" style={{ width: 84, height: 84 }} />
+              <p className="text-xs italic mt-2" style={{ color: '#8A8A8A' }}>{tx('Rapor tarihi', 'Report date')}: {fmtDate(today, lang)}</p>
+            </div>
+          </div>
+
+          {/* Customer + totals */}
+          <div className="grid grid-cols-5 gap-8 mt-8">
+            <div className="col-span-3">
+              <h2 className="text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b" style={{ color: ORANGE, borderColor: '#EFE6DA' }}>{tx('Müşteri', 'Customer')}</h2>
+              <p className="text-lg font-bold">{c.name}</p>
+              {c.legal_name && <p className="text-sm mt-0.5">{c.legal_name}</p>}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs mt-3">
+                {c.contact && <p><span style={{ color: '#8A8A8A' }}>{tx('Yetkili', 'Contact')}:</span> {c.contact}</p>}
+                {c.legacy_cid && <p><span style={{ color: '#8A8A8A' }}>{tx('Müşteri no', 'Customer no')}:</span> {c.legacy_cid}</p>}
+                {c.tax_number && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi no', 'Tax no')}:</span> {c.tax_number}</p>}
+                {c.tax_office && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi dairesi', 'Tax office')}:</span> {c.tax_office}</p>}
+              </div>
+              {c.address && <p className="text-xs mt-1.5"><span style={{ color: '#8A8A8A' }}>{tx('Adres', 'Address')}:</span> {c.address}</p>}
+            </div>
+            <div className="col-span-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b" style={{ color: ORANGE, borderColor: '#EFE6DA' }}>{tx('Toplam borç', 'Total due')}</h2>
+              {open.length === 0 ? (
+                <p className="text-lg font-bold" style={{ color: '#16A34A' }}>{tx('Açık borç yok', 'Nothing due')} ✓</p>
+              ) : open.map(t => (
+                <div key={t.currency} className="rounded-xl px-4 py-3 mb-2" style={{ background: SOFT }}>
+                  <p className="text-2xl font-bold tabular" style={{ color: '#C2410C' }}>{money(t.remaining, t.currency)}</p>
+                  {Number(t.overdue ?? 0) > 0.05 && (
+                    <p className="text-xs mt-0.5" style={{ color: '#B91C1C' }}>{tx('Vadesi geçen', 'Overdue')}: {money(t.overdue, t.currency)}</p>
+                  )}
+                </div>
+              ))}
+              {data.advance.map(a => (
+                <p key={a.currency} className="text-xs mt-1" style={{ color: '#16A34A' }}>{tx('Avans (henüz mahsup edilmemiş)', 'Advance (not yet applied)')}: {money(a.amount, a.currency)}</p>
+              ))}
+            </div>
+          </div>
+
+          {/* Details */}
+          <h2 className="text-sm font-bold uppercase tracking-wider pb-1.5 mt-8 mb-0 border-b" style={{ color: ORANGE, borderColor: '#EFE6DA' }}>
+            {all ? tx('Sipariş detayı', 'Order details') : tx('Borç detayı', 'Debt details')}
+          </h2>
+          {data.orders.length === 0 ? (
+            <p className="text-sm py-6" style={{ color: '#8A8A8A' }}>{tx('Bu kriterlerde sipariş yok.', 'No orders for these criteria.')}</p>
+          ) : (
+            <table className="w-full text-[11.5px] mt-1">
+              <thead>
+                <tr style={{ color: '#6B6B6B' }} className="text-left">
+                  {[tx('Tarih', 'Date'), tx('Vade', 'Due'), tx('Hizmet', 'Service'), tx('No', 'No'), tx('Sorumlu', 'Responsible')].map(h => <th key={h} className="py-2 pr-2 font-semibold">{h}</th>)}
+                  {[tx('Adet', 'Qty'), tx('Birim fiyat', 'Unit price'), tx('Tutar', 'Amount'), tx('KDV', 'VAT'), tx('Toplam', 'Total'), tx('Ödenen', 'Paid'), tx('Kalan', 'Due')]
+                    .map(h => <th key={h} className="py-2 pl-2 font-semibold text-right">{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {data.orders.map((o, i) => {
+                  const late = Number(o.remaining) > 0.05 && o.due_date < today
+                  return (
+                    <tr key={o.id} style={{ background: i % 2 ? '#FCFAF7' : undefined, borderTop: '1px solid #F1ECE4' }}>
+                      <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDate(o.order_date, lang)}</td>
+                      <td className="py-1.5 pr-2 whitespace-nowrap" style={{ color: late ? '#B91C1C' : undefined }}>{fmtDate(o.due_date, lang)}</td>
+                      <td className="py-1.5 pr-2">
+                        {o.service}
+                        {(o.project || o.notes) && <span style={{ color: '#8A8A8A' }}> · {[o.project, o.notes].filter(Boolean).join(' · ')}</span>}
+                      </td>
+                      <td className="py-1.5 pr-2 tabular" style={{ color: '#8A8A8A' }}>{o.number}</td>
+                      <td className="py-1.5 pr-2 whitespace-nowrap">{o.responsible ?? ''}</td>
+                      <td className="py-1.5 pl-2 text-right tabular">{num(o.quantity).replace(/,00$/, '')}</td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap">{money(o.unit_price, o.currency)}</td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap">{money(o.subtotal, o.currency)}</td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap" style={{ color: '#8A8A8A' }}>
+                        {Number(o.tax) ? <>{money(o.tax, o.currency)} <span className="text-[10px]">%{num(o.tax_rate ?? 0).replace(/,00$/, '')}</span></> : '—'}
+                      </td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap font-semibold">{money(o.total, o.currency)}</td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap" style={{ color: '#16A34A' }}>{Number(o.paid) ? money(o.paid, o.currency) : '—'}</td>
+                      <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap font-bold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9A9A9A' }}>
+                        {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                {data.totals.map(t => (
+                  <tr key={t.currency} className="font-bold" style={{ borderTop: `2px solid ${ORANGE}` }}>
+                    <td className="py-2 pr-2" colSpan={5}>{tx('Genel toplam', 'Grand total')} · {t.currency} <span className="font-normal" style={{ color: '#8A8A8A' }}>({t.n} {tx('kalem', 'items')})</span></td>
+                    <td />
+                    <td />
+                    <td className="py-2 pl-2 text-right tabular whitespace-nowrap">{money(t.subtotal, t.currency)}</td>
+                    <td className="py-2 pl-2 text-right tabular whitespace-nowrap" style={{ color: '#8A8A8A' }}>{money(t.tax, t.currency)}</td>
+                    <td className="py-2 pl-2 text-right tabular whitespace-nowrap">{money(t.total, t.currency)}</td>
+                    <td className="py-2 pl-2 text-right tabular whitespace-nowrap" style={{ color: '#16A34A' }}>{money(t.paid, t.currency)}</td>
+                    <td className="py-2 pl-2 text-right tabular whitespace-nowrap" style={{ color: '#C2410C' }}>{money(t.remaining ?? 0, t.currency)}</td>
+                  </tr>
+                ))}
+              </tfoot>
+            </table>
+          )}
+
+          {/* Payment details */}
+          {banks.length > 0 && (
+            <div className="mt-8 rounded-xl px-5 py-4 flex flex-wrap gap-x-10 gap-y-2 text-xs" style={{ background: SOFT }}>
+              <p className="w-full text-sm font-bold" style={{ color: ORANGE }}>{tx('Ödeme bilgileri', 'Payment details')}</p>
+              {banks.map(b => (
+                <div key={b.id} className="space-y-0.5">
+                  <p><span style={{ color: '#8A8A8A' }}>{tx('Alıcı', 'Beneficiary')}:</span> <b>{b.legal_name ?? b.name}</b></p>
+                  {b.bank_name && <p><span style={{ color: '#8A8A8A' }}>{tx('Banka', 'Bank')}:</span> {b.bank_name}</p>}
+                  {b.iban && <p><span style={{ color: '#8A8A8A' }}>IBAN:</span> <b className="tabular tracking-wide">{b.iban}</b></p>}
+                  {b.account_no && <p><span style={{ color: '#8A8A8A' }}>{tx('Hesap no', 'Account no')}:</span> {b.account_no}</p>}
+                </div>
+              ))}
+              <p className="w-full" style={{ color: '#8A8A8A' }}>
+                {tx('Ödemenizi yaparken açıklamaya müşteri adınızı yazmanızı rica ederiz.', 'Please include your company name in the payment description.')}
+              </p>
+            </div>
+          )}
+          <p className="text-[10px] mt-6 text-center" style={{ color: '#A0A0A0' }}>
+            {tx(`Bu döküm ${fmtDate(today, lang)} tarihi itibarıyla hazırlanmıştır. terapimedya.com`, `This statement was prepared on ${fmtDate(today, lang)}. terapimedya.com`)}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
