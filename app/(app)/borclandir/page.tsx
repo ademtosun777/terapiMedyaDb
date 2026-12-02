@@ -99,7 +99,7 @@ export default function BillingPage() {
       {loading ? <Card><Empty>Yükleniyor…</Empty></Card> : lines.length === 0 ? (
         <Card><Empty>{monthLabel(period)} için çalışan abonelik yok.</Empty></Card>
       ) : (
-        <div className="space-y-4 pb-24">
+        <div className="space-y-4">
           {GROUPS.map(g => {
             const rows = lines.filter(l => l.status === g.status)
             if (rows.length === 0) return null
@@ -184,7 +184,7 @@ export default function BillingPage() {
       )}
 
       {lines.length > 0 && (
-        <div className="fixed bottom-0 left-0 md:left-60 right-0 bg-white border-t border-line px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-0 -mx-4 md:-mx-6 -mb-4 md:-mb-6 mt-4 bg-white border-t border-line px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
           <div className="text-sm">
             <b>{chosen.length}</b> satır seçili
             {Object.keys(totals).length > 0 && <> · {Object.entries(totals).map(([c, v]) => money(v, c)).join(' · ')} <span className="text-muted">+ KDV</span></>}

@@ -28,10 +28,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl border border-line w-full max-w-sm p-8 shadow-sm">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 w-12 h-12 rounded-xl bg-brand text-white flex items-center justify-center text-lg font-bold">T</div>
-          <h1 className="text-lg font-semibold">Terapi Medya</h1>
-          <p className="text-sm text-muted">Yönetim sistemine giriş</p>
+        <div className="mb-6 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" width={277} height={200} className="h-40 w-auto" />
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block">
