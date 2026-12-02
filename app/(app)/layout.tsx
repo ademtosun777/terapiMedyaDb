@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
+import { Building2, ClipboardList, TrendingDown, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -22,6 +22,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
   ] },
   { title: ['Para', 'Money'], items: [
     { href: '/siparisler', label: ['Siparişler', 'Orders'], icon: ClipboardList, tint: TINT.orders, roles: ['admin', 'muhasebe', 'user'] },
+    { href: '/giderler', label: ['Giderler', 'Expenses'], icon: TrendingDown, tint: TINT.expenses, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/borclandir', label: ['Aylık Borçlandır', 'Monthly Billing'], icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
   ] },
   { title: ['Ayarlar', 'Settings'], items: [

@@ -157,6 +157,36 @@ try {
   check('admin deletes an order', !r.error && r.rows.length === 1, r.error);
   r = await tryQ(`select unallocated from payment_unallocated where company_id = $1 and currency = 'USD'`, [co]);
   check('deleted order gives the advance back', Number(r.rows[0]?.unallocated) === 50, JSON.stringify(r.rows));
+
+  // Expenses (Giderler)
+  const maas = (await c.query(`select id from lookups where type = 'expense_category' and name = 'Maaş' limit 1`)).rows[0].id;
+  const personel = (await c.query(`select parent_id from lookups where id = $1`, [maas])).rows[0].parent_id;
+  await as(ids.muhasebe);
+  r = await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount, notes)
+                  values ($1, 2, current_date, 'TRY', 1234.5, 'test') returning id, entity_id, created_by`, [maas]);
+  check('muhasebe adds an expense', !r.error && r.rows[0].entity_id === 1, r.error ?? `entity ${r.rows?.[0]?.entity_id}`);
+  check('expense remembers who added it', r.rows?.[0]?.created_by === ids.muhasebe);
+  const exp = r.rows?.[0]?.id;
+  r = await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount) values ($1, 5, current_date, 'GBP', 100) returning fx_rate, entity_id`, [maas]);
+  check('GBP expense on Dubai account: day rate, Global entity', !r.error && Number(r.rows[0].fx_rate) > 1 && r.rows[0].entity_id === 2, r.error ?? JSON.stringify(r.rows[0]));
+  r = await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount) values ($1, 2, current_date, 'TRY', 10)`, [personel]);
+  check('an expense type alone is not accepted', !!r.error, r.error);
+  r = await tryQ(`insert into expenses (category_id, expense_date, currency, amount) values ($1, current_date, 'TRY', 10)`, [maas]);
+  check('a new expense needs an account', !!r.error, r.error);
+  r = await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount) values ($1, 2, current_date, 'TRY', 0)`, [maas]);
+  check('amount must be above zero', !!r.error, r.error);
+  r = await tryQ(`update expenses set amount = 2000, account_id = 5 where id = $1 returning entity_id`, [exp]);
+  check('changing the account moves the expense to that company', !r.error && r.rows[0].entity_id === 2, r.error ?? r.rows[0].entity_id);
+  r = await tryQ(`select count(*)::int n, sum(amount_try) s from expenses_search(date_trunc('month', current_date)::date, null, $1)`, [personel]);
+  check('expense list filters by type', !r.error && r.rows[0].n >= 2, r.error ?? JSON.stringify(r.rows[0]));
+  r = await tryQ(`delete from expenses where id = $1 returning id`, [exp]);
+  check('muhasebe cannot delete an expense', !!r.error || r.rows.length === 0, r.error ?? 'no rows deleted');
+  await as(ids.user);
+  r = await tryQ(`insert into expenses (category_id, account_id, expense_date, currency, amount) values ($1, 2, current_date, 'TRY', 10)`, [maas]);
+  check('user cannot add an expense', !!r.error, r.error);
+  await as(ids.admin);
+  r = await tryQ(`delete from expenses where id = $1 returning id`, [exp]);
+  check('admin deletes an expense', !r.error && r.rows.length === 1, r.error);
 } finally {
   await c.query('rollback');
   await c.end();

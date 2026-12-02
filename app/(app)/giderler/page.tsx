@@ -1,0 +1,156 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { Plus, Search, Pencil } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { canFinance, useMe } from '@/lib/me'
+import { fmtDate, useLang } from '@/lib/i18n'
+import { TINT, money, periodOf } from '@/lib/format'
+import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, Stat, THead, field, th } from '@/components/ui'
+import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
+
+export default function ExpensesPage() {
+  const supabase = useMemo(() => createClient(), [])
+  const { me } = useMe()
+  const finance = canFinance(me?.role)
+  const { lang, tx } = useLang()
+
+  const [month, setMonth] = useState(periodOf())
+  const [entity, setEntity] = useState('')
+  const [type, setType] = useState('')
+  const [account, setAccount] = useState('')
+  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
+  const [rows, setRows] = useState<ExpenseRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
+  const [types, setTypes] = useState<{ id: number; name: string }[]>([])
+  const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([])
+  const [editing, setEditing] = useState<ExpenseRow | 'new' | null>(null)
+  const [message, setMessage] = useState('')
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
+    supabase.from('lookups').select('id, name').eq('type', 'expense_type').order('sort_order').order('name').then(({ data }) => setTypes(data ?? []))
+    supabase.from('accounts').select('id, name').order('id').then(({ data }) => setAccounts(data ?? []))
+  }, [supabase])
+
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q])
+
+  useEffect(() => {
+    let live = true
+    supabase.rpc('expenses_search', {
+      p_month: month, p_entity: entity ? Number(entity) : null, p_type: type ? Number(type) : null,
+      p_account: account ? Number(account) : null, p_q: query || null,
+    }).then(({ data, error }) => {
+      if (!live) return
+      setLoading(false)
+      if (error) setError(error.message)
+      else { setError(''); setRows(data as ExpenseRow[]) }
+    })
+    return () => { live = false }
+  }, [supabase, month, entity, type, account, query, reload])
+
+  const totalTry = rows.reduce((s, r) => s + Number(r.amount_try), 0)
+  const byType = Object.entries(rows.reduce<Record<string, number>>((t, r) => {
+    t[r.type] = (t[r.type] ?? 0) + Number(r.amount_try); return t
+  }, {})).sort((a, b) => b[1] - a[1])
+  const change = (fn: () => void) => { setLoading(true); fn() }
+
+  return (
+    <>
+      <PageHeader title={tx('Giderler', 'Expenses')}
+        subtitle={tx('Seçilen ayın giderleri. Her gider bir hesaba bağlanır, şirket hesaptan gelir.', 'Expenses of the chosen month. Each expense is tied to an account; the company comes from the account.')}>
+        <PeriodPicker value={month} onChange={m => change(() => setMonth(m))} />
+        {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Gider ekle', 'Add expense')}</span></Button>}
+      </PageHeader>
+
+      {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
+      {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
+
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
+        <Stat label={tx('Toplam gider (TL)', 'Total expenses (TRY)')} value={money(totalTry, 'TRY', false)} tone="red"
+          hint={tx(`${rows.length} kayıt`, `${rows.length} records`)} tint={TINT.expenses} />
+        {byType.slice(0, 4).map(([t, v]) => <Stat key={t} label={t} value={money(v, 'TRY', false)} />)}
+      </div>
+
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
+        <div className="relative flex-1 min-w-52">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Not, kalem veya kişi ara', 'Search note, item or person')} className={`${field} w-full pl-9`} />
+        </div>
+        <select value={type} onChange={e => change(() => setType(e.target.value))} className={field} aria-label={tx('Gider türü', 'Expense type')}>
+          <option value="">{tx('Tüm türler', 'All types')}</option>
+          {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select value={account} onChange={e => change(() => setAccount(e.target.value))} className={field} aria-label={tx('Hesap', 'Account')}>
+          <option value="">{tx('Tüm hesaplar', 'All accounts')}</option>
+          {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
+          <option value="">{tx('Tüm şirketler', 'All companies')}</option>
+          {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select>
+      </div>
+
+      <Card className="overflow-x-auto">
+        {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu ay için gider yok.', 'No expenses this month.')}</Empty> : (
+          <table className="w-full text-sm min-w-[860px]">
+            <THead tint={TINT.expenses}>
+              <th className={th}>{tx('Tarih', 'Date')}</th>
+              <th className={th}>{tx('Tür / kalem', 'Type / item')}</th>
+              <th className={th}>{tx('Hesap', 'Account')}</th>
+              <th className={th}>{tx('Kişi', 'Person')}</th>
+              <th className={th}>{tx('Not', 'Note')}</th>
+              <th className={`${th} text-right`}>{tx('Tutar', 'Amount')}</th>
+              <th className={`${th} text-right`}>{tx('TL karşılığı', 'TRY value')}</th>
+              {finance && <th className={th} />}
+            </THead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.id} className="border-t border-hairline hover:bg-bg">
+                  <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
+                  <td className="px-3 py-2">
+                    <p className="font-semibold">{r.category}</p>
+                    <p className="text-xs text-muted">{r.type}</p>
+                  </td>
+                  <td className="px-3 py-2 text-xs">
+                    {r.account ?? (r.is_legacy ? <Badge>{tx('eski kayıt', 'old record')}</Badge> : '—')}
+                    {r.entity_id === 2 && <p className="text-[11px] text-muted">{r.entity}</p>}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{r.team_member ?? '—'}</td>
+                  <td className="px-3 py-2 text-xs text-muted max-w-64 truncate" title={r.notes ?? ''}>{r.notes}</td>
+                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: '#EF4444' }}>{money(r.amount, r.currency)}</td>
+                  <td className="px-3 py-2 text-right tabular whitespace-nowrap text-xs">{r.currency === 'TRY' ? '' : money(r.amount_try)}</td>
+                  {finance && (
+                    <td className="px-2 py-2 text-right">
+                      <button onClick={() => { setMessage(''); setEditing(r) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                        className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-line font-semibold">
+                <td className="px-3 py-2.5" colSpan={6}>{tx(`${rows.length} gider`, `${rows.length} expenses`)}</td>
+                <td className="px-3 py-2.5 text-right tabular" style={{ color: '#EF4444' }}>{money(totalTry)}</td>
+                {finance && <td />}
+              </tr>
+            </tfoot>
+          </table>
+        )}
+      </Card>
+
+      {editing && (
+        <ExpenseForm expense={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
+          onSaved={text => { setEditing(null); setMessage(text); setLoading(true); setReload(r => r + 1) }} />
+      )}
+    </>
+  )
+}

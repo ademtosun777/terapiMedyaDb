@@ -80,6 +80,7 @@ export const TINT = {
   payments: '#caf3dd',
   ads: '#E8F0FE',
   billing: '#fdf1c7',
+  expenses: '#ffccd3',
   users: '#eceaf0',
   profile: '#f7ede4',
 }
