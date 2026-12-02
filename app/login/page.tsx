@@ -40,10 +40,10 @@ export default function LoginPage() {
             </button>
           ))}
         </div>
-        {/* Shown at the file's own size (277 × 200) so it stays sharp; a 554 × 400 file would be sharp on retina too. */}
-        <div className="flex justify-center mt-4 mb-8">
+        {/* The file is 554 × 400 with white space around the logo; 360 × 260 keeps it sharp and fits the card. */}
+        <div className="flex justify-center mt-2 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" width={277} height={200} style={{ width: 277, height: 200 }} />
+          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" width={360} height={260} style={{ width: '100%', maxWidth: 360, height: 'auto' }} />
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block">
