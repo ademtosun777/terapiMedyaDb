@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Terapi is a light design. */
+:root {
+  color-scheme: light;
+  --brand: #0f766e;
+  --brand-soft: #e6f4f2;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --bg: #f6f7f9;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-bg: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Numbers line up in tables. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

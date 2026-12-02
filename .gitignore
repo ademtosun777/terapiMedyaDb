@@ -5,3 +5,6 @@ node_modules/
 .supabase/
 .DS_Store
 scripts/import/out/
+.next/
+next-env.d.ts
+*.tsbuildinfo

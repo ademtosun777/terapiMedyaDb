@@ -60,7 +60,7 @@ Bondlio ve SMT'deki gibi **tek bir `lookups` tablosu** (TLookUps'ın karşılı�
 | expense_type | — | Personel Giderleri, Fatura Ödemeleri |
 | expense_category | expense_type | Maaş → Personel Giderleri |
 
-- Dünyadaki bütün ülkeler en azından başkentleriyle (`is_capital`) yüklenir. Türkiye'nin 81 ili + mevcut verideki şehirler (Dubai, London, Zurich, Girne…) eklenir.
+- Sadece verilerde geçen ülkeler (başkentleriyle, `is_capital`) ve verilerde geçen şehirler yüklenir. Yeni ülke/şehir gerektiğinde eklenir.
 - Müşteri kartında önce ülke seçilir, şehir listesi o ülkeye göre gelir.
 - Veritabanı, şehrin bir ülkeye ve gider kaleminin bir gider türüne bağlı olmasını zorunlu tutar.
 - Para birimleri ve hizmetler kendi tablolarında kalır (para birimi kodu her yerde anahtar; hizmetlerin fiyat/KDV kuralları var).
@@ -151,3 +151,22 @@ Dashboard (ay/yıl ciro, tahsilat, açık alacak, gider, net kâr), borçlular l
 3. `user` şimdilik genel salt-okunur rol.
 4. Tahsilatlar hesaplara bağlı; siparişlere otomatik dağıtılır, elle de dağıtılabilir.
 5. Reklam harcamaları Google Sheets yerine Reklamcı Paneli'nden girilir.
+6. Sadece verilerde geçen ülke ve şehirler yüklenir.
+
+---
+
+## Uygulama (ilk ekranlar)
+
+Next.js + Supabase. `npm run dev` ile açılır, ayarlar `.env.local`'da.
+
+| Ekran | Kim görür | Ne yapar |
+|---|---|---|
+| Genel Bakış | admin, muhasebe, user | Ay ciro / tahsilat / gider / tahmini kâr / açık alacak, son 12 ay, en yüksek alacaklılar; şirket filtresi |
+| Reklamcı Paneli | herkes (reklamcı sadece kendi müşterileri) | Ayın harcaması girilir, ücret anında hesaplanır; muhasebe elle tutar + gerekçe girebilir |
+| Aylık Borçlandır | admin, muhasebe | `billing_preview` önizleme → seçilen satırlar `run_billing` ile siparişe dönüşür |
+| Kullanıcılar | admin | Rol ve ekip üyesi ataması |
+
+- Giriş hesabı Supabase panelinden açılır (Authentication → Add user). Açılan her hesaba otomatik "Kullanıcı" profili gelir, admin rolü verir.
+- Önizleme, Sheets'ten gelen siparişleri tanır (aynı müşteri + hizmet + ay) ve "zaten borçlandırılmış" diye ayırır; böylece Kasım 2026 ve öncesi tekrar borçlandırılmaz.
+- Borçlandırılan reklam harcaması kilitlenir ve ekrandan değiştirilemez. Müşterinin avansı yeni siparişlere otomatik dağıtılır.
+- `node scripts/db/test-app.mjs` rolleri ve borçlandırmayı geri alınan bir işlem içinde test eder.

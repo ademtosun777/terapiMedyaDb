@@ -1,0 +1,57 @@
+// Turkish number, money and month formatting used across the screens.
+
+const nf = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 })
+
+export const SYMBOL: Record<string, string> = {
+  TRY: '₺', USD: '$', EUR: '€', GBP: '£', AED: 'AED ', CAD: 'C$', AUD: 'A$', CHF: 'Fr ',
+}
+
+export function money(v: number | string | null | undefined, currency = 'TRY', decimals = true) {
+  if (v === null || v === undefined || v === '') return '—'
+  const n = Number(v)
+  return (SYMBOL[currency] ?? currency + ' ') + (decimals ? nf : nf0).format(n)
+}
+
+export function num(v: number | string | null | undefined) {
+  if (v === null || v === undefined || v === '') return '—'
+  return nf.format(Number(v))
+}
+
+/** Parses what people type: "12.500,50", "12500.5", "12 500". Returns null for empty input. */
+export function parseAmount(s: string): number | null {
+  const t = s.trim().replace(/\s/g, '')
+  if (!t) return null
+  let clean = t
+  if (t.includes(',')) clean = t.replace(/\./g, '').replace(',', '.')
+  else if ((t.match(/\./g) ?? []).length > 1) clean = t.replace(/\./g, '')
+  const n = Number(clean)
+  return Number.isFinite(n) ? n : NaN
+}
+
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+
+/** '2026-11-01' → 'Kasım 2026' */
+export function monthLabel(period: string) {
+  const [y, m] = period.split('-').map(Number)
+  return `${MONTHS[m - 1]} ${y}`
+}
+
+/** First day of the month, as 'YYYY-MM-01'. offset -1 = previous month. */
+export function periodOf(d = new Date(), offset = 0) {
+  const x = new Date(d.getFullYear(), d.getMonth() + offset, 1)
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-01`
+}
+
+export function shiftPeriod(period: string, offset: number) {
+  const [y, m] = period.split('-').map(Number)
+  return periodOf(new Date(y, m - 1, 1), offset)
+}
+
+export const INVOICE_LABEL: Record<string, string> = {
+  faturali: 'Faturalı %20', tevkifatli: 'Tevkifatlı %14', faturasiz: 'Faturasız',
+}
+
+export const ROLE_LABEL: Record<string, string> = {
+  admin: 'Admin', muhasebe: 'Muhasebe', reklamci: 'Reklamcı', user: 'Kullanıcı',
+}

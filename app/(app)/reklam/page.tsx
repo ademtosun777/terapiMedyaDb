@@ -1,0 +1,332 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { Check, Lock, Loader2 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { canFinance, useMe } from '@/lib/me'
+import { money, monthLabel, num, parseAmount, periodOf, shiftPeriod } from '@/lib/format'
+import { Badge, Card, Empty, Notice, PageHeader, PeriodPicker } from '@/components/ui'
+
+type Sub = {
+  id: number
+  currency: string
+  ads_pricing: 'commission' | 'fixed_fee' | null
+  ratio: number | null
+  min_fee: number | null
+  unit_price: number | null
+  start_date: string
+  end_date: string | null
+  status: 'active' | 'paused' | 'ended'
+  responsible_id: number | null
+  companies: { name: string }
+  services: { name: string }
+  team_members: { full_name: string } | null
+}
+
+type Spend = {
+  id: number
+  subscription_id: number
+  spend: number
+  spend_currency: string
+  calculated_fee: number | null
+  override_fee: number | null
+  override_reason: string | null
+  locked: boolean
+}
+
+type SaveState = 'saving' | 'saved' | { error: string }
+
+const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP']
+
+// Same rule as calc_ad_fee() in the database; the database value is the one that counts.
+function feeOf(s: Sub, spend: number | null) {
+  if (s.ads_pricing === 'fixed_fee') return Number(s.unit_price ?? 0)
+  if (!spend || !s.ratio) return 0
+  return Math.round(Math.max(spend * Number(s.ratio), Number(s.min_fee ?? 0)) * 100) / 100
+}
+
+function runsIn(s: Sub, period: string) {
+  const next = shiftPeriod(period, 1)
+  return s.start_date < next
+    && (s.status === 'active' || (s.status === 'ended' && !!s.end_date && s.end_date >= period))
+    && (!s.end_date || s.end_date >= period)
+}
+
+/** Ad subscriptions running in the month (only the reklamcı's own when teamMemberId is given) and their spends. */
+async function fetchPanel(
+  supabase: ReturnType<typeof createClient>, teamMemberId: number | null, period: string,
+): Promise<{ subs: Sub[]; spends: Spend[] } | { error: string }> {
+  let q = supabase
+    .from('subscriptions')
+    .select('id, currency, ads_pricing, ratio, min_fee, unit_price, start_date, end_date, status, responsible_id, companies(name), services!inner(name, kind), team_members(full_name)')
+    .eq('services.kind', 'ads')
+    .neq('status', 'paused')
+  if (teamMemberId !== null) q = q.eq('responsible_id', teamMemberId)
+  const { data: s, error: e1 } = await q
+  if (e1) return { error: e1.message }
+  const subs = (s as unknown as Sub[]).filter(x => runsIn(x, period))
+    .sort((a, b) => a.companies.name.localeCompare(b.companies.name, 'tr') || a.services.name.localeCompare(b.services.name, 'tr'))
+
+  const { data: sp, error: e2 } = await supabase
+    .from('ad_spends')
+    .select('id, subscription_id, spend, spend_currency, calculated_fee, override_fee, override_reason, locked')
+    .eq('period', period)
+    .in('subscription_id', subs.map(x => x.id))
+  if (e2) return { error: e2.message }
+  return { subs, spends: sp as Spend[] }
+}
+
+function pricingText(s: Sub) {
+  if (s.ads_pricing === 'fixed_fee') return `Sabit ${money(s.unit_price, s.currency, false)}`
+  const r = `%${num(Number(s.ratio ?? 0) * 100).replace(/,00$/, '')}`
+  return s.min_fee ? `${r} · en az ${money(s.min_fee, s.currency, false)}` : r
+}
+
+export default function AdSpendPanel() {
+  const { me } = useMe()
+  const finance = canFinance(me?.role)
+  const canEdit = finance || me?.role === 'reklamci'
+
+  // Harcamalar ay bitince girilir: varsayılan dönem geçen ay.
+  const [period, setPeriod] = useState(periodOf(new Date(), -1))
+  const [subs, setSubs] = useState<Sub[]>([])
+  const [spends, setSpends] = useState<Record<number, Spend>>({})
+  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  const [saving, setSaving] = useState<Record<number, SaveState>>({})
+  const [who, setWho] = useState<string>('')
+  const [onlyMissing, setOnlyMissing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const supabase = useMemo(() => createClient(), [])
+
+  useEffect(() => {
+    if (!me) return
+    let live = true
+    fetchPanel(supabase, me.role === 'reklamci' ? me.teamMemberId ?? -1 : null, period).then(r => {
+      if (!live) return
+      setLoading(false)
+      if ('error' in r) { setError(r.error); return }
+      setError('')
+      setSubs(r.subs)
+      setSpends(Object.fromEntries(r.spends.map(x => [x.subscription_id, x])))
+      setDrafts({})
+      setSaving({})
+    })
+    return () => { live = false }
+  }, [me, period, supabase])
+
+  async function save(sub: Sub, patch: Partial<Pick<Spend, 'spend' | 'spend_currency' | 'override_fee' | 'override_reason'>>) {
+    const current = spends[sub.id]
+    setSaving(s => ({ ...s, [sub.id]: 'saving' }))
+    const row = {
+      subscription_id: sub.id,
+      period,
+      spend: current?.spend ?? 0,
+      spend_currency: current?.spend_currency ?? sub.currency,
+      ...patch,
+    }
+    const { data, error } = await supabase
+      .from('ad_spends')
+      .upsert(row, { onConflict: 'subscription_id,period' })
+      .select('id, subscription_id, spend, spend_currency, calculated_fee, override_fee, override_reason, locked')
+      .single()
+    if (error) {
+      setSaving(s => ({ ...s, [sub.id]: { error: error.message } }))
+      return
+    }
+    setSpends(s => ({ ...s, [sub.id]: data as Spend }))
+    setDrafts(d => { const n = { ...d }; delete n[sub.id]; return n })
+    setSaving(s => ({ ...s, [sub.id]: 'saved' }))
+  }
+
+  function commitSpend(sub: Sub) {
+    const text = drafts[sub.id]
+    if (text === undefined) return
+    const value = parseAmount(text)
+    if (value === null && !spends[sub.id]) { setDrafts(d => { const n = { ...d }; delete n[sub.id]; return n }); return }
+    if (value === null || Number.isNaN(value) || value < 0) {
+      setSaving(s => ({ ...s, [sub.id]: { error: 'Geçerli bir tutar yazın' } }))
+      return
+    }
+    if (spends[sub.id] && Number(spends[sub.id].spend) === value) {
+      setDrafts(d => { const n = { ...d }; delete n[sub.id]; return n })
+      return
+    }
+    save(sub, { spend: value })
+  }
+
+  const people = useMemo(() => {
+    const m = new Map<string, number>()
+    subs.forEach(s => { const n = s.team_members?.full_name ?? 'Sorumlu yok'; m.set(n, (m.get(n) ?? 0) + 1) })
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'))
+  }, [subs])
+
+  const visible = subs.filter(s =>
+    (!who || (s.team_members?.full_name ?? 'Sorumlu yok') === who) &&
+    (!onlyMissing || !spends[s.id]))
+
+  const entered = subs.filter(s => spends[s.id]).length
+  const totalFee = visible.reduce((sum, s) => {
+    const sp = spends[s.id]
+    return sum + (sp ? Number(sp.override_fee ?? sp.calculated_fee ?? 0) : 0)
+  }, 0)
+
+  const noTeamMember = me?.role === 'reklamci' && !me.teamMemberId
+
+  return (
+    <>
+      <PageHeader title="Reklamcı Paneli" subtitle="Ay bitince her reklam hizmeti için o ayın harcamasını girin. Ücret otomatik hesaplanır.">
+        <PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />
+      </PageHeader>
+
+      {noTeamMember && <div className="mb-4"><Notice tone="red">Hesabınız bir ekip üyesine bağlı değil. Admin Kullanıcılar ekranından bağlamalı.</Notice></div>}
+      {error && <div className="mb-4"><Notice tone="red">{error}</Notice></div>}
+
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <Badge tone={entered === subs.length && subs.length > 0 ? 'green' : 'amber'}>{entered} / {subs.length} girildi</Badge>
+        {finance && people.length > 1 && (
+          <select value={who} onChange={e => setWho(e.target.value)} className="bg-white border border-line rounded-lg px-3 py-1.5 text-sm">
+            <option value="">Tüm reklamcılar</option>
+            {people.map(([n, c]) => <option key={n} value={n}>{n} ({c})</option>)}
+          </select>
+        )}
+        <label className="flex items-center gap-2 text-sm ml-1">
+          <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} />
+          Sadece girilmemişler
+        </label>
+        <span className="ml-auto text-sm text-muted">Toplam ücret: <b className="text-ink tabular">{money(totalFee)}</b></span>
+      </div>
+
+      <Card className="overflow-x-auto">
+        {loading ? <Empty>Yükleniyor…</Empty> : visible.length === 0 ? (
+          <Empty>{subs.length === 0 ? `${monthLabel(period)} için reklam hizmeti yok.` : 'Bu filtrede satır yok.'}</Empty>
+        ) : (
+          <table className="w-full text-sm min-w-[820px]">
+            <thead className="text-xs text-muted text-left bg-bg">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Müşteri / hizmet</th>
+                {finance && <th className="px-3 py-2.5 font-medium">Reklamcı</th>}
+                <th className="px-3 py-2.5 font-medium">Fiyatlama</th>
+                <th className="px-3 py-2.5 font-medium w-52">Harcama</th>
+                <th className="px-3 py-2.5 font-medium text-right">Ücret</th>
+                <th className="px-3 py-2.5 w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map(s => {
+                const sp = spends[s.id]
+                const locked = !!sp?.locked
+                const draft = drafts[s.id]
+                const draftValue = draft !== undefined ? parseAmount(draft) : null
+                const shownSpend = draft !== undefined ? draft : sp ? num(sp.spend) : ''
+                const fee = draft !== undefined && draftValue !== null && !Number.isNaN(draftValue)
+                  ? feeOf(s, draftValue)
+                  : sp ? Number(sp.override_fee ?? sp.calculated_fee ?? 0) : null
+                const state = saving[s.id]
+                const missing = !sp && draft === undefined
+                return (
+                  <tr key={s.id} className={`border-t border-line ${locked ? 'bg-gray-50 text-muted' : missing ? 'bg-red-50/50' : ''}`}>
+                    <td className="px-4 py-2">
+                      <p className="font-medium text-ink">{s.companies.name}</p>
+                      <p className="text-xs text-muted">{s.services.name}</p>
+                    </td>
+                    {finance && <td className="px-3 py-2 text-xs">{s.team_members?.full_name ?? '—'}</td>}
+                    <td className="px-3 py-2 text-xs whitespace-nowrap">{pricingText(s)}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          inputMode="decimal"
+                          aria-label={`${s.companies.name} harcama`}
+                          disabled={!canEdit || locked}
+                          value={shownSpend}
+                          placeholder={missing ? 'girilmedi' : ''}
+                          onChange={e => setDrafts(d => ({ ...d, [s.id]: e.target.value }))}
+                          onBlur={() => commitSpend(s)}
+                          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                          className={`w-32 px-2.5 py-1.5 rounded-md border text-right tabular outline-none focus:border-brand disabled:bg-transparent disabled:border-transparent
+                            ${missing ? 'border-red-200 placeholder:text-red-400' : 'border-line'}`}
+                        />
+                        <select
+                          aria-label="Harcama para birimi"
+                          disabled={!canEdit || locked || !sp}
+                          value={sp?.spend_currency ?? s.currency}
+                          onChange={e => save(s, { spend_currency: e.target.value })}
+                          className="px-1.5 py-1.5 rounded-md border border-line text-xs bg-white disabled:bg-transparent disabled:border-transparent">
+                          {[...new Set([s.currency, ...CURRENCIES])].map(c => <option key={c}>{c}</option>)}
+                        </select>
+                      </div>
+                      {sp && sp.spend_currency !== s.currency && (
+                        <p className="text-xs text-amber-700 mt-1">Fatura {s.currency}: muhasebe tutarı kontrol etmeli</p>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular">
+                      {fee === null ? '—' : money(fee, s.currency)}
+                      {sp?.override_fee != null && (
+                        <p className="text-xs text-amber-700" title={sp.override_reason ?? ''}>
+                          elle · hesaplanan {money(sp.calculated_fee, s.currency)}
+                        </p>
+                      )}
+                      {finance && sp && !locked && <OverrideEditor sub={s} spend={sp} onSave={p => save(s, p)} />}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      {locked ? <span title="Borçlandırıldı"><Lock size={15} /></span>
+                        : state === 'saving' ? <Loader2 size={15} className="animate-spin text-muted" />
+                        : state === 'saved' ? <Check size={15} className="text-emerald-600" />
+                        : typeof state === 'object' ? <span className="text-xs text-red-600" title={state.error}>Hata</span>
+                        : null}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      {Object.values(saving).some(s => typeof s === 'object') && (
+        <div className="mt-3"><Notice tone="red">
+          Bazı satırlar kaydedilemedi: {Object.values(saving).filter((s): s is { error: string } => typeof s === 'object').map(s => s.error).join(' · ')}
+        </Notice></div>
+      )}
+      <p className="text-xs text-muted mt-3">
+        Harcama yazıp başka bir alana geçince kaydedilir. Kilitli satırlar borçlandırılmıştır ve değiştirilemez.
+      </p>
+    </>
+  )
+}
+
+/** Muhasebe/admin: istisna tutar (ör. anlaşmalı indirim) ve gerekçesi. */
+function OverrideEditor({ sub, spend, onSave }: {
+  sub: Sub
+  spend: Spend
+  onSave: (p: { override_fee: number | null; override_reason: string | null }) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [fee, setFee] = useState(spend.override_fee != null ? num(spend.override_fee) : '')
+  const [reason, setReason] = useState(spend.override_reason ?? '')
+  if (!open) {
+    return <button className="text-xs text-brand hover:underline" onClick={() => setOpen(true)}>
+      {spend.override_fee != null ? 'elle tutarı düzenle' : 'elle tutar'}
+    </button>
+  }
+  return (
+    <div className="mt-1 flex flex-col items-end gap-1">
+      <input value={fee} onChange={e => setFee(e.target.value)} placeholder={`Tutar (${sub.currency})`} inputMode="decimal"
+        className="w-32 px-2 py-1 rounded-md border border-line text-right text-xs" />
+      <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Gerekçe"
+        className="w-40 px-2 py-1 rounded-md border border-line text-xs" />
+      <div className="flex gap-2 text-xs">
+        <button className="text-muted" onClick={() => setOpen(false)}>Vazgeç</button>
+        {spend.override_fee != null && (
+          <button className="text-red-600" onClick={() => { onSave({ override_fee: null, override_reason: null }); setOpen(false) }}>Kaldır</button>
+        )}
+        <button className="text-brand font-medium" onClick={() => {
+          const v = parseAmount(fee)
+          if (v === null || Number.isNaN(v) || v < 0 || !reason.trim()) return
+          onSave({ override_fee: v, override_reason: reason.trim() })
+          setOpen(false)
+        }}>Kaydet</button>
+      </div>
+    </div>
+  )
+}

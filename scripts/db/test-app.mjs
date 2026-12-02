@@ -1,0 +1,99 @@
+// Exercises the app's database rules as real roles inside a transaction that is always rolled back.
+// Usage: node scripts/db/test-app.mjs
+import pg from 'pg';
+import { dbUrl } from '../import/lib.mjs';
+
+const c = new pg.Client({ connectionString: dbUrl() });
+await c.connect();
+const results = [];
+const check = (name, ok, detail = '') => results.push({ test: name, ok: ok ? 'OK' : 'FAIL', detail: String(detail).slice(0, 90) });
+
+async function as(uid) {
+  await c.query('reset role');
+  await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid, role: 'authenticated' })]);
+  await c.query('set local role authenticated');
+}
+async function tryQ(sql, params) {
+  await c.query('savepoint t');
+  try { const r = await c.query(sql, params); await c.query('release savepoint t'); return { rows: r.rows }; }
+  catch (e) { await c.query('rollback to savepoint t'); return { error: e.message }; }
+}
+
+try {
+  await c.query('begin');
+  // Three test logins. The auth trigger must create their profiles.
+  const ids = {};
+  for (const r of ['muhasebe', 'reklamci', 'user']) {
+    const { rows } = await c.query(
+      `insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+       values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $1, '{}', now(), now())
+       returning id`, [`test-${r}@example.invalid`]);
+    ids[r] = rows[0].id;
+  }
+  const prof = await c.query(`select count(*)::int n from profiles where id = any($1)`, [Object.values(ids)]);
+  check('new login gets a profile', prof.rows[0].n === 3, prof.rows[0].n);
+
+  // Reklamcı = Batuhan Tosun's team member.
+  const tm = (await c.query(`select id from team_members where full_name = 'Batuhan Tosun'`)).rows[0].id;
+  await c.query(`update profiles set role = 'muhasebe' where id = $1`, [ids.muhasebe]);
+  await c.query(`update profiles set role = 'reklamci', team_member_id = $2 where id = $1`, [ids.reklamci, tm]);
+
+  const P = '2026-12-01';
+  const own = (await c.query(
+    `select s.id from subscriptions s join services v on v.id = s.service_id
+     where v.kind = 'ads' and s.status = 'active' and s.responsible_id = $1 and s.ads_pricing = 'commission' limit 1`, [tm])).rows[0].id;
+  const other = (await c.query(
+    `select s.id from subscriptions s join services v on v.id = s.service_id
+     where v.kind = 'ads' and s.status = 'active' and s.responsible_id <> $1 limit 1`, [tm])).rows[0].id;
+
+  // Reklamcı
+  await as(ids.reklamci);
+  let r = await tryQ(`insert into ad_spends (subscription_id, period, spend, spend_currency) values ($1, $2, 50000, 'TRY') returning calculated_fee, entered_by`, [own, P]);
+  check('reklamcı enters own spend', !r.error, r.error ?? `fee ${r.rows[0].calculated_fee}`);
+  check('entered_by is the reklamcı', r.rows?.[0]?.entered_by === ids.reklamci);
+  r = await tryQ(`insert into ad_spends (subscription_id, period, spend, spend_currency) values ($1, $2, 1000, 'TRY')`, [other, P]);
+  check("reklamcı cannot enter another's spend", !!r.error, r.error);
+  r = await tryQ(`select count(*)::int n from ad_spends where period = $1`, [P]);
+  check('reklamcı sees only own spends', r.rows[0].n === 1, r.rows[0].n);
+  r = await tryQ(`select run_billing($1, '[]'::jsonb)`, [P]);
+  check('reklamcı cannot bill', !!r.error, r.error);
+
+  // User (read-only)
+  await as(ids.user);
+  r = await tryQ(`insert into ad_spends (subscription_id, period, spend, spend_currency) values ($1, $2, 1, 'TRY')`, [other, P]);
+  check('user cannot enter spends', !!r.error, r.error);
+  r = await tryQ(`select dashboard_summary($1) d`, ['2026-11-01']);
+  check('user sees the dashboard', !r.error, r.error ?? 'ok');
+  r = await tryQ(`update profiles set role = 'admin' where id = $1`, [ids.user]);
+  const still = (await c.query(`select role from profiles where id = $1`, [ids.user])).rows[0].role;
+  check('user cannot make itself admin', still === 'user', still);
+
+  // Muhasebe: preview + billing
+  await as(ids.muhasebe);
+  r = await tryQ(`select status, count(*)::int n from billing_preview($1) group by 1 order by 1`, [P]);
+  check('preview December', !r.error, r.error ?? r.rows.map(x => `${x.status}:${x.n}`).join(' '));
+  const lines = (await c.query(
+    `select subscription_id, amount from billing_preview($1) where status = 'ready' and amount > 0`, [P])).rows;
+  r = await tryQ(`select run_billing($1, $2::jsonb) n`, [P, JSON.stringify(lines)]);
+  check('muhasebe bills December', !r.error && r.rows[0].n === lines.length, r.error ?? `${r.rows[0].n} of ${lines.length} lines`);
+  r = await tryQ(`select count(*)::int n, sum(subtotal) s, bool_and(order_date = $1 and due_date = '2026-12-31') dates from orders where period = $1 and billing_run_id is not null`, [P]);
+  check('orders created', r.rows[0].n === lines.length && r.rows[0].dates, `${r.rows[0].n} orders, ${r.rows[0].s} TRY net`);
+  r = await tryQ(`select locked from ad_spends where subscription_id = $1 and period = $2`, [own, P]);
+  check('billed spend is locked', r.rows[0]?.locked === true);
+  r = await tryQ(`select run_billing($1, $2::jsonb) n`, [P, JSON.stringify(lines)]);
+  check('second run bills nothing', r.rows?.[0]?.n === 0, r.error ?? r.rows[0].n);
+  r = await tryQ(`select count(*)::int n from billing_preview($1) where status = 'billed'`, [P]);
+  check('preview shows them billed', r.rows[0].n === lines.length, r.rows[0].n);
+
+  // Locked spend cannot be changed by the reklamcı or muhasebe
+  r = await tryQ(`update ad_spends set spend = 1 where subscription_id = $1 and period = $2 returning spend`, [own, P]);
+  check('muhasebe cannot change a billed spend', !!r.error, r.error);
+  await as(ids.reklamci);
+  r = await tryQ(`update ad_spends set spend = 1 where subscription_id = $1 and period = $2 returning spend`, [own, P]);
+  check('reklamcı cannot change a billed spend', !!r.error || r.rows.length === 0, r.error ?? 'no rows updated');
+} finally {
+  await c.query('rollback');
+  await c.end();
+}
+console.table(results);
+if (results.some(r => r.ok !== 'OK')) process.exitCode = 1;
