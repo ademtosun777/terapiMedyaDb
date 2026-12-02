@@ -124,6 +124,8 @@ Hiçbir şey otomatik borçlandırılmaz.
 | Tevkifatlı | %14 | Tevkifatlı fatura (müşteriden tahsil edilen KDV) |
 | Faturasız | — | Nakit, faturasız |
 
+Reklam yönetimi faturalı kesilecekse her zaman tevkifatlıdır; veritabanı "faturalı" seçilen reklam aboneliğini/siparişini tevkifatlıya çevirir. Faturasız reklam yönetimi faturasız kalır.
+
 KDV oranı fatura tipinden otomatik gelir. Abonelikte varsayılan fatura tipi tutulur, borçlandırmada siparişe kopyalanır. Raporlarda faturalı / faturasız ciro ayrı görülebilir.
 
 ### Tahsilatın siparişlere dağıtılması
