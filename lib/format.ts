@@ -55,3 +55,17 @@ export const INVOICE_LABEL: Record<string, string> = {
 export const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin', muhasebe: 'Muhasebe', reklamci: 'Reklamcı', user: 'Kullanıcı',
 }
+
+/** Role colours, like Bondlio's header badge. */
+export const ROLE_COLOR: Record<string, string> = {
+  admin: '#E8673A', muhasebe: '#0EA5E9', reklamci: '#8B5CF6', user: '#9CA3AF',
+}
+
+/** Per-page pastel tints (menu hover, table headers), Bondlio style. */
+export const TINT = {
+  dashboard: '#fde7dc',
+  ads: '#E8F0FE',
+  billing: '#caf3dd',
+  users: '#eceaf0',
+  profile: '#f7ede4',
+}

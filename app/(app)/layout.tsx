@@ -1,21 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
-import { ROLE_LABEL } from '@/lib/format'
+import { ROLE_COLOR, ROLE_LABEL, TINT } from '@/lib/format'
 
-type Item = { href: string; label: string; icon: typeof LayoutDashboard; roles: Role[] }
+type Item = { href: string; label: string; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
 
-const MENU: Item[] = [
-  { href: '/', label: 'Genel Bakış', icon: LayoutDashboard, roles: ['admin', 'muhasebe', 'user'] },
-  { href: '/reklam', label: 'Reklamcı Paneli', icon: Megaphone, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
-  { href: '/borclandir', label: 'Aylık Borçlandır', icon: ReceiptText, roles: ['admin', 'muhasebe'] },
-  { href: '/kullanicilar', label: 'Kullanıcılar', icon: UsersRound, roles: ['admin'] },
+// Menu groups and per-page pastel tints, same pattern as Bondlio.
+const MENU: { title: string; items: Item[] }[] = [
+  { title: 'Çalışma', items: [
+    { href: '/', label: 'Genel Bakış', icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
+    { href: '/reklam', label: 'Reklamcı Paneli', icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+  ] },
+  { title: 'Para', items: [
+    { href: '/borclandir', label: 'Aylık Borçlandır', icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
+  ] },
+  { title: 'Ayarlar', items: [
+    { href: '/kullanicilar', label: 'Kullanıcılar', icon: UsersRound, tint: TINT.users, roles: ['admin'] },
+  ] },
 ]
+const ALL = MENU.flatMap(g => g.items)
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -27,15 +35,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { me, loading } = useMe()
-  const pathname = usePathname()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
-
-  const items = MENU.filter(i => me?.role && i.roles.includes(me.role))
-  const current = MENU.find(i => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)))
-  // Reklamcılar Genel Bakış'ı göremez; doğrudan kendi panellerini açarlar.
-  const allowed = !current || (me?.role && current.roles.includes(me.role)) || (me?.role === 'reklamci' && pathname === '/')
+  const isMobile = useIsMobile()
+  // null = follow the screen: open on desktop, closed on phones.
+  const [open, setOpen] = useState<boolean | null>(null)
+  const sidebarOpen = open ?? !isMobile
+  const setSidebarOpen = (v: boolean | ((x: boolean) => boolean)) =>
+    setOpen(typeof v === 'function' ? v(sidebarOpen) : v)
+  const [userMenu, setUserMenu] = useState(false)
 
   async function logout() {
     await createClient().auth.signOut()
@@ -43,72 +50,148 @@ function Shell({ children }: { children: React.ReactNode }) {
     router.refresh()
   }
 
-  // On desktop the menu can be narrowed to icons only; on phones it is a drawer.
-  const hide = collapsed ? 'md:hidden' : ''
-
-  const nav = (
-    <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-      {items.map(i => {
-        const active = i === current
-        const Icon = i.icon
-        return (
-          <Link key={i.href} href={i.href} onClick={() => setOpen(false)} title={collapsed ? i.label : undefined}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${collapsed ? 'md:justify-center md:px-0' : ''}
-              ${active ? 'bg-brand text-white' : 'hover:bg-brand-soft'}`}>
-            <Icon size={17} className="shrink-0" /> <span className={hide}>{i.label}</span>
-          </Link>
-        )
-      })}
-    </nav>
-  )
+  const groups = MENU
+    .map(g => ({ ...g, items: g.items.filter(i => me?.role && i.roles.includes(me.role)) }))
+    .filter(g => g.items.length > 0)
+  const name = me?.fullName || me?.email || '—'
+  const initials = name.split(/[\s@.]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+  const roleColor = me?.role ? ROLE_COLOR[me.role] : '#9CA3AF'
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      {open && <div className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`fixed md:static z-30 inset-y-0 left-0 w-60 ${collapsed ? 'md:w-16' : ''} shrink-0 bg-white border-r border-line flex flex-col
-        transition-all ${open ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
-        <div className={`flex items-center h-16 px-4 border-b border-line ${collapsed ? 'md:justify-center md:px-2' : ''}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/terapi-logo-side.png" alt="Terapi Medya" width={200} height={50} className={`h-10 w-auto ${hide}`} />
-          {collapsed && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={50} height={50} className="hidden md:block h-9 w-9" />
-          )}
+    <div className="flex h-screen w-screen overflow-hidden bg-bg">
+      {isMobile && sidebarOpen && <div className="fixed inset-0 z-20 bg-black/40" onClick={() => setSidebarOpen(false)} />}
+
+      {/* Sidebar */}
+      <aside className="flex flex-col flex-shrink-0 shadow-sm transition-all duration-300 h-full bg-white border-r border-line"
+        style={{
+          width: sidebarOpen ? 240 : isMobile ? 0 : 64,
+          minWidth: sidebarOpen ? 240 : isMobile ? 0 : 64,
+          position: isMobile ? 'fixed' : 'relative',
+          zIndex: isMobile ? 30 : 'auto',
+          overflow: 'hidden',
+        }}>
+        <div className="flex items-center justify-center px-4 py-4 flex-shrink-0 border-b border-line" style={{ minHeight: 73 }}>
+          {/* eslint-disable @next/next/no-img-element */}
+          {sidebarOpen
+            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={200} height={50} className="h-10 w-auto" />
+            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={50} height={50} className="h-9 w-9" />}
+          {/* eslint-enable @next/next/no-img-element */}
         </div>
-        {nav}
-        <div className="p-3 border-t border-line space-y-0.5">
-          <div className={`px-3 py-2 ${hide}`}>
-            <p className="text-sm font-medium truncate">{me?.fullName || me?.email || '—'}</p>
-            <p className="text-xs text-muted">{me?.role ? ROLE_LABEL[me.role] : ''}</p>
-          </div>
-          <button onClick={logout} title={collapsed ? 'Çıkış yap' : undefined}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 ${collapsed ? 'md:justify-center md:px-0' : ''}`}>
-            <LogOut size={17} className="shrink-0" /> <span className={hide}>Çıkış yap</span>
-          </button>
-          <button onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
-            title={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
-            className={`hidden md:flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted hover:bg-bg ${collapsed ? 'justify-center px-0' : ''}`}>
-            {collapsed ? <PanelLeftOpen size={17} /> : <><PanelLeftClose size={17} /> Daralt</>}
-          </button>
-        </div>
+        <nav className="flex-1 py-4 overflow-y-auto">
+          {/* usePathname() streams in behind a boundary. */}
+          <Suspense fallback={null}>
+            <NavGroups groups={groups} sidebarOpen={sidebarOpen} onNavigate={() => isMobile && setSidebarOpen(false)} />
+          </Suspense>
+        </nav>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-line">
-          <button aria-label="Menü" onClick={() => setOpen(v => !v)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/terapi-logo-sm.png" alt="" width={50} height={50} className="h-7 w-7" />
-          <span className="font-semibold">{current?.label ?? 'Terapi Medya'}</span>
+      {/* Main */}
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <header className="bg-white px-4 py-3 flex items-center gap-3 flex-shrink-0 border-b border-line">
+          <button onClick={() => setSidebarOpen(v => !v)} aria-label="Menü" className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
+            {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <div className="flex-1" />
+
+          {/* Signed-in user → menu: Profil / Çıkış */}
+          <div className="relative pl-3 ml-1 flex-shrink-0 border-l border-line">
+            <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-bg">
+              <div className="hidden sm:block text-right leading-tight">
+                <p className="text-sm font-semibold text-ink">{name}</p>
+                {me?.role && <p className="text-[11px] font-semibold" style={{ color: roleColor }}>{ROLE_LABEL[me.role]}</p>}
+              </div>
+              <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: roleColor }}>
+                {initials || 'T'}
+              </div>
+              <ChevronDown size={14} color="#9CA3AF" />
+            </button>
+            {userMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
+                <div className="absolute right-0 top-full mt-2 z-50 w-60 bg-white rounded-xl shadow-lg py-1.5 border border-line">
+                  <div className="px-3 py-2 mb-1 border-b border-line">
+                    <p className="text-sm font-semibold text-ink">{name}</p>
+                    {me?.email && <p className="text-xs text-muted truncate">{me.email}</p>}
+                    {me?.role && <p className="text-[11px] font-semibold mt-0.5" style={{ color: roleColor }}>{ROLE_LABEL[me.role]}</p>}
+                  </div>
+                  <Link href="/profil" onClick={() => setUserMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-brand-soft">
+                    <UserRound size={16} /> Profilim
+                  </Link>
+                  <button onClick={logout} className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-brand hover:bg-brand-soft">
+                    <LogOut size={16} /> Çıkış Yap
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
-          {loading ? <p className="text-sm text-muted">Yükleniyor…</p>
-            : !me?.role ? (
-              <p className="text-sm text-muted">Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.</p>
-            ) : !allowed ? (
-              <p className="text-sm text-muted">Bu sayfayı görme yetkiniz yok.</p>
-            ) : children}
+
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
+          <Suspense fallback={null}>
+            <Guard loading={loading} role={me?.role ?? null}>{children}</Guard>
+          </Suspense>
         </main>
       </div>
     </div>
+  )
+}
+
+const MOBILE = '(max-width: 767px)'
+function useIsMobile() {
+  return useSyncExternalStore(
+    cb => { const m = window.matchMedia(MOBILE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+    () => window.matchMedia(MOBILE).matches,
+    () => false,
+  )
+}
+
+/** Shows the page only to roles that may open it; the data itself is protected by row level security. */
+function Guard({ loading, role, children }: { loading: boolean; role: Role | null; children: React.ReactNode }) {
+  const pathname = usePathname()
+  if (loading) return <p className="text-sm text-muted">Yükleniyor…</p>
+  if (!role) return <p className="text-sm text-muted">Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.</p>
+  const page = ALL.find(i => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)))
+  // Reklamcılar Genel Bakış'ta durmaz, kendi panellerine yönlenir (sayfa kendisi yönlendirir).
+  const allowed = !page || page.roles.includes(role) || (role === 'reklamci' && pathname === '/')
+  if (!allowed) return <p className="text-sm text-muted">Bu sayfayı görme yetkiniz yok.</p>
+  return <>{children}</>
+}
+
+function NavGroups({ groups, sidebarOpen, onNavigate }: {
+  groups: { title: string; items: Item[] }[]
+  sidebarOpen: boolean
+  onNavigate: () => void
+}) {
+  const pathname = usePathname()
+  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
+  return (
+    <>
+      {groups.map(group => (
+        <div key={group.title} className="mb-3">
+          {sidebarOpen && (
+            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{group.title}</p>
+          )}
+          {group.items.map(item => {
+            const active = isActive(item.href)
+            const Icon = item.icon
+            return (
+              <Link key={item.href} href={item.href} onClick={onNavigate}
+                title={sidebarOpen ? undefined : item.label}
+                className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
+                style={active ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = item.tint }}
+                onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}>
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ background: active ? 'rgba(255,255,255,0.18)' : item.tint }}>
+                  <Icon size={16} />
+                </span>
+                {sidebarOpen && <span className="text-sm font-medium whitespace-nowrap">{item.label}</span>}
+              </Link>
+            )
+          })}
+        </div>
+      ))}
+    </>
   )
 }

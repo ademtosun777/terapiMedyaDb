@@ -51,7 +51,7 @@ export default function Dashboard() {
     <>
       <PageHeader title="Genel Bakış" subtitle="Tutarlar TL'ye her kaydın kendi kuruyla çevrilir">
         <select value={entity} onChange={e => setEntity(e.target.value)}
-          className="bg-white border border-line rounded-lg px-3 py-2 text-sm">
+          className="bg-white border border-line rounded-xl px-3 py-2 text-sm">
           <option value="">Tüm şirketler</option>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
@@ -103,7 +103,7 @@ export default function Dashboard() {
                 <table className="w-full text-sm">
                   <tbody>
                     {data.debtors.map(d => (
-                      <tr key={`${d.id}-${d.currency}`} className="border-t border-line">
+                      <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline">
                         <td className="px-4 py-2">
                           <p className="font-medium">{d.name}</p>
                           <p className="text-xs text-muted">{d.orders} sipariş · en eski vade {new Date(d.oldest_due).toLocaleDateString('tr-TR')}</p>
@@ -115,7 +115,7 @@ export default function Dashboard() {
                 </table>
               )}
               {data.receivable.length > 1 && (
-                <p className="px-4 py-3 border-t border-line text-xs text-muted">
+                <p className="px-4 py-3 border-t border-hairline text-xs text-muted">
                   Para birimine göre: {data.receivable.map(r => money(r.amount, r.currency)).join(' · ')}
                 </p>
               )}

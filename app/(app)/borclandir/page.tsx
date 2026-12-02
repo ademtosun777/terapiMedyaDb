@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { INVOICE_LABEL, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
+import { INVOICE_LABEL, TINT, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
 import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker } from '@/components/ui'
 
 type Line = {
@@ -113,7 +113,7 @@ export default function BillingPage() {
                   <p className="text-xs text-muted w-full sm:w-auto sm:ml-2">{g.help}</p>
                 </div>
                 <table className="w-full text-sm min-w-[860px]">
-                  <thead className="text-xs text-muted text-left bg-bg">
+                  <thead className="text-xs text-left text-ink" style={{ background: TINT.billing }}>
                     <tr>
                       <th className="pl-4 py-2 w-8">
                         {selectable && (
@@ -121,11 +121,11 @@ export default function BillingPage() {
                             onChange={e => rows.forEach(r => toggle(r.subscription_id, e.target.checked))} />
                         )}
                       </th>
-                      <th className="px-3 py-2 font-medium">Müşteri / hizmet</th>
-                      <th className="px-3 py-2 font-medium">Sorumlu</th>
-                      <th className="px-3 py-2 font-medium">Fatura</th>
-                      <th className="px-3 py-2 font-medium text-right">Harcama</th>
-                      <th className="px-3 py-2 font-medium text-right w-44">Tutar (KDV hariç)</th>
+                      <th className="px-3 py-2 font-semibold">Müşteri / hizmet</th>
+                      <th className="px-3 py-2 font-semibold">Sorumlu</th>
+                      <th className="px-3 py-2 font-semibold">Fatura</th>
+                      <th className="px-3 py-2 font-semibold text-right">Harcama</th>
+                      <th className="px-3 py-2 font-semibold text-right w-44">Tutar (KDV hariç)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -134,7 +134,7 @@ export default function BillingPage() {
                       const a = amountOf(l)
                       const changed = amounts[l.subscription_id] !== undefined
                       return (
-                        <tr key={l.subscription_id} className={`border-t border-line ${!on && selectable ? 'text-muted' : ''}`}>
+                        <tr key={l.subscription_id} className={`border-t border-hairline ${!on && selectable ? 'text-muted' : ''}`}>
                           <td className="pl-4 py-2">
                             {selectable && (
                               <input type="checkbox" aria-label={`${l.company} seç`} checked={on}
@@ -164,7 +164,7 @@ export default function BillingPage() {
                                     setAmounts(m => ({ ...m, [l.subscription_id]: e.target.value }))
                                     toggle(l.subscription_id, true)
                                   }}
-                                  className={`w-28 px-2 py-1 rounded-md border text-right tabular outline-none focus:border-brand
+                                  className={`w-28 px-2 py-1 rounded-lg border text-right tabular outline-none focus:border-brand
                                     ${on && (a === null || a < 0) ? 'border-red-300' : changed ? 'border-amber-300 bg-amber-50' : 'border-line'}`} />
                               </div>
                             )}
@@ -184,7 +184,7 @@ export default function BillingPage() {
       )}
 
       {lines.length > 0 && (
-        <div className="sticky bottom-0 -mx-4 md:-mx-6 -mb-4 md:-mb-6 mt-4 bg-white border-t border-line px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-0 -mx-4 md:-mx-6 -mb-4 md:-mb-6 mt-4 bg-white border-t border-hairline px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
           <div className="text-sm">
             <b>{chosen.length}</b> satır seçili
             {Object.keys(totals).length > 0 && <> · {Object.entries(totals).map(([c, v]) => money(v, c)).join(' · ')} <span className="text-muted">+ KDV</span></>}

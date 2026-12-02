@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
-/* Terapi is a light design. */
+/* Same palette as Bondlio. */
 :root {
   color-scheme: light;
-  /* Logo orange, a shade darker so white text on it stays readable */
-  --brand: #e07b00;
-  --brand-soft: #fef3e2;
-  --ink: #1f2937;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --bg: #f6f7f9;
+  --brand: #E8673A;
+  --brand-soft: #fdf1ec;
+  --ink: #4A4A4A;
+  --muted: #9CA3AF;
+  --line: #ede9e3;
+  --row: #f3f0eb;
+  --bg: #F7F6FB;
 }
 
 @theme inline {
@@ -18,6 +18,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-hairline: var(--row);
   --color-bg: var(--bg);
 }
 

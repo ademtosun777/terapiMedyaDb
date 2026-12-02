@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Check, Lock, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
-import { money, monthLabel, num, parseAmount, periodOf, shiftPeriod } from '@/lib/format'
+import { TINT, money, monthLabel, num, parseAmount, periodOf, shiftPeriod } from '@/lib/format'
 import { Badge, Card, Empty, Notice, PageHeader, PeriodPicker } from '@/components/ui'
 
 type Sub = {
@@ -186,7 +186,7 @@ export default function AdSpendPanel() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <Badge tone={entered === subs.length && subs.length > 0 ? 'green' : 'amber'}>{entered} / {subs.length} girildi</Badge>
         {finance && people.length > 1 && (
-          <select value={who} onChange={e => setWho(e.target.value)} className="bg-white border border-line rounded-lg px-3 py-1.5 text-sm">
+          <select value={who} onChange={e => setWho(e.target.value)} className="bg-white border border-line rounded-xl px-3 py-1.5 text-sm">
             <option value="">Tüm reklamcılar</option>
             {people.map(([n, c]) => <option key={n} value={n}>{n} ({c})</option>)}
           </select>
@@ -203,13 +203,13 @@ export default function AdSpendPanel() {
           <Empty>{subs.length === 0 ? `${monthLabel(period)} için reklam hizmeti yok.` : 'Bu filtrede satır yok.'}</Empty>
         ) : (
           <table className="w-full text-sm min-w-[820px]">
-            <thead className="text-xs text-muted text-left bg-bg">
+            <thead className="text-xs text-left text-ink" style={{ background: TINT.ads }}>
               <tr>
-                <th className="px-4 py-2.5 font-medium">Müşteri / hizmet</th>
-                {finance && <th className="px-3 py-2.5 font-medium">Reklamcı</th>}
-                <th className="px-3 py-2.5 font-medium">Fiyatlama</th>
-                <th className="px-3 py-2.5 font-medium w-52">Harcama</th>
-                <th className="px-3 py-2.5 font-medium text-right">Ücret</th>
+                <th className="px-4 py-2.5 font-semibold">Müşteri / hizmet</th>
+                {finance && <th className="px-3 py-2.5 font-semibold">Reklamcı</th>}
+                <th className="px-3 py-2.5 font-semibold">Fiyatlama</th>
+                <th className="px-3 py-2.5 font-semibold w-52">Harcama</th>
+                <th className="px-3 py-2.5 font-semibold text-right">Ücret</th>
                 <th className="px-3 py-2.5 w-10" />
               </tr>
             </thead>
@@ -226,7 +226,7 @@ export default function AdSpendPanel() {
                 const state = saving[s.id]
                 const missing = !sp && draft === undefined
                 return (
-                  <tr key={s.id} className={`border-t border-line ${locked ? 'bg-gray-50 text-muted' : missing ? 'bg-red-50/50' : ''}`}>
+                  <tr key={s.id} className={`border-t border-hairline ${locked ? 'bg-gray-50 text-muted' : missing ? 'bg-red-50/50' : ''}`}>
                     <td className="px-4 py-2">
                       <p className="font-medium text-ink">{s.companies.name}</p>
                       <p className="text-xs text-muted">{s.services.name}</p>
@@ -244,7 +244,7 @@ export default function AdSpendPanel() {
                           onChange={e => setDrafts(d => ({ ...d, [s.id]: e.target.value }))}
                           onBlur={() => commitSpend(s)}
                           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                          className={`w-32 px-2.5 py-1.5 rounded-md border text-right tabular outline-none focus:border-brand disabled:bg-transparent disabled:border-transparent
+                          className={`w-32 px-2.5 py-1.5 rounded-lg border text-right tabular outline-none focus:border-brand disabled:bg-transparent disabled:border-transparent
                             ${missing ? 'border-red-200 placeholder:text-red-400' : 'border-line'}`}
                         />
                         <select
@@ -252,7 +252,7 @@ export default function AdSpendPanel() {
                           disabled={!canEdit || locked || !sp}
                           value={sp?.spend_currency ?? s.currency}
                           onChange={e => save(s, { spend_currency: e.target.value })}
-                          className="px-1.5 py-1.5 rounded-md border border-line text-xs bg-white disabled:bg-transparent disabled:border-transparent">
+                          className="px-1.5 py-1.5 rounded-lg border border-line text-xs bg-white disabled:bg-transparent disabled:border-transparent">
                           {[...new Set([s.currency, ...CURRENCIES])].map(c => <option key={c}>{c}</option>)}
                         </select>
                       </div>
@@ -312,9 +312,9 @@ function OverrideEditor({ sub, spend, onSave }: {
   return (
     <div className="mt-1 flex flex-col items-end gap-1">
       <input value={fee} onChange={e => setFee(e.target.value)} placeholder={`Tutar (${sub.currency})`} inputMode="decimal"
-        className="w-32 px-2 py-1 rounded-md border border-line text-right text-xs" />
+        className="w-32 px-2 py-1 rounded-lg border border-line text-right text-xs" />
       <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Gerekçe"
-        className="w-40 px-2 py-1 rounded-md border border-line text-xs" />
+        className="w-40 px-2 py-1 rounded-lg border border-line text-xs" />
       <div className="flex gap-2 text-xs">
         <button className="text-muted" onClick={() => setOpen(false)}>Vazgeç</button>
         {spend.override_fee != null && (

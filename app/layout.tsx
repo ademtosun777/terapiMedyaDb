@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { Nunito } from 'next/font/google'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin', 'latin-ext'] })
+// Same font as Bondlio.
+const nunito = Nunito({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700'] })
 
 export const metadata: Metadata = {
   title: 'Terapi Medya',
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className={inter.className}>
+    <html lang="tr" className={nunito.className}>
       <body className="min-h-screen">{children}</body>
     </html>
   )
