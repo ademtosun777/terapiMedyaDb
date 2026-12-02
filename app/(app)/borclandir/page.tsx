@@ -23,7 +23,7 @@ type Line = {
 }
 
 const GROUPS: { status: Line['status']; title: string; help: string; tone: 'green' | 'red' | 'amber' | 'gray' }[] = [
-  { status: 'ready', title: 'Borçlandırılacak', help: 'Tutarı 0 olanlar varsayılan olarak seçili değil.', tone: 'green' },
+  { status: 'ready', title: 'Borçlandırılacak', help: 'Tutarı 1’den az olanlar varsayılan olarak seçili değil.', tone: 'green' },
   { status: 'missing_spend', title: 'Harcaması girilmemiş reklam hizmetleri', help: 'Reklamcı harcamayı girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', tone: 'red' },
   { status: 'legacy_billed', title: "Sheets'ten zaten borçlandırılmış", help: 'Bu müşteri + hizmet + ay için eski sistemden gelen bir sipariş var. Tekrar borçlandırmak için seçin.', tone: 'amber' },
   { status: 'billed', title: 'Bu ay borçlandırılmış', help: 'Aynı abonelik aynı ay için ikinci kez borçlandırılamaz.', tone: 'gray' },
@@ -52,7 +52,7 @@ export default function BillingPage() {
       const rows = data as Line[]
       setLines(rows)
       setAmounts({})
-      setSelected(new Set(rows.filter(l => l.status === 'ready' && Number(l.amount) > 0).map(l => l.subscription_id)))
+      setSelected(new Set(rows.filter(l => l.status === 'ready' && Number(l.amount) >= 1).map(l => l.subscription_id)))
       setConfirming(false)
     })
     return () => { live = false }

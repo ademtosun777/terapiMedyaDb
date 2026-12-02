@@ -101,7 +101,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <span className="font-semibold">{current?.label ?? 'Terapi Medya'}</span>
         </header>
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
-          {loading ? null
+          {loading ? <p className="text-sm text-muted">Yükleniyor…</p>
             : !me?.role ? (
               <p className="text-sm text-muted">Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.</p>
             ) : !allowed ? (
