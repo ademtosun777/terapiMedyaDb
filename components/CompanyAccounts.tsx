@@ -5,7 +5,7 @@ import { Landmark, Pencil, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 import { TINT } from '@/lib/format'
-import { Button, Card, Notice, field } from '@/components/ui'
+import { AccordionCard, Button, Notice, field } from '@/components/ui'
 
 // Which of our accounts a customer pays into: one default, and optionally one per currency
 // (e.g. USD → Terapi-Dubai, TRY → INGBank, EUR → Terapi-Ankara cash).
@@ -55,7 +55,7 @@ export function CompanyAccounts({ companyId, canEdit }: { companyId: number; can
   }
 
   return (
-    <Card title={tx('Ödeme hesapları', 'Pay-in accounts')} icon={<Landmark size={16} color="#E8673A" />} tint={TINT.accounts}
+    <AccordionCard title={tx('Ödeme hesapları', 'Pay-in accounts')} count={rows?.length ?? null} icon={<Landmark size={16} color="#E8673A" />} tint={TINT.accounts}
       action={canEdit && !edit && <button onClick={startEdit} className="flex items-center gap-1 text-xs text-brand hover:underline">
         {rows?.length ? <><Pencil size={12} /> {tx('Düzenle', 'Edit')}</> : <><Plus size={13} /> {tx('Hesap ata', 'Assign')}</>}</button>}>
       {!edit ? (
@@ -97,6 +97,6 @@ export function CompanyAccounts({ companyId, canEdit }: { companyId: number; can
           </div>
         </div>
       )}
-    </Card>
+    </AccordionCard>
   )
 }

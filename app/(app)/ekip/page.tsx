@@ -1,7 +1,7 @@
 ﻿'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2, UserCheck, UsersRound, UserMinus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT } from '@/lib/format'
 import { useMe } from '@/lib/me'
@@ -47,8 +47,13 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<Member | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('active')
+  const [firm, setFirm] = useState('')
+  const [deleting, setDeleting] = useState<Member | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [message, setMessage] = useState('')
   const [page, setPage] = useState(0)
-  const { sort, toggle } = useSort<'id' | 'full_name' | 'department' | 'start_date' | 'active'>({ key: 'id', dir: 'desc' })
+  const { sort, toggle } = useSort<'id' | 'full_name' | 'firm' | 'department' | 'phone' | 'start_date' | 'end_date' | 'active'>({ key: 'id', dir: 'desc' })
   const sortBy: typeof toggle = (key, direction) => {
     toggle(key, direction)
     setPage(0)
@@ -74,52 +79,110 @@ export default function TeamPage() {
   if (!admin) return null
   const dept = new Map(departments.map(d => [d.id, d.name]))
   const department = (m: Member) => dept.get(m.department_id ?? 0) ?? ''
+  const firms = [...new Set(members.flatMap(m => m.firm?.trim() ? [m.firm.trim()] : []))].sort((a, b) => a.localeCompare(b, lang))
+  const firmMembers = members.filter(m => !firm || m.firm?.trim() === firm)
+  const activeCount = firmMembers.filter(m => m.active).length
   const search = query.trim().toLocaleLowerCase(lang)
-  const filtered = members.filter(m =>
+  const filtered = firmMembers.filter(m =>
     (!status || (status === 'active') === m.active) &&
     (!search || [m.full_name, m.firm, m.phone, m.email, department(m)]
       .some(value => value?.toLocaleLowerCase(lang).includes(search))))
   const sorted = sortRows(filtered, sort, (m, key) =>
     key === 'department' ? department(m) : key === 'active' ? Number(m.active) : m[key])
 
+  function chooseStatus(value: string) {
+    setStatus(value)
+    setPage(0)
+  }
+
+  async function removeMember() {
+    if (!deleting || removing) return
+    setRemoving(true)
+    setDeleteError('')
+    const { data, error } = await supabase.from('team_members').delete().eq('id', deleting.id).select('id').maybeSingle()
+    setRemoving(false)
+    if (error || !data) {
+      setDeleteError(error?.code === '23503'
+        ? tx('Bu üye bir sipariş, gider veya kullanıcı kaydına bağlı. Ekip geçmişini korumak için üyeyi pasife alabilirsin.', 'This member is linked to another record. Mark them inactive to keep the team history.')
+        : error?.message ?? tx('Üye silinemedi.', 'Could not delete this member.'))
+      return
+    }
+    setMembers(rows => rows.filter(member => member.id !== deleting.id))
+    setDeleting(null)
+    setPage(0)
+    setMessage(tx('Ekip üyesi silindi.', 'Team member deleted.'))
+  }
+
   return <>
     <PageHeader title="Terapi Team">
-      <Button onClick={() => setEditing(emptyMember)}>{tx('Üye ekle', 'Add member')}</Button>
+      <Button onClick={() => setEditing(emptyMember)}><span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Üye ekle', 'Add member')}</span></Button>
     </PageHeader>
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
-    <div className="flex flex-wrap gap-2 mb-3">
-      <input className={field} value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}
-        aria-label={tx('Ekipte ara', 'Search team')} placeholder={tx('Ekipte ara', 'Search team')} />
-      <select className={field} value={status} onChange={e => { setStatus(e.target.value); setPage(0) }} aria-label={tx('Durum', 'Status')}>
-        <option value="">{tx('Tümü', 'All')}</option><option value="active">{tx('Aktif', 'Active')}</option>
-        <option value="inactive">{tx('Pasif', 'Inactive')}</option>
-      </select>
+    {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
+    <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {[
+        { key: '', title: tx('Toplam ekip', 'Total team'), count: firmMembers.length, Icon: UsersRound, tone: 'bg-brand-soft text-orange-800' },
+        { key: 'active', title: tx('Aktif üyeler', 'Active members'), count: activeCount, Icon: UserCheck, tone: 'bg-green-50 text-green-700' },
+        { key: 'inactive', title: tx('Pasif üyeler', 'Inactive members'), count: firmMembers.length - activeCount, Icon: UserMinus, tone: 'bg-gray-100 text-gray-600' },
+      ].map(({ key, title, count, Icon, tone }) => <button key={key} type="button" aria-pressed={status === key} onClick={() => chooseStatus(key)}
+        className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-left ${status === key ? 'border-brand' : 'border-line hover:border-brand/60'}`}>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={17} aria-hidden="true" /></span>
+        <span><span className="block text-xs text-gray-600">{title}</span><span className="block text-xl font-bold tabular">{loading || error ? '—' : count}</span></span>
+      </button>)}
     </div>
+    <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="relative min-w-48 flex-1">
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input type="search" className={field + ' w-full pl-9'} value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}
+          aria-label={tx('Ekipte ara', 'Search team')} placeholder={tx('Ad, firma, departman veya telefon ara', 'Search name, company, department or phone')} />
+      </div>
+      <select className={field + ' min-w-44 max-w-full'} value={firm} onChange={e => { setFirm(e.target.value); setPage(0) }} aria-label={tx('Firma', 'Company')}>
+        <option value="">{tx('Tüm firmalar', 'All companies')}</option>
+        {firms.map(name => <option key={name}>{name}</option>)}
+      </select>
+    </Card>
     <Card className="overflow-x-auto">
       {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : sorted.length === 0 ? <Empty>{tx('Ekip üyesi bulunamadı.', 'No team members found.')}</Empty> :
-        <table className="w-full text-sm min-w-[600px]">
+        <table className="w-full min-w-[850px] text-sm">
           <THead tint={TINT.team}>
             <SortTh k="id" sort={sort} onSort={sortBy}>ID</SortTh>
             <SortTh k="full_name" sort={sort} onSort={sortBy} firstDir="asc">{tx('Ad soyad', 'Full name')}</SortTh>
+            <SortTh k="firm" sort={sort} onSort={sortBy} firstDir="asc">{tx('Firma', 'Company')}</SortTh>
             <SortTh k="department" sort={sort} onSort={sortBy} firstDir="asc">{tx('Departman', 'Department')}</SortTh>
+            <SortTh k="phone" sort={sort} onSort={sortBy} firstDir="asc">{tx('Telefon', 'Phone')}</SortTh>
             <SortTh k="start_date" sort={sort} onSort={sortBy}>{tx('Başlangıç', 'Start date')}</SortTh>
+            <SortTh k="end_date" sort={sort} onSort={sortBy}>{tx('Ayrılış', 'End date')}</SortTh>
             <SortTh k="active" sort={sort} onSort={sortBy}>{tx('Durum', 'Status')}</SortTh>
-            <th className={th} />
+            <th className={th}><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>
           </THead>
           <tbody>{sorted.slice(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE).map(m => (
             <tr key={m.id} className="border-t border-hairline hover:bg-bg">
               <td className="px-3 py-2 tabular">{m.id}</td>
-              <td className="px-3 py-2"><div className="font-semibold">{m.full_name}</div><div className="text-xs text-muted">{m.firm}</div></td>
+              <td className="px-3 py-2 font-semibold">{m.full_name}</td>
+              <td className="px-3 py-2">{m.firm || '—'}</td>
               <td className="px-3 py-2">{department(m) || '—'}</td>
-              <td className="px-3 py-2">{m.start_date ? fmtDate(m.start_date, lang) : '—'}</td>
+              <td className="px-3 py-2 tabular whitespace-nowrap">{m.phone ? <a className="hover:text-brand hover:underline" href={'tel:' + m.phone}>{m.phone}</a> : '—'}</td>
+              <td className="px-3 py-2 tabular whitespace-nowrap">{fmtDate(m.start_date, lang)}</td>
+              <td className="px-3 py-2 tabular whitespace-nowrap">{fmtDate(m.end_date, lang)}</td>
               <td className="px-3 py-2"><Badge tone={m.active ? 'green' : 'gray'}>{m.active ? tx('Aktif', 'Active') : tx('Pasif', 'Inactive')}</Badge></td>
-              <td className="px-3 py-2 text-right"><button type="button" className="p-1.5 rounded-lg text-muted hover:bg-brand-soft hover:text-brand"
-                onClick={() => setEditing(m)} aria-label={tx('Düzenle', 'Edit') + ' ' + m.full_name}><Pencil size={15} /></button></td>
+              <td className="px-3 py-2 text-right whitespace-nowrap"><button type="button" className="p-1.5 rounded-lg text-muted hover:bg-brand-soft hover:text-brand"
+                onClick={() => setEditing(m)} aria-label={tx('Düzenle', 'Edit') + ' ' + m.full_name}><Pencil size={15} /></button>
+                <button type="button" className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"
+                  onClick={() => { setMessage(''); setDeleteError(''); setDeleting(m) }} aria-label={tx('Sil', 'Delete') + ' ' + m.full_name}><Trash2 size={15} /></button>
+              </td>
             </tr>
           ))}</tbody>
         </table>}
       <Pager page={page} size={DEFAULT_PAGE_SIZE} total={sorted.length} onPage={setPage} />
     </Card>
+    {deleting && <Modal title={tx('Ekip üyesini sil', 'Delete team member')} tint={TINT.team}
+      onClose={() => { if (!removing) setDeleting(null) }} footer={<div className="ml-auto flex gap-2">
+        <Button variant="ghost" disabled={removing} onClick={() => setDeleting(null)}>{tx('Vazgeç', 'Cancel')}</Button>
+        <Button variant="danger" disabled={removing} onClick={removeMember}>{tx('Evet, sil', 'Yes, delete')}</Button>
+      </div>}>
+      <p className="text-sm"><strong>{deleting.full_name}</strong> {tx('ekipten silinsin mi? Bu işlem geri alınamaz.', 'will be removed from the team. This cannot be undone.')}</p>
+      {deleteError && <Notice tone="red">{deleteError}</Notice>}
+    </Modal>}
     {editing && <MemberForm member={editing} departments={departments} onClose={() => setEditing(null)} onSaved={member => {
       setMembers(rows => rows.some(row => row.id === member.id) ? rows.map(row => row.id === member.id ? member : row) : [...rows, member])
       setPage(0)
@@ -155,7 +218,10 @@ function MemberForm({ member, departments, onClose, onSaved }: {
 
   return <Modal title={member.id ? tx('Ekip üyesini düzenle', 'Edit team member') : tx('Ekip üyesi ekle', 'Add team member')}
     onClose={() => { if (!saving) onClose() }}
-    footer={<Button type="submit" form="team-member-form" disabled={saving}>{tx('Kaydet', 'Save')}</Button>}>
+    tint={TINT.team} footer={<div className="ml-auto flex gap-2">
+      <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
+      <Button type="submit" form="team-member-form" disabled={saving}>{tx('Kaydet', 'Save')}</Button>
+    </div>}>
     <form id="team-member-form" onSubmit={save} className="grid sm:grid-cols-2 gap-3">
       {textFields.map(([key, tr, en, type]) => (
         <label key={key} className="grid gap-1 text-sm">{tx(tr, en)}

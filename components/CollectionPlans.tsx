@@ -35,17 +35,16 @@ export function collectionPartLabel(part: Part, method: Method, tx: Tx) {
     : tx('Web sitesi optimizasyon, Dijital Pazarlama ve Danışmanlık', 'Website optimization, digital marketing and consulting')
 }
 
-export function CustomerCollectionPlans({ companyId, revision, onPayment }: {
-  companyId: number; revision: number; onPayment: (message: string) => void
+export function CustomerCollectionPlans({ companyId, revision, adding, onCloseAdd, onPayment }: {
+  companyId: number; revision: number; adding: boolean; onCloseAdd: () => void; onPayment: (message: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx, lang } = useLang()
   const [plans, setPlans] = useState<Plan[]>([])
   const [entities, setEntities] = useState<Record<number, string>>({})
-  const [editing, setEditing] = useState<Plan | true | null>(null)
+  const [editing, setEditing] = useState<Plan | null>(null)
   const [planRevision, setPlanRevision] = useState(0)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
   const [receiving, setReceiving] = useState<{ plan: Plan; part: Part; limit: number } | null>(null)
   const [deleting, setDeleting] = useState<Plan | null>(null)
   const [deleteError, setDeleteError] = useState('')
@@ -61,7 +60,6 @@ export function CustomerCollectionPlans({ companyId, revision, onPayment }: {
       setError(history.error?.message ?? firms.error?.message ?? '')
       setPlans((history.data ?? []) as Plan[])
       setEntities(Object.fromEntries((firms.data ?? []).map(firm => [firm.id, firm.name])))
-      setLoading(false)
     })
     return () => { live = false }
   }, [companyId, revision, planRevision, supabase])
@@ -78,10 +76,11 @@ export function CustomerCollectionPlans({ companyId, revision, onPayment }: {
     setPlanRevision(value => value + 1)
   }
 
-  return <Card title={tx('Tahsilat planı', 'Collection plan')} icon={<ClipboardList size={16} className="text-brand" />}
-    action={<Button variant="ghost" disabled={loading || Boolean(error)} onClick={() => setEditing(true)}>{tx('Tahsilat Planı Ekle', 'Add Collection Plan')}</Button>}>
-    {error && <div className="p-3"><Notice tone="red">{error}</Notice></div>}
-    {!loading && !error && plans.length === 0 && <p className="px-4 py-2 text-xs text-gray-600">{tx('Siparişleri olan bir dönem seçip tahsilat planı ekleyebilirsin.', 'Choose a period with orders to add a collection plan.')}</p>}
+  const closeEditor = () => { setEditing(null); onCloseAdd() }
+
+  return <>
+    {error && <Notice tone="red">{error}</Notice>}
+    {plans.length > 0 && <Card title={tx('Tahsilat planı', 'Collection plan')} icon={<ClipboardList size={16} className="text-brand" />}>
     {plans.map((plan, index) => <details key={plan.id} open={index === 0} className="group border-t border-line px-4 py-2 text-sm">
       <summary className="cursor-pointer rounded-lg font-semibold">
         <span className="inline-flex w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">
@@ -117,6 +116,7 @@ export function CustomerCollectionPlans({ companyId, revision, onPayment }: {
         })}
       </div>
     </details>)}
+    </Card>}
     {deleting && <Modal title={tx('Tahsilat planını sil', 'Delete collection plan')} onClose={() => { if (!removing) setDeleting(null) }}
       footer={<div className="ml-auto flex gap-2">
         <Button variant="ghost" disabled={removing} onClick={() => setDeleting(null)}>{tx('Vazgeç', 'Cancel')}</Button>
@@ -125,13 +125,13 @@ export function CustomerCollectionPlans({ companyId, revision, onPayment }: {
       <p className="text-sm">{tx('Bu dönemin tahsilat planı silinsin mi?', 'Delete the collection plan for this period?')} · {monthLabel(deleting.period, lang)}</p>
       {deleteError && <Notice tone="red">{deleteError}</Notice>}
     </Modal>}
-    {editing && <DirectPlanForm companyId={companyId} plan={editing === true ? null : editing} onClose={() => setEditing(null)}
-      onSaved={() => { setEditing(null); setPlanRevision(value => value + 1) }} />}
+    {(adding || editing) && <DirectPlanForm companyId={companyId} plan={editing} onClose={closeEditor}
+      onSaved={() => { closeEditor(); setPlanRevision(value => value + 1) }} />}
     {receiving && <CollectionPayment {...receiving} onClose={() => setReceiving(null)} onSaved={() => {
       setReceiving(null)
       onPayment(tx('Tahsilat dönem siparişlerine işlendi.', 'Payment applied to orders in this period.'))
     }} />}
-  </Card>
+  </>
 }
 
 type PlanPeriod = { period: string; entity_id: number; entity: string; total: number; remaining: number }

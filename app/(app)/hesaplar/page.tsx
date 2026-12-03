@@ -405,7 +405,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
     <div className="grid lg:grid-cols-2 gap-0 lg:divide-x divide-line">
       <div className="p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          {[...new Set([...currencies, 'TRY', 'USD', 'EUR', 'GBP'])].map(c => (
+          {[...new Set([...currencies, 'TRY', 'USD', 'EUR', 'GBP', 'AED'])].map(c => (
             <button key={c} onClick={() => { setCurrency(c); setPieces({}) }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
               style={currency === c ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB' }}>{c}</button>
           ))}

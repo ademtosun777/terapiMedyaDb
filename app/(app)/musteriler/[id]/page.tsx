@@ -20,7 +20,7 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Modal, Notice, THead, th } from '@/components/ui'
+import { AccordionCard, Badge, Button, Card, Empty, Modal, Notice, THead, th } from '@/components/ui'
 
 type Statement = {
   company: (CompanyRow & { sector: string | null; source: string | null; city: string | null; country: string | null; first_order: string | null }) | null
@@ -61,6 +61,7 @@ export default function CustomerCard() {
   const [reload, setReload] = useState(0)
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [addingPlan, setAddingPlan] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showSelectedPayment, setShowSelectedPayment] = useState(false)
   const [orderForm, setOrderForm] = useState<OrderRow | 'new' | null>(null)
@@ -155,6 +156,7 @@ export default function CustomerCard() {
               {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
               {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
               {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
+            {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı Ekle', 'Add Collection Plan')}</button>}
             </div>
             <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
               <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
@@ -229,7 +231,7 @@ export default function CustomerCard() {
       )}
 
       <div className="grid lg:grid-cols-3 items-start gap-4">
-        <Card title={tx('Kişiler', 'Contacts')} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
+        <AccordionCard title={tx('Kişiler', 'Contacts')} count={data.contacts.length} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
           action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
@@ -243,8 +245,8 @@ export default function CustomerCard() {
               </div>
             ))}
           </div>
-        </Card>
-        <Card className="min-w-0" title={<span className="inline-flex items-center gap-2">{tx('Abonelikler', 'Subscriptions')} <Badge>{subs.length}</Badge></span>} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
+        </AccordionCard>
+        <AccordionCard title={tx('Abonelikler', 'Subscriptions')} count={data.subscriptions.length} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
           action={<div className="flex items-center gap-3">
             {ended.length > 0 && <label className="flex items-center gap-1.5 text-xs font-normal"><input type="checkbox" checked={showEnded} onChange={e => setShowEnded(e.target.checked)} /> {tx(`Bitenler (${ended.length})`, `Ended (${ended.length})`)}</label>}
             {finance && <button onClick={() => { setSubForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Abonelik ekle', 'Add subscription')}</button>}
@@ -269,11 +271,12 @@ export default function CustomerCard() {
               )} />
             </table>
           )}
-        </Card>
+        </AccordionCard>
         <CompanyAccounts companyId={c.id} canEdit={finance} />
       </div>
 
-      {finance && <CustomerCollectionPlans key={c.id} companyId={c.id} revision={reload} onPayment={saved} />}
+      {finance && <CustomerCollectionPlans key={c.id} companyId={c.id} revision={reload}
+        adding={addingPlan} onCloseAdd={() => setAddingPlan(false)} onPayment={saved} />}
       <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="#E8673A" />}
         title={`${tx('Siparişler', 'Orders')} (${orders.length})`}
         action={<div className="flex flex-wrap items-center justify-end gap-3">

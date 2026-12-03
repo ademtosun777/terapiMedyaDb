@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthLabel, shiftPeriod } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 
@@ -35,6 +35,28 @@ export function Card({ title, icon, action, tint, children, className = '' }: {
       {children}
     </div>
   )
+}
+
+export function AccordionCard({ title, count, icon, action, tint, children }: {
+  title: string; count: number | null; icon: React.ReactNode; action?: React.ReactNode
+  tint?: string; children: React.ReactNode
+}) {
+  const { tx } = useLang()
+  return <details className="group min-w-0 rounded-2xl border border-line bg-white">
+    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2.5 group-open:rounded-b-none [&::-webkit-details-marker]:hidden"
+      style={{ background: tint }}>
+      {icon}
+      <span className="flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-gray-600">{count === null ? '…' : tx(`${count} öğe`, `${count} ${count === 1 ? 'item' : 'items'}`)}</span>
+      </span>
+      <ChevronDown size={15} aria-hidden="true" className="shrink-0 text-gray-600 group-open:rotate-180" />
+    </summary>
+    <div className="border-t border-line">
+      {action && <div className="flex flex-wrap justify-end gap-2 px-4 py-2">{action}</div>}
+      {children}
+    </div>
+  </details>
 }
 
 export function Stat({ label, value, hint, tone, tint }: {
