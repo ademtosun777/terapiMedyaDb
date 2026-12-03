@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -37,6 +39,8 @@ function payStatus(o: Statement['orders'][number], tx: Tx) {
 }
 
 export default function CustomerCard() {
+  const { sort: paymentSort, toggle: paymentToggle } = useSort<'date' | 'account' | 'amount' | 'allocated' | 'note'>({ key: 'date', dir: 'desc' })
+  const { sort: orderSort, toggle: orderToggle } = useSort<'date' | 'due' | 'service' | 'invoice' | 'total' | 'paid' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -258,12 +262,21 @@ export default function CustomerCard() {
         {orders.length === 0 ? <Empty>{onlyOpen ? tx('Açık sipariş yok.', 'No open orders.') : tx('Sipariş yok.', 'No orders.')}</Empty> : (
           <table className="w-full text-sm min-w-[820px]">
             <THead tint="#f6f4fb">
-              <th className={th}>{tx('Tarih', 'Date')}</th><th className={th}>{tx('Vade', 'Due')}</th><th className={th}>{tx('Hizmet', 'Service')}</th><th className={th}>{tx('Fatura', 'Invoice')}</th>
-              <th className={`${th} text-right`}>{tx('Toplam', 'Total')}</th><th className={`${th} text-right`}>{tx('Ödenen', 'Paid')}</th>
-              <th className={`${th} text-right`}>{tx('Kalan', 'Remaining')}</th><th className={th}>{tx('Durum', 'Status')}</th>{finance && <th className={th} />}
+              <SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+              <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh><SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
+              <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
             </THead>
             <tbody>
-              {orders.map(o => (
+              {sortRows(orders, orderSort, (o, key) => ({
+                date: o.order_date,
+                due: o.due_date,
+                service: o.service,
+                invoice: invoiceLabel(o.invoice_type, lang),
+                total: Number(o.total),
+                paid: Number(o.paid),
+                remaining: Number(o.remaining),
+                status: Number(o.remaining) <= 0.05 ? 0 : Number(o.paid) > 0.05 ? 1 : o.due_date < today() ? 3 : 2,
+              })[key]).map(o => (
                 <tr key={o.id} className="border-t border-hairline">
                   <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
@@ -296,11 +309,17 @@ export default function CustomerCard() {
         {data.payments.length === 0 ? <Empty>{tx('Tahsilat yok.', 'No payments.')}</Empty> : (
           <table className="w-full text-sm min-w-[640px]">
             <THead tint="#f0fbf5" color="#166534">
-              <th className={th}>{tx('Tarih', 'Date')}</th><th className={th}>{tx('Hesap', 'Account')}</th><th className={`${th} text-right`}>{tx('Tutar', 'Amount')}</th>
-              <th className={`${th} text-right`}>{tx('Siparişlere dağıtılan', 'Applied to orders')}</th><th className={th}>{tx('Not', 'Note')}</th>{finance && <th className={th} />}
+              <SortTh k="date" sort={paymentSort} onSort={paymentToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="account" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh><SortTh k="amount" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Tutar', 'Amount')}</SortTh>
+              <SortTh k="allocated" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Siparişlere dağıtılan', 'Applied to orders')}</SortTh><SortTh k="note" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Not', 'Note')}</SortTh>{finance && <th className={th} />}
             </THead>
             <tbody>
-              {data.payments.map(p => (
+              {sortRows(data.payments, paymentSort, (p, key) => ({
+                date: p.payment_date,
+                account: p.account,
+                amount: Number(p.amount),
+                allocated: p.is_legacy ? null : Number(p.allocated),
+                note: p.notes,
+              })[key]).map(p => (
                 <tr key={p.id} className="border-t border-hairline">
                   <td className="px-3 py-2 whitespace-nowrap">{d(p.payment_date)}</td>
                   <td className="px-3 py-2 text-xs">{p.account ?? '—'} {p.is_legacy && <Badge>{tx('eski kayıt', 'old record')}</Badge>}</td>

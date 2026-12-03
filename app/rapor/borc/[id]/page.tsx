@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -32,6 +34,7 @@ type Statement = {
 }
 
 export default function DebtStatement() {
+  const { sort, toggle } = useSort<'order_date' | 'due_date' | 'service' | 'number' | 'responsible' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const supabase = useMemo(() => createClient(), [])
   const { lang, setLang, tx } = useLang()
@@ -172,13 +175,22 @@ export default function DebtStatement() {
             <table className="w-full text-[11.5px] mt-1">
               <thead>
                 <tr style={{ color: '#6B6B6B' }} className="text-left">
-                  {[tx('Tarih', 'Date'), tx('Vade', 'Due'), tx('Hizmet', 'Service'), tx('No', 'No'), tx('Sorumlu', 'Responsible')].map(h => <th key={h} className="py-2 pr-2 font-semibold">{h}</th>)}
-                  {[tx('Adet', 'Qty'), tx('Birim fiyat', 'Unit price'), tx('Tutar', 'Amount'), tx('KDV', 'VAT'), tx('Toplam', 'Total'), tx('Ödenen', 'Paid'), tx('Kalan', 'Due')]
-                    .map(h => <th key={h} className="py-2 pl-2 font-semibold text-right">{h}</th>)}
+                  <SortTh k="order_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Tarih', 'Date')}</SortTh>
+                  <SortTh k="due_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Vade', 'Due')}</SortTh>
+                  <SortTh k="service" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" firstDir="asc">{tx('Hizmet', 'Service')}</SortTh>
+                  <SortTh k="number" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('No', 'No')}</SortTh>
+                  <SortTh k="responsible" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
+                  <SortTh k="quantity" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Adet', 'Qty')}</SortTh>
+                  <SortTh k="unit_price" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Birim fiyat', 'Unit price')}</SortTh>
+                  <SortTh k="subtotal" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Tutar', 'Amount')}</SortTh>
+                  <SortTh k="tax" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('KDV', 'VAT')}</SortTh>
+                  <SortTh k="total" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Toplam', 'Total')}</SortTh>
+                  <SortTh k="paid" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Ödenen', 'Paid')}</SortTh>
+                  <SortTh k="remaining" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Kalan', 'Due')}</SortTh>
                 </tr>
               </thead>
               <tbody>
-                {data.orders.map((o, i) => {
+                {sortRows(data.orders, sort, (o, key) => o[key]).map((o, i) => {
                   const late = Number(o.remaining) > 0.05 && o.due_date < today
                   return (
                     <tr key={o.id} style={{ background: i % 2 ? '#FCFAF7' : undefined, borderTop: '1px solid #F1ECE4' }}>

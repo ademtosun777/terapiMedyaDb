@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, UserPlus, KeyRound, Ban, CheckCircle2, Copy } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -26,6 +28,7 @@ async function api(method: string, body?: unknown) {
 }
 
 export default function UsersPage() {
+  const { sort: userSort, toggle: userToggle } = useSort<'name' | 'role' | 'member' | 'signIn'>({ key: 'name', dir: 'asc' })
   const { me } = useMe()
   const { lang, tx } = useLang()
   const supabase = useMemo(() => createClient(), [])
@@ -96,15 +99,20 @@ export default function UsersPage() {
           <table className="w-full text-sm min-w-[760px]">
             <thead className="text-xs text-left text-ink" style={{ background: TINT.users }}>
               <tr>
-                <th className="px-4 py-2.5 font-semibold">{tx('Kullanıcı', 'User')}</th>
-                <th className="px-3 py-2.5 font-semibold">{tx('Rol', 'Role')}</th>
-                <th className="px-3 py-2.5 font-semibold">{tx('Ekip üyesi', 'Team member')}</th>
-                <th className="px-3 py-2.5 font-semibold">{tx('Son giriş', 'Last sign-in')}</th>
+                <SortTh k="name" sort={userSort} onSort={userToggle} firstDir="asc">{tx('Kullanıcı', 'User')}</SortTh>
+                <SortTh k="role" sort={userSort} onSort={userToggle} firstDir="asc">{tx('Rol', 'Role')}</SortTh>
+                <SortTh k="member" sort={userSort} onSort={userToggle} firstDir="asc">{tx('Ekip üyesi', 'Team member')}</SortTh>
+                <SortTh k="signIn" sort={userSort} onSort={userToggle}>{tx('Son giriş', 'Last sign-in')}</SortTh>
                 <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
-              {profiles.map(p => {
+              {sortRows(profiles, userSort, (p, key) => ({
+                name: p.full_name || p.email,
+                role: roleLabel(p.role, lang),
+                member: members.find(m => m.id === p.team_member_id)?.full_name,
+                signIn: auth[p.id]?.last_sign_in_at,
+              })[key]).map(p => {
                 const a = auth[p.id]
                 const self = p.id === me?.id
                 return (

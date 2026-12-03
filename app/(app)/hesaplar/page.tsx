@@ -1,12 +1,14 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeftRight, Landmark, Wallet, UserRound, Globe, Plus, ArrowDownLeft, ArrowUpRight, Coins, Info, ListOrdered, PlusCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money, num, parseAmount } from '@/lib/format'
-import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates, type Range } from '@/components/DateRange'
 
 type Kind = 'cash' | 'bank' | 'personal' | 'online'
@@ -189,6 +191,7 @@ export default function AccountsPage() {
 
 /* ───────────── Movements ───────────── */
 function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }) {
+  const { sort: movementSort, toggle: movementToggle } = useSort<'date' | 'kind' | 'desc' | 'incoming' | 'outgoing' | 'balance'>({ key: 'date', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
   const [currency, setCurrency] = useState(acc.lines[0]?.currency ?? acc.main_currency)
   const [range, setRange] = useState<Range>(defaultRange('3m'))
@@ -232,11 +235,18 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <THead tint="#faf7f2">
-              <th className={th}>{tx('Tarih', 'Date')}</th><th className={th}>{tx('Hareket', 'Movement')}</th><th className={th}>{tx('Açıklama', 'Description')}</th>
-              <th className={`${th} text-right`}>{tx('Giren', 'In')}</th><th className={`${th} text-right`}>{tx('Çıkan', 'Out')}</th><th className={`${th} text-right`}>{tx('Bakiye', 'Balance')}</th>
+              <SortTh k="date" sort={movementSort} onSort={movementToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="kind" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Hareket', 'Movement')}</SortTh><SortTh k="desc" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Açıklama', 'Description')}</SortTh>
+              <SortTh k="incoming" sort={movementSort} onSort={movementToggle} align="right">{tx('Giren', 'In')}</SortTh><SortTh k="outgoing" sort={movementSort} onSort={movementToggle} align="right">{tx('Çıkan', 'Out')}</SortTh><SortTh k="balance" sort={movementSort} onSort={movementToggle} align="right">{tx('Bakiye', 'Balance')}</SortTh>
             </THead>
             <tbody>
-              {rows.map(m => (
+              {sortRows(rows, movementSort, (m, key) => ({
+                date: m.day,
+                kind: label(m.kind),
+                desc: m.description,
+                incoming: Number(m.amount_in) || null,
+                outgoing: Number(m.amount_out) || null,
+                balance: Number(m.balance),
+              })[key]).map(m => (
                 <tr key={`${m.kind}-${m.ref_id}`} className="border-t border-hairline">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(m.day, lang)}</td>
                   <td className="px-3 py-2 whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-xs font-semibold">
@@ -259,6 +269,7 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
 type CountRow = { id: number; currency: string; counted_on: string; total: number; system_balance: number | null; notes: string | null; cash_count_lines: { denomination: number; pieces: number }[] }
 
 function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: boolean; tx: Tx; lang: 'tr' | 'en'; onSaved: (t: string) => void }) {
+  const { sort: noteSort, toggle: noteToggle } = useSort<'denomination' | 'pieces' | 'total'>({ key: 'denomination', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
   const currencies = acc.lines.map(l => l.currency)
   const [currency, setCurrency] = useState(currencies[0] ?? acc.main_currency)
@@ -307,9 +318,13 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
           <button onClick={fromLast} className="ml-auto text-xs text-brand hover:underline">{tx('Son sayımdan doldur', 'Fill from last count')}</button>
         </div>
         <table className="w-full text-sm">
-          <THead tint="#faf7f2"><th className={th}>{tx('Banknot', 'Note')}</th><th className={`${th} text-right`}>{tx('Adet', 'Pieces')}</th><th className={`${th} text-right`}>{tx('Toplam', 'Total')}</th></THead>
+          <THead tint="#faf7f2"><SortTh k="denomination" sort={noteSort} onSort={noteToggle}>{tx('Banknot', 'Note')}</SortTh><SortTh k="pieces" sort={noteSort} onSort={noteToggle} align="right">{tx('Adet', 'Pieces')}</SortTh><SortTh k="total" sort={noteSort} onSort={noteToggle} align="right">{tx('Toplam', 'Total')}</SortTh></THead>
           <tbody>
-            {notesList.map(d => (
+            {sortRows(notesList, noteSort, (d, key) => ({
+                denomination: d,
+                pieces: Number(pieces[d]) || 0,
+                total: d * (Number(pieces[d]) || 0),
+              })[key]).map(d => (
               <tr key={d} className="border-t border-hairline">
                 <td className="px-3 py-1.5 font-semibold tabular">{money(d, currency, false)}</td>
                 <td className="px-3 py-1.5 text-right">

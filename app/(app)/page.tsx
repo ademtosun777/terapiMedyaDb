@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -21,6 +23,7 @@ type Summary = {
 }
 
 export default function Dashboard() {
+  const { sort, toggle } = useSort<'customer' | 'amount' | 'default'>({ key: 'default', dir: 'desc' })
   const { me } = useMe()
   const { lang, tx } = useLang()
   const router = useRouter()
@@ -85,8 +88,12 @@ export default function Dashboard() {
             icon={<AlertTriangle size={16} color="#E8673A" />} className="max-w-3xl">
             {data.debtors.length === 0 ? <Empty>{tx('Açık alacak yok.', 'No open receivables.')}</Empty> : (
               <table className="w-full text-sm">
+                <thead><tr>
+                  <SortTh k="customer" sort={sort} onSort={toggle} firstDir="asc">{tx('M??teri', 'Customer')}</SortTh>
+                  <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('A??k alacak', 'Receivable')}</SortTh>
+                </tr></thead>
                 <tbody>
-                  {data.debtors.map(d => (
+                  {sortRows(data.debtors, sort, (d, key) => key === 'customer' ? d.name : key === 'amount' ? Number(d.amount) : null).map(d => (
                     <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline first:border-t-0">
                       <td className="px-4 py-2">
                         <Link href={`/musteriler/${d.id}`} className="font-semibold hover:text-brand">{d.name}</Link>

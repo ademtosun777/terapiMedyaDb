@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -10,6 +12,7 @@ import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, Stat, THe
 import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
 
 export default function ExpensesPage() {
+  const { sort: expenseSort, toggle: expenseToggle } = useSort<'date' | 'type' | 'account' | 'person' | 'notes' | 'amount' | 'tryAmount'>({ key: 'date', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -102,17 +105,25 @@ export default function ExpensesPage() {
         {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu ay için gider yok.', 'No expenses this month.')}</Empty> : (
           <table className="w-full text-sm min-w-[860px]">
             <THead tint={TINT.expenses}>
-              <th className={th}>{tx('Tarih', 'Date')}</th>
-              <th className={th}>{tx('Tür / kalem', 'Type / item')}</th>
-              <th className={th}>{tx('Hesap', 'Account')}</th>
-              <th className={th}>{tx('Kişi', 'Person')}</th>
-              <th className={th}>{tx('Not', 'Note')}</th>
-              <th className={`${th} text-right`}>{tx('Tutar', 'Amount')}</th>
-              <th className={`${th} text-right`}>{tx('TL karşılığı', 'TRY value')}</th>
+              <SortTh k="date" sort={expenseSort} onSort={expenseToggle}>{tx('Tarih', 'Date')}</SortTh>
+              <SortTh k="type" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Tür / kalem', 'Type / item')}</SortTh>
+              <SortTh k="account" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
+              <SortTh k="person" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Kişi', 'Person')}</SortTh>
+              <SortTh k="notes" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Not', 'Note')}</SortTh>
+              <SortTh k="amount" sort={expenseSort} onSort={expenseToggle} align="right">{tx('Tutar', 'Amount')}</SortTh>
+              <SortTh k="tryAmount" sort={expenseSort} onSort={expenseToggle} align="right">{tx('TL karşılığı', 'TRY value')}</SortTh>
               {finance && <th className={th} />}
             </THead>
             <tbody>
-              {rows.map(r => (
+              {sortRows(rows, expenseSort, (r, key) => ({
+                date: r.expense_date,
+                type: [r.type, r.category].filter(Boolean).join(" ? "),
+                account: r.account,
+                person: r.team_member,
+                notes: r.notes,
+                amount: Number(r.amount),
+                tryAmount: Number(r.amount_try),
+              })[key]).map(r => (
                 <tr key={r.id} className="border-t border-hairline hover:bg-bg">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
                   <td className="px-3 py-2">

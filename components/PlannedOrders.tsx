@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRightCircle, CalendarClock, Pencil, Plus, XCircle } from 'lucide-react'
@@ -22,6 +24,7 @@ type Opt = { id: number; name: string }
 const today = () => new Date().toLocaleDateString('sv-SE')
 
 export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onConverted: (text: string) => void }) {
+  const { sort: planSort, toggle: planToggle } = useSort<'date' | 'customer' | 'invoice' | 'amount' | 'cost' | 'profit' | 'status'>({ key: 'date', dir: 'asc' })
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
   const [rows, setRows] = useState<Plan[] | null>(null)
@@ -82,13 +85,21 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
         {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Plan yok.', 'No plans.')}</Empty> : (
           <table className="w-full text-sm min-w-[900px] mt-2">
             <THead tint="#faf7f2">
-              <th className={th}>{tx('Planlanan tarih', 'Planned date')}</th><th className={th}>{tx('Müşteri / hizmet', 'Customer / service')}</th>
-              <th className={th}>{tx('Fatura', 'Invoice')}</th>
-              <th className={`${th} text-right`}>{tx('Tahmini tutar', 'Estimate')}</th><th className={`${th} text-right`}>{tx('Tahmini maliyet', 'Est. cost')}</th>
-              <th className={`${th} text-right`}>{tx('Beklenen kâr', 'Expected profit')}</th><th className={th}>{tx('Durum', 'Status')}</th><th className={th} />
+              <SortTh k="date" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Planlanan tarih', 'Planned date')}</SortTh><SortTh k="customer" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
+              <SortTh k="invoice" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+              <SortTh k="amount" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini tutar', 'Estimate')}</SortTh><SortTh k="cost" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini maliyet', 'Est. cost')}</SortTh>
+              <SortTh k="profit" sort={planSort} onSort={planToggle} align="right">{tx('Beklenen kâr', 'Expected profit')}</SortTh><SortTh k="status" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Durum', 'Status')}</SortTh><th className={th} />
             </THead>
             <tbody>
-              {rows.map(p => (
+              {sortRows(rows, planSort, (p, key) => ({
+                date: p.planned_date,
+                customer: p.companies.name + " ? " + p.services.name,
+                invoice: invoiceLabel(p.invoice_type, lang),
+                amount: Number(p.amount),
+                cost: Number(p.est_cost),
+                profit: Number(p.amount) - Number(p.est_cost),
+                status: p.status,
+              })[key]).map(p => (
                 <tr key={p.id} className={`border-t border-hairline ${p.status === 'planned' ? '' : 'opacity-60'}`}>
                   <td className="px-3 py-2 whitespace-nowrap" style={{ color: p.status === 'planned' && p.planned_date < today() ? '#EF4444' : undefined }}>{fmtDate(p.planned_date, lang)}</td>
                   <td className="px-3 py-2"><Link href={`/musteriler/${p.company_id}`} className="font-semibold hover:text-brand">{p.companies.name}</Link>

@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Plus, Search, Pencil } from 'lucide-react'
@@ -29,6 +31,7 @@ export default function OrdersPage() {
 
   const [tab, setTab] = useState<'orders' | 'planned'>('orders')
   const [range, setRange] = useState<Range>(defaultRange('all'))
+  const { sort, toggle } = useSort<'date' | 'customer' | 'person' | 'invoice' | 'subtotal' | 'total' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
   const [page, setPage] = useState(0)
   const [count, setCount] = useState(0)
   const [totals, setTotals] = useState<Totals[]>([])
@@ -65,7 +68,7 @@ export default function OrdersPage() {
       p_status: status || null, p_q: query || null,
     }
     Promise.all([
-      supabase.rpc('orders_page', { ...filter, p_limit: PAGE, p_offset: page * PAGE }),
+      supabase.rpc('orders_sorted_page', { ...filter, p_limit: PAGE, p_offset: page * PAGE, p_sort: sort.key, p_direction: sort.dir }),
       supabase.rpc('orders_totals', filter),
     ]).then(([list, sums]) => {
       if (!live) return
@@ -78,7 +81,7 @@ export default function OrdersPage() {
       setTotals((sums.data as Totals[]) ?? [])
     })
     return () => { live = false }
-  }, [supabase, range, page, entity, service, status, query, reload])
+  }, [supabase, range, page, entity, service, status, query, reload, sort])
 
   const refresh = () => { setLoading(true); setReload(r => r + 1) }
   // Any filter change goes back to the first page.
@@ -142,14 +145,14 @@ export default function OrdersPage() {
         {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu filtrede sipariş yok.', 'No orders match this filter.')}</Empty> : (
           <table className="w-full text-sm min-w-[980px]">
             <THead tint={TINT.orders}>
-              <th className={th}>{tx('Tarih', 'Date')}</th>
-              <th className={th}>{tx('Müşteri / hizmet', 'Customer / service')}</th>
-              <th className={th}>{tx('Sorumlu', 'Responsible')}</th>
-              <th className={th}>{tx('Fatura', 'Invoice')}</th>
-              <th className={`${th} text-right`}>{tx('KDV hariç', 'Excl. VAT')}</th>
-              <th className={`${th} text-right`}>{tx('Toplam', 'Total')}</th>
-              <th className={`${th} text-right`}>{tx('Kalan', 'Remaining')}</th>
-              <th className={th}>{tx('Durum', 'Status')}</th>
+              <SortTh k="date" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Tarih', 'Date')}</SortTh>
+              <SortTh k="customer" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
+              <SortTh k="person" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
+              <SortTh k="invoice" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+              <SortTh k="subtotal" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('KDV hariç', 'Excl. VAT')}</SortTh>
+              <SortTh k="total" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Toplam', 'Total')}</SortTh>
+              <SortTh k="remaining" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Kalan', 'Remaining')}</SortTh>
+              <SortTh k="status" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Durum', 'Status')}</SortTh>
               {finance && <th className={th} />}
             </THead>
             <tbody>

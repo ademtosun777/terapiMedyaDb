@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Lock, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -88,6 +90,7 @@ function pricingText(s: Sub, tx: Tx) {
 }
 
 export default function AdSpendPanel() {
+  const { sort: adSort, toggle: adToggle } = useSort<'customer' | 'person' | 'pricing' | 'spend' | 'fee'>({ key: 'customer', dir: 'asc' })
   const { me } = useMe()
   const finance = canFinance(me?.role)
   const canEdit = finance || me?.role === 'reklamci'
@@ -211,16 +214,22 @@ export default function AdSpendPanel() {
           <table className="w-full text-sm min-w-[820px]">
             <thead className="text-xs text-left text-ink" style={{ background: TINT.ads }}>
               <tr>
-                <th className="px-4 py-2.5 font-semibold">{tx('Müşteri / hizmet', 'Customer / service')}</th>
-                {finance && <th className="px-3 py-2.5 font-semibold">{tx('Reklamcı', 'Ads specialist')}</th>}
-                <th className="px-3 py-2.5 font-semibold">{tx('Fiyatlama', 'Pricing')}</th>
-                <th className="px-3 py-2.5 font-semibold w-52">{tx('Harcama', 'Spend')}</th>
-                <th className="px-3 py-2.5 font-semibold text-right">{tx('Ücret', 'Fee')}</th>
+                <SortTh k="customer" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
+                {finance && <SortTh k="person" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklamcı', 'Ads specialist')}</SortTh>}
+                <SortTh k="pricing" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Fiyatlama', 'Pricing')}</SortTh>
+                <SortTh k="spend" sort={adSort} onSort={adToggle} className="w-52">{tx('Harcama', 'Spend')}</SortTh>
+                <SortTh k="fee" sort={adSort} onSort={adToggle} align="right">{tx('Ücret', 'Fee')}</SortTh>
                 <th className="px-3 py-2.5 w-10" />
               </tr>
             </thead>
             <tbody>
-              {visible.map(s => {
+              {sortRows(visible, adSort, (s, key) => ({
+                customer: s.companies.name + " ? " + s.services.name,
+                person: s.team_members?.full_name,
+                pricing: pricingText(s, tx),
+                spend: spends[s.id]?.spend ?? null,
+                fee: spends[s.id]?.override_fee ?? spends[s.id]?.calculated_fee ?? null,
+              })[key]).map(s => {
                 const sp = spends[s.id]
                 const locked = !!sp?.locked
                 const draft = drafts[s.id]

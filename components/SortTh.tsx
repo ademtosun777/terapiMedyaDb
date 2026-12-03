@@ -36,16 +36,16 @@ export function sortRows<T, K extends string>(rows: T[], sort: SortState<K>, val
   })
 }
 
-export function SortTh<K extends string>({ k, sort, onSort, children, align = 'left', firstDir = 'desc' }: {
+export function SortTh<K extends string>({ k, sort, onSort, children, align = 'left', firstDir = 'desc', className = th }: {
   k: K; sort: SortState<K>; onSort: (k: K, firstDir?: 'asc' | 'desc') => void; children: React.ReactNode
-  align?: 'left' | 'right' | 'center'; firstDir?: 'asc' | 'desc'
+  align?: 'left' | 'right' | 'center'; firstDir?: 'asc' | 'desc'; className?: string
 }) {
   const on = sort.key === k
   const Icon = !on ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
   return (
-    <th className={`${th} ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : ''}`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" onClick={() => onSort(k, firstDir)} className={`inline-flex items-center gap-1 hover:text-brand ${on ? 'text-brand' : ''}`}>
-        {children}<Icon size={12} className={on ? '' : 'opacity-40'} />
+    <th className={`${className} ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : ''}`} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => onSort(k, firstDir)} className={`inline-flex items-center gap-1 hover:text-brand print:text-inherit ${on ? 'text-brand' : ''}`}>
+        {children}<Icon size={12} aria-hidden="true" className={on ? 'print:hidden' : 'opacity-40 print:hidden'} />
       </button>
     </th>
   )

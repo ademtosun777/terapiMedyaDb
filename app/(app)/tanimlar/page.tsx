@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ListChecks, Pencil, Plus, Trash2, UsersRound } from 'lucide-react'
@@ -29,6 +31,7 @@ const LISTS: { key: ListKey; tr: string; en: string; parent?: ListKey; hint?: [s
 ]
 
 export default function DefinitionsPage() {
+  const { sort: definitionSort, toggle: definitionToggle } = useSort<'name' | 'parent' | 'kind' | 'vat' | 'order' | 'used' | 'status'>({ key: 'order', dir: 'asc' })
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const admin = me?.role === 'admin'
@@ -150,13 +153,21 @@ export default function DefinitionsPage() {
           {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : shown.length === 0 ? <Empty>{tx('Kayıt yok.', 'Nothing here.')}</Empty> : (
             <table className="w-full text-sm">
               <THead tint="#faf7f2">
-                <th className={th}>{tx('Ad', 'Name')}</th>
-                {meta.parent && <th className={th}>{tx('Üst değer', 'Parent')}</th>}
-                {list === 'services' ? <><th className={th}>{tx('Tür', 'Kind')}</th><th className={`${th} text-right`}>{tx('KDV', 'VAT')}</th></> : <th className={`${th} text-right`}>{tx('Sıra', 'Order')}</th>}
-                <th className={`${th} text-right`}>{tx('Kullanım', 'Used')}</th><th className={th}>{tx('Durum', 'Status')}</th><th className={th} />
+                <SortTh k="name" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Ad', 'Name')}</SortTh>
+                {meta.parent && <SortTh k="parent" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Üst değer', 'Parent')}</SortTh>}
+                {list === 'services' ? <><SortTh k="kind" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Tür', 'Kind')}</SortTh><SortTh k="vat" sort={definitionSort} onSort={definitionToggle} align="right">{tx('KDV', 'VAT')}</SortTh></> : <SortTh k="order" sort={definitionSort} onSort={definitionToggle} align="right" firstDir="asc">{tx('Sıra', 'Order')}</SortTh>}
+                <SortTh k="used" sort={definitionSort} onSort={definitionToggle} align="right">{tx('Kullanım', 'Used')}</SortTh><SortTh k="status" sort={definitionSort} onSort={definitionToggle}>{tx('Durum', 'Status')}</SortTh><th className={th} />
               </THead>
               <tbody>
-                {shown.map(r => (
+                {sortRows(shown, definitionSort, (r, key) => ({
+                name: r.name,
+                parent: parents.find(p => p.id === r.parent_id)?.name,
+                kind: r.kind,
+                vat: r.default_tax_rate,
+                order: r.sort_order,
+                used: r.used,
+                status: Number(r.active),
+              })[key]).map(r => (
                   <tr key={r.id} className={`border-t border-hairline ${r.active ? '' : 'opacity-60'}`}>
                     <td className="px-3 py-2"><p className="font-semibold">{r.name}</p>{r.name_en && <p className="text-xs text-muted">{r.name_en}</p>}</td>
                     {meta.parent && <td className="px-3 py-2 text-xs">{parentName(r.parent_id)}</td>}

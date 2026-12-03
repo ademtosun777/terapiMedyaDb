@@ -1,5 +1,7 @@
 'use client'
 
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT, invoiceLabel, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
@@ -40,6 +42,7 @@ const GROUPS: { status: Line['status']; title: T; help: T; tone: 'green' | 'red'
 ]
 
 export default function BillingPage() {
+  const { sort: billingSort, toggle: billingToggle } = useSort<'customer' | 'person' | 'invoice' | 'spend' | 'amount'>({ key: 'customer', dir: 'asc' })
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
   const i = lang === 'en' ? 1 : 0
@@ -133,15 +136,21 @@ export default function BillingPage() {
                             onChange={e => rows.forEach(r => toggle(r.subscription_id, e.target.checked))} />
                         )}
                       </th>
-                      <th className="px-3 py-2 font-semibold">{tx('Müşteri / hizmet', 'Customer / service')}</th>
-                      <th className="px-3 py-2 font-semibold">{tx('Sorumlu', 'Responsible')}</th>
-                      <th className="px-3 py-2 font-semibold">{tx('Fatura', 'Invoice')}</th>
-                      <th className="px-3 py-2 font-semibold text-right">{tx('Harcama', 'Spend')}</th>
-                      <th className="px-3 py-2 font-semibold text-right w-44">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</th>
+                      <SortTh k="customer" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
+                      <SortTh k="person" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
+                      <SortTh k="invoice" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+                      <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Harcama', 'Spend')}</SortTh>
+                      <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right" className="w-44">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(l => {
+                    {sortRows(rows, billingSort, (l, key) => ({
+                customer: l.company + " ? " + l.service,
+                person: l.responsible,
+                invoice: invoiceLabel(l.invoice_type, lang),
+                spend: l.spend,
+                amount: l.amount,
+              })[key]).map(l => {
                       const on = selected.has(l.subscription_id)
                       const a = amountOf(l)
                       const changed = amounts[l.subscription_id] !== undefined
