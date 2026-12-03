@@ -280,7 +280,7 @@ function StaffAdSpendPanel() {
       {error && <div className="mb-4"><Notice tone="red">{error}</Notice></div>}
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular text-black ${entered === subs.length && subs.length > 0 ? 'bg-green-100' : 'bg-amber-100'}`}>
+        <span className={`rounded-full px-2.5 py-1 text-xs tabular text-ink ${entered === subs.length && subs.length > 0 ? 'bg-green-100' : 'bg-amber-100'}`}>
           {entered} / {subs.length} {tx('girildi', 'entered')}
         </span>
         <div className="relative min-w-56">
@@ -361,7 +361,7 @@ function StaffAdSpendPanel() {
                 return (
                   <tr key={s.id} className={`border-t border-hairline ${locked ? 'bg-gray-50 text-muted' : missing ? 'bg-red-50/50' : ''}`}>
                     <td className="px-4 py-2">
-                      <Link href={`/musteriler/${s.company_id}`} className="font-semibold text-ink hover:text-brand hover:underline">{s.companies.name}</Link>
+                      <Link href={`/musteriler/${s.company_id}`} className="text-ink hover:text-brand hover:underline">{s.companies.name}</Link>
                     </td>
                     <td className="px-3 py-2">{s.services.name}</td>
                     {finance && <td className="px-3 py-2 text-xs">{s.team_members?.full_name ?? '—'}</td>}
@@ -464,7 +464,7 @@ function OverrideEditor({ sub, spend, tx, onSave }: {
   const [fee, setFee] = useState(spend.override_fee != null ? num(spend.override_fee) : '')
   const [reason, setReason] = useState(spend.override_reason ?? '')
   if (!open) {
-    return <div className="mt-1"><button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => {
+    return <div className="mt-1"><button type="button" className="text-xs text-brand hover:underline" onClick={() => {
       setFee(spend.override_fee != null ? num(spend.override_fee) : '')
       setReason(spend.override_reason ?? '')
       setOpen(true)

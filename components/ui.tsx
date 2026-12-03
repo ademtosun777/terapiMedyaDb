@@ -146,10 +146,10 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /** Table header row in the page's pastel tint. */
-export function THead({ tint, color = '#4A4A4A', children }: { tint: string; color?: string; children: React.ReactNode }) {
+export function THead({ tint, color = 'var(--ink)', children }: { tint: string; color?: string; children: React.ReactNode }) {
   return <thead><tr className="text-left text-xs" style={{ background: tint, color }}>{children}</tr></thead>
 }
-export const th = 'px-3 py-2.5 text-left text-xs font-semibold'
+export const th = 'px-3 py-2.5 text-left text-xs'
 
 /** Inputs and selects, Bondlio style. */
 export const field = 'px-3 py-2 rounded-xl text-sm outline-none bg-bg border border-line text-ink focus:border-brand'

@@ -5,7 +5,7 @@
   color-scheme: light;
   --brand: #E8673A;
   --brand-soft: #fdf1ec;
-  --ink: #4A4A4A;
+  --ink: #333;
   --muted: #9CA3AF;
   --line: #ede9e3;
   --row: #f3f0eb;
@@ -25,6 +25,10 @@
 body {
   background: var(--bg);
   color: var(--ink);
+}
+
+table :where(th, .font-semibold) {
+  font-weight: 400;
 }
 
 /* Numbers line up in tables. */
