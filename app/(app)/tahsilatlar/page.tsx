@@ -8,7 +8,7 @@ import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { PaymentEdit } from '@/components/PaymentEdit'
 import { PaymentForm, type PaymentBalance } from '@/components/PaymentForm'
 import { SortTh, useSort } from '@/components/SortTh'
-import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field, th } from '@/components/ui'
 import { TINT, money } from '@/lib/format'
 import { fmtDate, locale, useLang } from '@/lib/i18n'
 import { canFinance, useMe } from '@/lib/me'
@@ -122,12 +122,19 @@ export default function PaymentsPage() {
           <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Tahsilat Ekle', 'Add Payment')}</span>
         </Button>}
       </PageHeader>
-      <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={tx('Tahsilat sayısı', 'Payment count')} value={result?.count?.toLocaleString(locale(lang)) ?? '—'}
-          tint={TINT.payments} hint={tx('Seçili filtreye göre', 'Based on current filters')} />
-        {totals?.rows.map(row => <Stat key={row.currency} label={tx('Toplam tahsilat', 'Total collected') + ' · ' + row.currency}
-          value={money(row.amount, row.currency)} tone="green" />)}
-      </div>
+      <Card className="mb-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{tx('Toplam Tahsilatlar', 'Total Collections')}</h2>
+          {result?.count != null && <Badge tone="green">{result.count.toLocaleString(locale(lang))} {tx('tahsilat', 'payments')}</Badge>}
+        </div>
+        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          {totals?.rows.map(row => <div key={row.currency} className="border-l border-line pl-3 first:border-l-0 first:pl-0">
+            <dt className="text-xs text-gray-600">{row.currency}</dt>
+            <dd className="text-base font-bold tabular text-green-700">{money(row.amount, row.currency)}</dd>
+          </div>)}
+        </dl>
+        {!totals?.rows.length && <p className="text-sm text-muted">{totals ? '—' : tx('Yükleniyor…', 'Loading…')}</p>}
+      </Card>
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -139,7 +146,7 @@ export default function PaymentsPage() {
           <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
           {customers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <DateRangeFilter compact value={range} onChange={value => { setRange(value); setPage(0) }} />
+        <DateRangeFilter value={range} onChange={value => { setRange(value); setPage(0) }} />
         {filtering && <Button variant="ghost" onClick={() => { setRange(defaultRange()); setCustomer(''); setNote(''); setSearch(''); setPage(0) }}>
           {tx('Temizle', 'Clear')}
         </Button>}
