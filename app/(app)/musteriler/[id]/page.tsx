@@ -5,7 +5,7 @@ import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText } from 'lucide-react'
+import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, Trash2, UserRound, MapPin, Globe, Tag, MessageCircle, FileText, CalendarDays, Share2 } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { CompanyAccounts } from '@/components/CompanyAccounts'
@@ -22,11 +22,15 @@ type Statement = {
   contacts: ContactRow[]
   balances: { currency: string; billed: number; paid: number; remaining: number | null; overdue: number | null; advance: number }[]
   subscriptions: (SubscriptionRow & { responsible: string | null })[]
-  orders: { id: number; legacy_id: number | null; order_date: string; due_date: string; period: string | null; service: string
+  orders: {
+    id: number; legacy_id: number | null; order_date: string; due_date: string; period: string | null; service: string
     project: string | null; currency: string; subtotal: number; tax: number; total: number; invoice_type: string
-    paid: number; remaining: number; notes: string | null; responsible: string | null }[]
-  payments: { id: number; payment_date: string; currency: string; amount: number; notes: string | null
-    is_legacy: boolean; account: string | null; allocated: number }[]
+    paid: number; remaining: number; notes: string | null; responsible: string | null
+  }[]
+  payments: {
+    id: number; payment_date: string; currency: string; amount: number; notes: string | null
+    is_legacy: boolean; account: string | null; allocated: number
+  }[]
 }
 
 type Tx = (tr: string, en: string) => string
@@ -55,11 +59,13 @@ export default function CustomerCard() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showSelectedPayment, setShowSelectedPayment] = useState(false)
   const [orderForm, setOrderForm] = useState<OrderRow | 'new' | null>(null)
+  const [orderDelete, setOrderDelete] = useState<OrderRow | null>(null)
   const [editCompany, setEditCompany] = useState(false)
   const [contactForm, setContactForm] = useState<ContactRow | 'new' | null>(null)
   const [subForm, setSubForm] = useState<SubscriptionRow | 'new' | null>(null)
   const [showEnded, setShowEnded] = useState(false)
   const [payEdit, setPayEdit] = useState<number | null>(null)
+  const [payDelete, setPayDelete] = useState<number | null>(null)
   const [message, setMessage] = useState<{ tone: 'green' | 'red' | 'amber'; text: string } | null>(null)
 
   useEffect(() => {
@@ -124,9 +130,15 @@ export default function CustomerCard() {
               {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#E8673A" /> {main.phone}</a>}
               {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="#16A34A" /> WhatsApp</a>}
               {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="#E8673A" /> {main.email}</a>}
+            </div>
+            {(c.city || c.country || c.website || c.sector) && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
               {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
               {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {c.sector}</span>}
+            </div>}
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-1 text-gray-600"><CalendarDays size={12} className="text-brand" aria-hidden="true" /> {tx('İlk sipariş', 'First order')}: <span className="font-semibold tabular">{c.first_order ? d(c.first_order) : '—'}</span></span>
+              {c.source && <span className="inline-flex items-center gap-1 text-gray-600"><Share2 size={12} className="text-brand" aria-hidden="true" /> {tx('Kaynak', 'Source')}: <span className="font-semibold">{c.source}</span></span>}
               {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
                 <span key={b.currency} className="font-semibold text-green-700">{tx('Avans', 'Advance')} {money(b.advance, b.currency)}</span>
               ))}
@@ -134,16 +146,16 @@ export default function CustomerCard() {
           </div>
           <div className="ml-auto flex max-w-full flex-col items-end gap-2">
             <div className="flex flex-wrap justify-end gap-2">
-            <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Müşteri Kartı', 'Customer Card')}</Link>
-            {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
-            {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
-            {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
+              <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Müşteri Kartı', 'Customer Card')}</Link>
+              {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
+              {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
+              {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
             </div>
             <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#FFF4E5] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
-                <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
-                <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
-                  {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : data.orders.length ? tx('Borcu yok', 'Nothing due') : '—'}
-                </p>
+              <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
+              <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
+                {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : data.orders.length ? tx('Borcu yok', 'Nothing due') : '—'}
+              </p>
               {overdue.length > 0 && (
                 <p className="mt-1 text-[11px] text-gray-600">
                   {tx('Geciken', 'Overdue')}: {overdue.map(b => money(b.overdue, b.currency)).join(' · ')} ({tx(`${overdueCount} sipariş`, `${overdueCount} ${overdueCount === 1 ? 'order' : 'orders'}`)})
@@ -153,27 +165,21 @@ export default function CustomerCard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] gap-x-6 gap-y-2 border-t border-line px-4 py-2">
+        <div className={`grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line px-4 py-2 ${c.notes ? 'xl:grid-cols-[auto_auto_fit-content(18rem)_minmax(0,1fr)_auto_auto]' : 'sm:grid-cols-3 xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto]'}`}>
           {[
             [tx('Vergi no', 'Tax number'), c.tax_number],
             [tx('Vergi dairesi', 'Tax office'), c.tax_office],
             [tx('Adres', 'Address'), c.address],
-            [tx('İlk sipariş', 'First order'), c.first_order ? d(c.first_order) : null],
+            ...(c.notes ? [[tx('Notlar', 'Notes'), c.notes]] : []),
             [tx('Sipariş', 'Orders'), data.orders.length],
             [tx('Tahsilat', 'Payments'), data.payments.length],
-            [tx('Kaynak', 'Source'), c.source],
           ].map(([label, value]) => (
-            <div key={label} className="min-w-0">
+            <div key={label} className={`min-w-0 border-line even:border-l even:pl-4 xl:not-first:border-l xl:not-first:pl-4 ${c.notes ? '' : 'sm:even:border-l-0 sm:even:pl-0 sm:not-nth-[3n+1]:border-l sm:not-nth-[3n+1]:pl-4'}`}>
               <p className="text-[11px] text-muted">{label}</p>
               <p className="text-xs font-semibold tabular wrap-break-word">{value ?? <span className="text-muted font-normal">—</span>}</p>
             </div>
           ))}
         </div>
-        {c.notes && (
-          <div className="px-4 py-2.5 border-t border-line text-xs space-y-1">
-            {c.notes && <p className="text-muted">{c.notes}</p>}
-          </div>
-        )}
 
       </div>
 
@@ -201,6 +207,10 @@ export default function CustomerCard() {
 
       {payEdit && <PaymentEdit id={payEdit} canDelete={finance} onClose={() => setPayEdit(null)}
         onSaved={text => { setPayEdit(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />}
+      {orderDelete && <OrderForm order={orderDelete} deleteOnly onClose={() => setOrderDelete(null)}
+        onSaved={text => { setOrderDelete(null); setSelectedIds(ids => ids.filter(id => id !== orderDelete.id)); saved(text) }} />}
+      {payDelete && <PaymentEdit id={payDelete} canDelete={finance} deleteOnly onClose={() => setPayDelete(null)}
+        onSaved={text => { setPayDelete(null); saved(text) }} />}
       {editCompany && <CustomerForm company={c} onClose={() => setEditCompany(false)} onSaved={(_, text) => saved(text)} />}
       {contactForm && <ContactForm companyId={c.id} contact={contactForm === 'new' ? null : contactForm}
         hasPrimary={data.contacts.some(k => k.is_primary)} onClose={() => setContactForm(null)} onSaved={saved} />}
@@ -249,7 +259,7 @@ export default function CustomerCard() {
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
                       : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
-                      : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
+                        : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
                       {finance && <Pencil size={13} className="inline ml-2 text-muted" />}</td>
                   </tr>
                 ))}
@@ -310,10 +320,17 @@ export default function CustomerCard() {
                   </td>
                   <td className="px-3 py-2">{payStatus(o, tx)}</td>
                   {finance && (
-                    <td className="px-2 py-2 text-right">
+                    <td className="px-2 py-2 text-right whitespace-nowrap">
                       <button aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
                         onClick={async () => { setMessage(null); const row = await loadOrder(supabase, o.id); if (row) setOrderForm(row) }}
                         className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                      {me?.role === 'admin' && <button type="button" aria-label={tx('Siparişi sil', 'Delete order')} title={tx('Siparişi sil', 'Delete order')}
+                        onClick={async () => {
+                          const row = await loadOrder(supabase, o.id)
+                          if (row) setOrderDelete(row)
+                          else setMessage({ tone: 'red', text: tx('Sipariş bulunamadı.', 'Order not found.') })
+                        }}
+                        className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"><Trash2 size={15} /></button>}
                     </td>
                   )}
                 </tr>
@@ -349,8 +366,11 @@ export default function CustomerCard() {
                         : money(p.allocated, p.currency)}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted">{p.notes}</td>
-                  {finance && <td className="px-2 py-2 text-right"><button onClick={() => { setMessage(null); setPayEdit(p.id) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle / sil', 'Edit / delete')}
-                    className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={14} /></button></td>}
+                  {finance && <td className="px-2 py-2 text-right whitespace-nowrap"><button onClick={() => { setMessage(null); setPayEdit(p.id) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                    className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={14} /></button>
+                    <button type="button" disabled={p.is_legacy} onClick={() => setPayDelete(p.id)} aria-label={tx('Tahsilatı sil', 'Delete payment')}
+                      title={p.is_legacy ? tx('Eski tahsilat silinemez', 'Legacy payment cannot be deleted') : tx('Tahsilatı sil', 'Delete payment')}
+                      className="p-1.5 rounded-lg text-muted enabled:hover:bg-red-50 enabled:hover:text-red-700 disabled:opacity-35"><Trash2 size={14} /></button></td>}
                 </tr>
               ))}
             </tbody>
@@ -402,8 +422,10 @@ function PaymentForm({ tx, companyId, currencies, selection, onCancel, onSaved }
       return
     }
     const { data, error } = await supabase.from('payments')
-      .insert({ company_id: companyId, account_id: Number(accountId), payment_date: date, currency, amount: value,
-        notes: notes.trim() || null, auto_allocate: auto })
+      .insert({
+        company_id: companyId, account_id: Number(accountId), payment_date: date, currency, amount: value,
+        notes: notes.trim() || null, auto_allocate: auto
+      })
       .select('id').single()
     if (error) { setSaving(false); return setError(error.message) }
     const { data: left } = await supabase.from('payment_unallocated').select('unallocated').eq('payment_id', data.id).single()

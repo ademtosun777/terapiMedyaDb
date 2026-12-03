@@ -13,8 +13,8 @@ import { Button, Modal, Notice, field } from '@/components/ui'
 type Payment = { id: number; company_id: number; payment_date: string; currency: string; amount: number
   account_id: number | null; notes: string | null; is_legacy: boolean; payment_allocations: { is_manual: boolean }[] }
 
-export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
-  id: number; canDelete: boolean; onClose: () => void; onSaved: (text: string) => void
+export function PaymentEdit({ id, canDelete, deleteOnly = false, onClose, onSaved }: {
+  id: number; canDelete: boolean; deleteOnly?: boolean; onClose: () => void; onSaved: (text: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx } = useLang()
@@ -58,13 +58,26 @@ export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
   }
 
   async function remove() {
-    if (!p) return
+    if (!p || !canDelete || p.is_legacy || saving) return
     setSaving(true); setError('')
     const { error } = await supabase.rpc('delete_payment', { p_id: p.id })
     setSaving(false)
     if (error) return setError(error.message)
     onSaved(tx(`${money(p.amount, p.currency)} tahsilat silindi, borç yeniden hesaplandı.`, `${money(p.amount, p.currency)} payment deleted, balance recalculated.`))
   }
+
+  if (deleteOnly) return (
+    <Modal title={tx('Tahsilatı sil', 'Delete payment')} onClose={() => { if (!saving) onClose() }}
+      footer={<div className="ml-auto flex gap-2">
+        <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
+        <Button variant="danger" onClick={remove} disabled={saving || !p || !canDelete || p.is_legacy}>{tx('Evet, sil', 'Yes, delete')}</Button>
+      </div>}>
+      {p && <p className="text-sm font-semibold">{money(p.amount, p.currency)}</p>}
+      <p className="text-sm text-gray-600">{p?.is_legacy ? tx('İçe aktarılan eski tahsilatlar silinemez.', 'Imported legacy payments cannot be deleted.')
+        : tx('Silme işlemi geri alınamaz. Müşteri borcu ve hesap bakiyesi yeniden hesaplanır.', 'This action cannot be undone. The customer debt and account balance will be recalculated.')}</p>
+      {error && <Notice tone="red">{error}</Notice>}
+    </Modal>
+  )
 
   const input = `${field} w-full mt-1`
   return (

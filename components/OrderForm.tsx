@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
 import { invoiceLabel, money, num, parseAmount } from '@/lib/format'
-import { Button, Notice, field } from '@/components/ui'
+import { Button, Modal, Notice, field } from '@/components/ui'
 
 /** An existing order as the form needs it (from orders_search). */
 export type OrderRow = {
@@ -36,9 +36,10 @@ const RATE: Record<string, number> = { faturali: 20, tevkifatli: 14, faturasiz: 
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-export function OrderForm({ order, companyId, onClose, onSaved }: {
+export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSaved }: {
   order?: OrderRow | null
   companyId?: number
+  deleteOnly?: boolean
   onClose: () => void
   onSaved: (text: string) => void
 }) {
@@ -140,12 +141,27 @@ export function OrderForm({ order, companyId, onClose, onSaved }: {
   }
 
   async function remove() {
+    if (!order || me?.role !== 'admin' || saving) return
     setSaving(true)
-    const { error } = await supabase.from('orders').delete().eq('id', order!.id)
+    const { data, error } = await supabase.from('orders').delete().eq('id', order.id).select('id').maybeSingle()
     setSaving(false)
-    if (error) return setError(error.message)
+    if (error || !data) return setError(error?.message ?? tx('Sipariş silinemedi.', 'Could not delete the order.'))
     onSaved(tx('Sipariş silindi.', 'Order deleted.'))
   }
+
+  if (deleteOnly && order) return (
+    <Modal title={tx('Siparişi sil', 'Delete order')} onClose={() => { if (!saving) onClose() }}
+      footer={<div className="ml-auto flex gap-2">
+        <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
+        <Button variant="danger" onClick={remove} disabled={saving || me?.role !== 'admin'}>{tx('Evet, sil', 'Yes, delete')}</Button>
+      </div>}>
+      <p className="text-sm">#{order.id} · {money(order.total, order.currency)}</p>
+      <p className="text-sm text-gray-600">{Number(order.paid) > 0.05
+        ? tx('Dağıtılan tahsilat avansa döner. Silme işlemi geri alınamaz.', 'Applied payments return to advance. This action cannot be undone.')
+        : tx('Bu işlem geri alınamaz.', 'This action cannot be undone.')}</p>
+      {error && <Notice tone="red">{error}</Notice>}
+    </Modal>
+  )
 
   const label = 'text-xs font-semibold'
   const input = `${field} w-full mt-1`

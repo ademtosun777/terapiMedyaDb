@@ -1,15 +1,16 @@
-'use client'
+﻿'use client'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeftRight, Landmark, Wallet, UserRound, Globe, Plus, ArrowDownLeft, ArrowUpRight, Coins, Info, ListOrdered, PlusCircle } from 'lucide-react'
+import { ArrowLeftRight, Landmark, Wallet, UserRound, Globe, Plus, ArrowDownLeft, ArrowUpRight, Coins, Info, ListOrdered, PlusCircle, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money, num, parseAmount } from '@/lib/format'
 import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates, type Range } from '@/components/DateRange'
+import { AccountBalanceTotal, AccountSummaryCard, convertAccountBalance, useAccountRates } from '@/components/AccountBalanceTotal'
 
 type Kind = 'cash' | 'bank' | 'personal' | 'online'
 type BalanceRow = {
@@ -37,34 +38,50 @@ const NOTES: Record<string, number[]> = {
 }
 const today = () => new Date().toLocaleDateString('sv-SE')
 
+function CurrencyTile({ currency, amount, children }: { currency: string; amount: number; children?: React.ReactNode }) {
+  return <div className="min-w-24 rounded-lg border border-line bg-bg/50 px-3 py-2">
+    <p className="text-xs text-gray-600">{currency}</p>
+    <p className={`text-lg font-bold tabular ${amount < 0 ? 'text-red-700' : ''}`}>{money(amount, currency)}</p>
+    {children}
+  </div>
+}
+
 export default function AccountsPage() {
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const finance = canFinance(me?.role)
   const admin = me?.role === 'admin'
   const { lang, tx } = useLang()
+  const [displayCurrency, setDisplayCurrency] = useState('TRY')
+  const exchange = useAccountRates()
 
-  const [rows, setRows] = useState<BalanceRow[]>([])
+  const [rows, setRows] = useState<BalanceRow[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [tab, setTab] = useState<'moves' | 'count' | 'info'>('moves')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [reload, setReload] = useState(0)
-  const [form, setForm] = useState<'transfer' | 'move' | 'new' | null>(null)
+  const [form, setForm] = useState<'transfer' | 'move' | 'new' | 'edit' | null>(null)
+  const [transferSource, setTransferSource] = useState<{ id: number; currency: string } | null>(null)
+  const [reassign, setReassign] = useState<{ accountId: number; movement: Movement } | null>(null)
   const [showInactive, setShowInactive] = useState(false)
 
   useEffect(() => {
+    let live = true
     supabase.rpc('account_balances').then(({ data, error }) => {
+      if (!live) return
       if (error) return setError(error.message)
       const r = data as BalanceRow[]
+      setError('')
       setRows(r)
       setSelected(s => s ?? r[0]?.id ?? null)
     })
+    return () => { live = false }
   }, [supabase, reload])
 
   const accounts: Account[] = useMemo(() => {
     const map = new Map<number, Account>()
-    for (const r of rows) {
+    for (const r of rows ?? []) {
       let a = map.get(r.id)
       if (!a) {
         const { currency: _c, opening_amount: _o, opening_date: _d, total_in: _i, total_out: _x, balance: _b, expected: _e, expected_overdue: _eo, last_movement: _l, ...info } = r
@@ -79,106 +96,126 @@ export default function AccountsPage() {
   }, [rows])
 
   const visible = accounts.filter(a => a.active || showInactive)
-  const acc = accounts.find(a => a.id === selected)
-  const totals = visible.filter(a => a.active).flatMap(a => a.lines).reduce<Record<string, number>>((t, l) => { t[l.currency] = (t[l.currency] ?? 0) + l.balance; return t }, {})
-  const expected = visible.filter(a => a.active).flatMap(a => a.lines).reduce<Record<string, number>>((t, l) => { if (l.expected) t[l.currency] = (t[l.currency] ?? 0) + l.expected; return t }, {})
+  const acc = visible.find(a => a.id === selected) ?? visible[0]
+  const activeLines = accounts.filter(a => a.active).flatMap(a => a.lines)
+  const expected = activeLines.reduce<Record<string, number>>((t, l) => { if (l.expected) t[l.currency] = (t[l.currency] ?? 0) + l.expected; return t }, {})
+  const cash = accounts.filter(a => a.active && a.group_name === 'Terapi Cash').flatMap(a => a.lines)
+    .reduce<Record<string, number>>((t, l) => { t[l.currency] = (t[l.currency] ?? 0) + l.balance; return t }, {})
   const kindLabel = (k: Kind) => ({ cash: tx('Kasa', 'Cash'), bank: tx('Banka', 'Bank'), personal: tx('Şahsi', 'Personal'), online: tx('Online', 'Online') })[k]
+  const choose = (id: number) => { setSelected(id); setTab('moves') }
+  const startTransfer = (source: typeof transferSource = null) => { setMessage(''); setTransferSource(source); setForm('transfer') }
   const done = (text: string) => { setForm(null); setMessage(text); setReload(r => r + 1) }
 
   return (
     <>
-      <PageHeader title={tx('Kasa & Hesaplar', 'Cash & Accounts')}
-        subtitle={tx('Bakiye = açılış + tahsilatlar − giderler ± virmanlar ± kasa hareketleri. Virmanlar gelir/gider sayılmaz.',
-          'Balance = opening + payments − expenses ± transfers ± cash moves. Transfers are not income or expense.')}>
+      <PageHeader title={tx('Kasa & Hesaplar', 'Cash & Accounts')}>
         {finance && <Button variant="ghost" onClick={() => { setMessage(''); setForm('move') }}><span className="inline-flex items-center gap-1.5"><PlusCircle size={15} /> {tx('Kasa hareketi', 'Cash move')}</span></Button>}
-        {finance && <Button onClick={() => { setMessage(''); setForm('transfer') }}><span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={15} /> {tx('Virman', 'Transfer')}</span></Button>}
+        {finance && <Button onClick={() => startTransfer()}><span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={15} /> {tx('Virman', 'Transfer')}</span></Button>}
         {admin && <Button variant="ghost" onClick={() => { setMessage(''); setForm('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Yeni hesap', 'New account')}</span></Button>}
       </PageHeader>
 
       {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
-      {/* Totals */}
-      <div className="grid sm:grid-cols-2 gap-3 mb-3">
-        <Card className="p-4" tint={TINT.accounts}>
-          <p className="text-xs font-semibold text-muted">{tx('Hesaplardaki para', 'Money in the accounts')}</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1">
-            {Object.entries(totals).map(([c, v]) => <span key={c} className="text-lg font-bold tabular" style={{ color: v < 0 ? '#EF4444' : undefined }}>{money(v, c, false)}</span>)}
+      <div className="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)_minmax(0,1fr)]">
+        <AccountBalanceTotal balances={rows} compact currency={displayCurrency} onCurrency={setDisplayCurrency} exchange={exchange} />
+        {[
+          { title: tx('Terapi Cash', 'Terapi Cash'), values: cash, Icon: Coins },
+          { title: tx('Beklenen tahsilat', 'Expected collections'), values: expected, Icon: ArrowDownLeft },
+        ].map(({ title, values, Icon }) => <AccountSummaryCard key={title} title={title} icon={<Icon size={16} aria-hidden="true" />}>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {Object.keys(values).length
+              ? Object.entries(values).map(([code, value]) => <CurrencyTile key={code} currency={code} amount={value} />)
+              : <span className="text-sm text-gray-600">—</span>}
           </div>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs font-semibold text-muted">{tx('Gelecek tahsilat (müşterilerin atanmış hesaplarına göre)', 'Expected payments (by customers’ assigned accounts)')}</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1">
-            {Object.keys(expected).length === 0
-              ? <span className="text-sm text-muted">{tx('Henüz müşterilere hesap atanmadı.', 'No accounts assigned to customers yet.')}</span>
-              : Object.entries(expected).map(([c, v]) => <span key={c} className="text-lg font-bold tabular text-green-700">{money(v, c, false)}</span>)}
-          </div>
-        </Card>
+        </AccountSummaryCard>)}
       </div>
-
-      {/* Account cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-2">
-        {visible.flatMap((a, i) => {
-          const Icon = ICON[a.kind]
-          const on = a.id === selected
-          const groupStart = a.group_name && visible[i - 1]?.group_name !== a.group_name
-          const group = groupStart ? visible.filter(x => x.group_name === a.group_name) : []
-          const groupTotals = group.flatMap(x => x.lines).reduce<Record<string, number>>((t, l) => { t[l.currency] = (t[l.currency] ?? 0) + l.balance; return t }, {})
-          const groupCard = groupStart ? [(
-            <div key={`g-${a.group_name}`} className="rounded-2xl p-3 border border-line" style={{ background: TINT.accounts }}>
-              <div className="flex items-center gap-2"><span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/70"><Wallet size={14} /></span>
-                <span className="text-sm font-bold flex-1">{a.group_name}</span><span className="text-[11px] text-muted">{tx('Toplam', 'Total')}</span></div>
-              <div className="mt-2 space-y-0.5">
-                {Object.entries(groupTotals).map(([c, v]) => <p key={c} className="text-base font-bold tabular">{money(v, c)}</p>)}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(230px,280px)_minmax(0,1fr)]">
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <p className="text-sm font-semibold">{tx('Hesaplar', 'Accounts')}</p>
+            {accounts.some(a => !a.active) && <label className="flex items-center gap-1.5 text-xs text-gray-600">
+              <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} className="accent-brand" />
+              {tx('Pasifler', 'Inactive')}
+            </label>}
+          </div>
+          <div className="p-3 lg:hidden">
+            <select aria-label={tx('Hesap seç', 'Select account')} value={acc?.id ?? ''} onChange={e => choose(Number(e.target.value))} className={field + ' w-full'}>
+              {visible.map(account => {
+                const value = convertAccountBalance(account.lines, displayCurrency, exchange.rates)
+                return <option key={account.id} value={account.id}>{account.name}{value === null ? '' : ' · ≈ ' + money(value, displayCurrency)}</option>
+              })}
+            </select>
+          </div>
+          <ul className="hidden space-y-1 p-2 lg:block">
+            {visible.map(account => {
+              const Icon = ICON[account.kind]
+              const on = account.id === acc?.id
+              const value = convertAccountBalance(account.lines, displayCurrency, exchange.rates)
+              return <li key={account.id}>
+                <button type="button" onClick={() => choose(account.id)} aria-pressed={on}
+                  className={'flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ' + (on ? 'bg-brand-soft text-orange-900' : 'hover:bg-bg')}>
+                  <Icon size={16} className="shrink-0 text-brand" />
+                  <span className="min-w-0 grow">
+                    <span className="block truncate text-sm font-semibold">{account.name}</span>
+                    <span className="block text-xs text-gray-600">{kindLabel(account.kind)} · <span className="tabular">{value === null ? '—' : '≈ ' + money(value, displayCurrency)}</span></span>
+                  </span>
+                  {!account.active && <Badge>{tx('Pasif', 'Inactive')}</Badge>}
+                </button>
+              </li>
+            })}
+          </ul>
+        </Card>
+        {acc && (
+          <Card className="min-w-0" tint={TINT.accounts} icon={(() => { const I = ICON[acc.kind]; return <I size={16} color="#E8673A" /> })()}
+            title={<span>{acc.name} <span className="font-normal text-muted">· {acc.entity}</span></span>}
+            action={<div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
+              {([['moves', tx('Hareketler', 'Movements'), ListOrdered], ['count', tx('Kasa sayımı', 'Cash count'), Coins], ['info', tx('Hesap bilgileri', 'Details'), Info]] as const).filter(([key]) => key !== 'count' || acc.kind === 'cash').map(([k, label, I]) => (
+                <button key={k} onClick={() => setTab(k)} className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                  style={tab === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}><I size={13} /> {label}</button>
+              ))}
+            </div>}>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="flex flex-wrap gap-2">
+                {acc.lines.map(line => <CurrencyTile key={line.currency} currency={line.currency} amount={line.balance}>
+                  {line.expected > 0 && <p className="text-xs text-green-700">{tx('Beklenen', 'Expected')} {money(line.expected, line.currency)}</p>}
+                </CurrencyTile>)}
               </div>
-              <p className="text-[11px] text-muted mt-1">{group.map(x => x.name.replace(/^Terapi-/, '')).join(' + ')}</p>
+              {admin && <Button variant="ghost" onClick={() => setForm('edit')}><span className="inline-flex items-center gap-1.5"><Pencil size={14} />{tx('Hesabı düzenle', 'Edit account')}</span></Button>}
             </div>
-          )] : []
-          const card = (
-            <button key={a.id} onClick={() => setSelected(a.id)} className="text-left bg-white rounded-2xl p-3 border transition-all hover:shadow-sm"
-              style={{ borderColor: on ? '#E8673A' : '#ede9e3', boxShadow: on ? '0 0 0 1px #E8673A' : undefined, opacity: a.active ? 1 : 0.5 }}>
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: TINT.accounts }}><Icon size={14} /></span>
-                <span className="text-sm font-semibold truncate flex-1">{a.name}</span>
-                <span className="text-[11px] text-muted">{kindLabel(a.kind)}</span>
-              </div>
-              <div className="mt-2 space-y-0.5">
-                {a.lines.map(l => (
-                  <div key={l.currency} className="flex items-baseline justify-between gap-2">
-                    <span className="text-base font-bold tabular" style={{ color: l.balance < 0 ? '#EF4444' : '#4A4A4A' }}>{money(l.balance, l.currency)}</span>
-                    {l.expected > 0 && <span className="text-[11px] text-green-700 tabular" title={tx('Gelecek tahsilat', 'Expected')}>+{money(l.expected, l.currency, false)}</span>}
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] text-muted mt-1 truncate">
-                {[a.holder, a.bank_name, a.entity === 'Terapi Media Global' ? 'Global' : null].filter(Boolean).join(' · ')}
-                {a.lines.every(l => !l.opening_date) && <> · <span className="text-amber-600">{tx('açılış yok', 'no opening')}</span></>}
-              </p>
-            </button>
-          )
-          return [...groupCard, card]
-        })}
+            {(tab === 'moves' || (tab === 'count' && acc.kind !== 'cash')) && <MovesTab key={acc.id} acc={acc} tx={tx} lang={lang} reload={reload}
+              onReassign={finance ? movement => setReassign({ accountId: acc.id, movement }) : undefined}
+              onTransfer={finance && acc.active ? currency => startTransfer({ id: acc.id, currency }) : undefined} />}
+            {tab === 'count' && acc.kind === 'cash' && <CountTab key={`c${acc.id}${reload}`} acc={acc} canSave={finance} tx={tx} lang={lang} onSaved={done} />}
+            {tab === 'info' && <dl className="grid gap-3 p-4 text-sm sm:grid-cols-2">
+              {[
+                [tx('Hesap sahibi', 'Holder'), acc.holder],
+                [tx('Banka', 'Bank'), acc.bank_name],
+                ['IBAN', acc.iban],
+                ['SWIFT / BIC', acc.swift],
+                [tx('Grup', 'Group'), acc.group_name],
+                [tx('Not', 'Note'), acc.notes],
+                ...acc.lines.filter(line => line.opening_date).map(line => [
+                  tx('Açılış bakiyesi', 'Opening balance') + ' · ' + line.currency,
+                  money(line.opening_amount, line.currency) + ' · ' + fmtDate(line.opening_date, lang),
+                ]),
+              ].filter(([, value]) => value).map(([label, value]) => <div key={label}>
+                <dt className="text-xs text-gray-600">{label}</dt><dd className="mt-0.5 wrap-break-word">{value}</dd>
+              </div>)}
+            </dl>}
+          </Card>
+        )}
       </div>
-      {accounts.some(a => !a.active) && (
-        <label className="flex items-center gap-2 text-xs text-muted mb-4"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> {tx('Pasif hesapları da göster', 'Show inactive accounts')}</label>
-      )}
 
-      {acc && (
-        <Card className="mt-3" tint={TINT.accounts} icon={(() => { const I = ICON[acc.kind]; return <I size={16} color="#E8673A" /> })()}
-          title={<span>{acc.name} <span className="font-normal text-muted">· {acc.entity}</span></span>}
-          action={<div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
-            {([['moves', tx('Hareketler', 'Movements'), ListOrdered], ['count', tx('Kasa sayımı', 'Cash count'), Coins], ['info', tx('Hesap bilgileri', 'Details'), Info]] as const).map(([k, label, I]) => (
-              <button key={k} onClick={() => setTab(k)} className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-                style={tab === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}><I size={13} /> {label}</button>
-            ))}
-          </div>}>
-          {tab === 'moves' && <MovesTab key={`m${acc.id}${reload}`} acc={acc} tx={tx} lang={lang} />}
-          {tab === 'count' && <CountTab key={`c${acc.id}${reload}`} acc={acc} canSave={finance} tx={tx} lang={lang} onSaved={done} />}
-          {tab === 'info' && <AccountForm key={`i${acc.id}${reload}`} acc={acc} canEdit={admin} tx={tx} onSaved={done} />}
-        </Card>
-      )}
+      {reassign && <MovementAccountForm {...reassign} accounts={accounts.filter(a => a.active)} tx={tx}
+        onClose={() => setReassign(null)} onSaved={text => { setReassign(null); done(text) }} />}
 
-      {form === 'transfer' && <TransferForm accounts={accounts.filter(a => a.active)} tx={tx} onClose={() => setForm(null)} onSaved={done} />}
+      {form === 'edit' && acc && admin && <Modal title={tx('Hesabı düzenle', 'Edit account') + ' · ' + acc.name}
+        onClose={() => setForm(null)} tint={TINT.accounts} wide>
+        <AccountForm acc={acc} canEdit tx={tx} onSaved={done} />
+      </Modal>}
+
+      {form === 'transfer' && <TransferForm source={transferSource} accounts={accounts.filter(a => a.active)} tx={tx} onClose={() => setForm(null)} onSaved={done} />}
       {form === 'move' && <MoveForm accounts={accounts.filter(a => a.active)} tx={tx} onClose={() => setForm(null)} onSaved={done} />}
       {form === 'new' && (
         <Modal title={tx('Yeni hesap', 'New account')} icon={<Plus size={16} color="#E8673A" />} tint={TINT.accounts} onClose={() => setForm(null)} wide>
@@ -190,10 +227,14 @@ export default function AccountsPage() {
 }
 
 /* ───────────── Movements ───────────── */
-function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }) {
+function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
+  acc: Account; tx: Tx; lang: 'tr' | 'en'; reload: number
+  onReassign?: (movement: Movement) => void; onTransfer?: (currency: string) => void
+}) {
   const { sort: movementSort, toggle: movementToggle } = useSort<'date' | 'kind' | 'desc' | 'incoming' | 'outgoing' | 'balance'>({ key: 'date', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
-  const [currency, setCurrency] = useState(acc.lines[0]?.currency ?? acc.main_currency)
+  const [selectedCurrency, setCurrency] = useState(acc.main_currency)
+  const currency = acc.lines.some(line => line.currency === selectedCurrency) ? selectedCurrency : acc.main_currency
   const [range, setRange] = useState<Range>(defaultRange('3m'))
   const [rows, setRows] = useState<Movement[] | null>(null)
 
@@ -203,7 +244,7 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
     supabase.rpc('account_statement', { p_account: acc.id, p_currency: currency, p_from: from, p_to: to })
       .then(({ data }) => { if (live) setRows((data as Movement[]) ?? []) })
     return () => { live = false }
-  }, [supabase, acc.id, currency, range])
+  }, [supabase, acc.id, currency, range, reload])
 
   const line = acc.lines.find(l => l.currency === currency)
   const label = (k: Movement['kind']) => ({
@@ -218,11 +259,14 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
         <div className="flex gap-1">
           {acc.lines.map(l => (
-            <button key={l.currency} onClick={() => { setRows(null); setCurrency(l.currency) }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
+            <button key={l.currency} onClick={() => { if (l.currency !== currency) { setRows(null); setCurrency(l.currency) } }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
               style={currency === l.currency ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB' }}>{l.currency}</button>
           ))}
         </div>
         <DateRangeFilter value={range} onChange={r => { setRows(null); setRange(r) }} />
+        {onTransfer && <Button variant="ghost" className="ml-auto" onClick={() => onTransfer(currency)}>
+          <span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={14} /> {tx('Bu hesaptan virman', 'Transfer from this account')}</span>
+        </Button>}
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1 px-4 py-2.5 text-sm border-b border-line">
         <span>{tx('Açılış', 'Opening')}: <b className="tabular">{money(line?.opening_amount ?? 0, currency)}</b>
@@ -237,6 +281,7 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
             <THead tint="#faf7f2">
               <SortTh k="date" sort={movementSort} onSort={movementToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="kind" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Hareket', 'Movement')}</SortTh><SortTh k="desc" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Açıklama', 'Description')}</SortTh>
               <SortTh k="incoming" sort={movementSort} onSort={movementToggle} align="right">{tx('Giren', 'In')}</SortTh><SortTh k="outgoing" sort={movementSort} onSort={movementToggle} align="right">{tx('Çıkan', 'Out')}</SortTh><SortTh k="balance" sort={movementSort} onSort={movementToggle} align="right">{tx('Bakiye', 'Balance')}</SortTh>
+              {onReassign && <th scope="col" className="px-2"><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>}
             </THead>
             <tbody>
               {sortRows(rows, movementSort, (m, key) => ({
@@ -255,6 +300,11 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
                   <td className="px-3 py-2 text-right tabular text-green-600">{Number(m.amount_in) > 0 ? money(m.amount_in, currency) : ''}</td>
                   <td className="px-3 py-2 text-right tabular text-red-500">{Number(m.amount_out) > 0 ? money(m.amount_out, currency) : ''}</td>
                   <td className="px-3 py-2 text-right tabular font-semibold">{money(m.balance, currency)}</td>
+                  {onReassign && <td className="px-2 text-right">
+                    {(m.kind === 'payment' || m.kind === 'expense') && <button type="button" onClick={() => onReassign(m)}
+                      aria-label={tx('Hesabı değiştir', 'Change account')} title={tx('Hesabı değiştir', 'Change account')}
+                      className="rounded-lg p-1.5 text-gray-600 hover:bg-brand-soft hover:text-brand"><ArrowLeftRight size={15} aria-hidden="true" /></button>}
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -263,6 +313,48 @@ function MovesTab({ acc, tx, lang }: { acc: Account; tx: Tx; lang: 'tr' | 'en' }
       )}
     </>
   )
+}
+
+function MovementAccountForm({ accountId, movement, accounts, tx, onClose, onSaved }: {
+  accountId: number; movement: Movement; accounts: Account[]; tx: Tx
+  onClose: () => void; onSaved: (message: string) => void
+}) {
+  const [target, setTarget] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const account = accounts.find(a => String(a.id) === target)
+  const opening = account?.lines.find(line => line.currency === movement.currency)?.opening_date
+
+  async function save() {
+    if (!account || account.id === accountId || saving) return
+    setSaving(true)
+    setError('')
+    const table = movement.kind === 'payment' ? 'payments' : 'expenses'
+    const { data, error } = await createClient().from(table).update({ account_id: account.id })
+      .eq('id', movement.ref_id).eq('account_id', accountId).select('id').maybeSingle()
+    setSaving(false)
+    if (error || !data) {
+      setError(error?.message ?? tx('Hareket değişmiş olabilir. Listeyi yenileyip tekrar deneyin.', 'This movement may have changed. Refresh and try again.'))
+      return
+    }
+    onSaved(tx('Hareketin hesabı güncellendi.', 'Movement account updated.') + ' ' + account.name)
+  }
+
+  return <Modal title={tx('Hesabı değiştir', 'Change account')} onClose={() => { if (!saving) onClose() }}
+    footer={<div className="ml-auto flex gap-2">
+      <Button variant="ghost" disabled={saving} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
+      <Button disabled={!account || saving} onClick={save}>{tx('Kaydet', 'Save')}</Button>
+    </div>}>
+    <p className="text-sm text-gray-600">{movement.description} · {money(Number(movement.amount_in) || Number(movement.amount_out), movement.currency)}</p>
+    <label className="block text-xs font-semibold">{tx('Yeni hesap', 'New account')}
+      <select value={target} onChange={e => setTarget(e.target.value)} className={`${field} mt-1 block w-full`}>
+        <option value="">{tx('Seçin', 'Choose')}</option>
+        {accounts.filter(a => a.id !== accountId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </label>
+    {opening && movement.day < opening && <Notice tone="amber">{tx('Hareket tarihi yeni hesabın açılışından önce. Kayıt o hesabın bakiyesine yansımaz.', 'The movement predates the new account opening and will be excluded from its balance.')}</Notice>}
+    {error && <Notice tone="red">{error}</Notice>}
+  </Modal>
 }
 
 /* ───────────── Banknote count ───────────── */
@@ -321,10 +413,10 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
           <THead tint="#faf7f2"><SortTh k="denomination" sort={noteSort} onSort={noteToggle}>{tx('Banknot', 'Note')}</SortTh><SortTh k="pieces" sort={noteSort} onSort={noteToggle} align="right">{tx('Adet', 'Pieces')}</SortTh><SortTh k="total" sort={noteSort} onSort={noteToggle} align="right">{tx('Toplam', 'Total')}</SortTh></THead>
           <tbody>
             {sortRows(notesList, noteSort, (d, key) => ({
-                denomination: d,
-                pieces: Number(pieces[d]) || 0,
-                total: d * (Number(pieces[d]) || 0),
-              })[key]).map(d => (
+              denomination: d,
+              pieces: Number(pieces[d]) || 0,
+              total: d * (Number(pieces[d]) || 0),
+            })[key]).map(d => (
               <tr key={d} className="border-t border-hairline">
                 <td className="px-3 py-1.5 font-semibold tabular">{money(d, currency, false)}</td>
                 <td className="px-3 py-1.5 text-right">
@@ -405,8 +497,10 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
     for (const o of openings) { const a = parseAmount(o.amount); if (a === null || Number.isNaN(a) || !o.date) return setError(tx('Açılış satırlarında tutar ve tarih gerekli.', 'Opening rows need an amount and a date.')) }
     if (new Set(openings.map(o => o.currency)).size !== openings.length) return setError(tx('Her para birimi için tek açılış satırı olabilir.', 'One opening row per currency.'))
     setSaving(true); setError('')
-    const row = { ...v, name: v.name.trim(), entity_id: Number(v.entity_id), group_name: v.group_name.trim() || null,
-      bank_name: v.bank_name.trim() || null, holder: v.holder.trim() || null, iban: v.iban.trim() || null, swift: v.swift.trim() || null, notes: v.notes.trim() || null }
+    const row = {
+      ...v, name: v.name.trim(), entity_id: Number(v.entity_id), group_name: v.group_name.trim() || null,
+      bank_name: v.bank_name.trim() || null, holder: v.holder.trim() || null, iban: v.iban.trim() || null, swift: v.swift.trim() || null, notes: v.notes.trim() || null
+    }
     const res = acc ? await supabase.from('accounts').update(row).eq('id', acc.id).select('id').single()
       : await supabase.from('accounts').insert(row).select('id').single()
     if (res.error) { setSaving(false); return setError(res.error.message) }
@@ -426,7 +520,7 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
     <div className="p-4 space-y-4">
       {!canEdit && <Notice>{tx('Hesap bilgilerini sadece admin değiştirebilir.', 'Only an admin can change account details.')}</Notice>}
       <fieldset disabled={!canEdit} className="space-y-3">
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <label className={label}>{tx('Hesap adı', 'Account name')} *<input value={v.name} onChange={set('name')} className={input} /></label>
           <label className={label}>{tx('Tür', 'Type')}
             <select value={v.kind} onChange={set('kind')} className={input}>
@@ -435,34 +529,41 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
             </select></label>
           <label className={label}>{tx('Şirket', 'Company')}
             <select value={v.entity_id} onChange={set('entity_id')} className={input}>{entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-          <label className={label}>{tx('Banka adı', 'Bank')}<input value={v.bank_name} onChange={set('bank_name')} className={input} /></label>
-          <label className={label}>{tx('Hesap sahibi', 'Holder')}<input value={v.holder} onChange={set('holder')} className={input} /></label>
           <label className={label}>{tx('Ana para birimi', 'Main currency')}
             <select value={v.currency} onChange={set('currency')} className={input}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label>
-          <label className={`${label} sm:col-span-2`}>IBAN<input value={v.iban} onChange={set('iban')} className={`${input} tabular`} placeholder="TR00 0000 0000 0000 0000 0000 00" /></label>
-          <label className={label}>SWIFT / BIC<input value={v.swift} onChange={set('swift')} className={input} /></label>
-          <label className={label}>{tx('Grup (ör. Terapi Cash)', 'Group (e.g. Terapi Cash)')}<input value={v.group_name} onChange={set('group_name')} className={input} /></label>
-          <label className={`${label} sm:col-span-2`}>{tx('Not', 'Note')}<input value={v.notes} onChange={set('notes')} className={input} /></label>
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.active} onChange={set('active')} /> {tx('Aktif hesap', 'Active account')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand" checked={v.active} onChange={set('active')} /> {tx('Aktif hesap', 'Active account')}</label>
+        <details className="rounded-xl border border-line p-3">
+          <summary className="cursor-pointer text-sm font-semibold">{tx('Banka bilgileri ve notlar', 'Bank details and notes')}</summary>
+          <div className="mt-3 grid sm:grid-cols-2 gap-3">
+            <label className={label}>{tx('Banka adı', 'Bank')}<input value={v.bank_name} onChange={set('bank_name')} className={input} /></label>
+            <label className={label}>{tx('Hesap sahibi', 'Holder')}<input value={v.holder} onChange={set('holder')} className={input} /></label>
+            <label className={`${label} sm:col-span-2`}>IBAN<input value={v.iban} onChange={set('iban')} className={`${input} tabular`} placeholder="TR00 0000 0000 0000 0000 0000 00" /></label>
+            <label className={label}>SWIFT / BIC<input value={v.swift} onChange={set('swift')} className={input} /></label>
+            <label className={label}>{tx('Grup (ör. Terapi Cash)', 'Group (e.g. Terapi Cash)')}<input value={v.group_name} onChange={set('group_name')} className={input} /></label>
+            <label className={`${label} sm:col-span-2`}>{tx('Not', 'Note')}<input value={v.notes} onChange={set('notes')} className={input} /></label>
+          </div>
+        </details>
 
-        <div className="rounded-xl bg-bg p-3 space-y-2">
-          <div className="flex items-center"><p className="text-xs font-semibold flex-1">{tx('Açılış bakiyeleri (para birimi başına)', 'Opening balances (per currency)')}</p>
+        <details className="rounded-xl border border-line p-3">
+          <summary className="cursor-pointer text-sm font-semibold">{tx('Açılış bakiyeleri', 'Opening balances')} ({openings.length})</summary>
+          <div className="mt-3 space-y-2">
             <button type="button" onClick={() => setOpenings(o => [...o, { currency: CURRENCIES.find(c => !o.some(x => x.currency === c)) ?? 'TRY', amount: '', date: today() }])}
-              className="text-xs text-brand hover:underline">+ {tx('Satır ekle', 'Add row')}</button></div>
-          {openings.length === 0 && <p className="text-xs text-muted">{tx('Açılış bakiyesi yok. Bakiye ilk hareketten başlar.', 'No opening balance; the balance starts with the first movement.')}</p>}
-          {openings.map((o, i) => (
-            <div key={i} className="flex flex-wrap gap-2 items-center">
-              <select value={o.currency} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, currency: e.target.value } : x))} className={`${field} bg-white`}>
-                {CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
-              <input inputMode="decimal" value={o.amount} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))}
-                placeholder="0,00" className={`${field} bg-white w-36 text-right tabular`} />
-              <input type="date" value={o.date} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} className={`${field} bg-white`} />
-              <button type="button" onClick={() => setOpenings(l => l.filter((_, j) => j !== i))} className="text-xs text-red-500 hover:underline">{tx('Kaldır', 'Remove')}</button>
-            </div>
-          ))}
-          <p className="text-[11px] text-muted">{tx('Açılış tarihinden önceki hareketler o para biriminin bakiyesine katılmaz.', 'Movements before the opening date do not count for that currency.')}</p>
-        </div>
+              className="text-xs text-brand hover:underline">+ {tx('Satır ekle', 'Add row')}</button>
+            {openings.length === 0 && <p className="text-xs text-muted">{tx('Açılış bakiyesi yok. Bakiye ilk hareketten başlar.', 'No opening balance; the balance starts with the first movement.')}</p>}
+            {openings.map((o, i) => (
+              <div key={i} className="flex flex-wrap gap-2 items-center">
+                <select value={o.currency} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, currency: e.target.value } : x))} className={`${field} bg-white`}>
+                  {CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
+                <input inputMode="decimal" value={o.amount} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))}
+                  placeholder="0,00" className={`${field} bg-white w-36 text-right tabular`} />
+                <input type="date" value={o.date} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} className={`${field} bg-white`} />
+                <button type="button" onClick={() => setOpenings(l => l.filter((_, j) => j !== i))} className="text-xs text-red-500 hover:underline">{tx('Kaldır', 'Remove')}</button>
+              </div>
+            ))}
+            <p className="text-[11px] text-muted">{tx('Açılış tarihinden önceki hareketler o para biriminin bakiyesine katılmaz.', 'Movements before the opening date do not count for that currency.')}</p>
+          </div>
+        </details>
       </fieldset>
       {error && <Notice tone="red">{error}</Notice>}
       {canEdit && <div className="flex justify-end"><Button onClick={save} disabled={saving}>{saving ? tx('Kaydediliyor…', 'Saving…') : tx('Kaydet', 'Save')}</Button></div>}
@@ -471,12 +572,15 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
 }
 
 /* ───────────── Transfer (virman / döviz bozdurma) ───────────── */
-function TransferForm({ accounts, tx, onClose, onSaved }: { accounts: Account[]; tx: Tx; onClose: () => void; onSaved: (t: string) => void }) {
+function TransferForm({ accounts, source, tx, onClose, onSaved }: {
+  accounts: Account[]; source: { id: number; currency: string } | null; tx: Tx
+  onClose: () => void; onSaved: (t: string) => void
+}) {
   const supabase = useMemo(() => createClient(), [])
-  const [from, setFrom] = useState<number | null>(null)
-  const [fromCur, setFromCur] = useState('TRY')
+  const [from, setFrom] = useState<number | null>(source?.id ?? null)
+  const [fromCur, setFromCur] = useState(source?.currency ?? 'TRY')
   const [to, setTo] = useState<number | null>(null)
-  const [toCur, setToCur] = useState('TRY')
+  const [toCur, setToCur] = useState(source?.currency ?? 'TRY')
   const [date, setDate] = useState(today())
   const [amount, setAmount] = useState('')
   const [toAmount, setToAmount] = useState('')
@@ -489,6 +593,7 @@ function TransferForm({ accounts, tx, onClose, onSaved }: { accounts: Account[];
   const curOpts = (a?: Account) => [...new Set([...(a?.lines.map(l => l.currency) ?? []), ...CURRENCIES])]
 
   async function save() {
+    if (saving) return
     setError('')
     const v = parseAmount(amount), tv = cross ? parseAmount(toAmount) : v
     if (!fa || !ta) return setError(tx('İki hesabı da seçin.', 'Choose both accounts.'))
@@ -496,8 +601,10 @@ function TransferForm({ accounts, tx, onClose, onSaved }: { accounts: Account[];
     if (v === null || Number.isNaN(v) || v <= 0) return setError(tx('Geçerli bir tutar yazın.', 'Enter a valid amount.'))
     if (tv === null || Number.isNaN(tv) || tv <= 0) return setError(tx('Karşı tarafa geçen tutarı yazın.', 'Enter the amount received.'))
     setSaving(true)
-    const { error } = await supabase.from('account_transfers').insert({ from_account: fa.id, to_account: ta.id, from_currency: fromCur, to_currency: toCur,
-      transfer_date: date, amount: v, to_amount: tv, notes: notes.trim() || null })
+    const { error } = await supabase.from('account_transfers').insert({
+      from_account: fa.id, to_account: ta.id, from_currency: fromCur, to_currency: toCur,
+      transfer_date: date, amount: v, to_amount: tv, notes: notes.trim() || null
+    })
     setSaving(false)
     if (error) return setError(error.message)
     onSaved(tx(`Virman kaydedildi: ${money(v, fromCur)} ${fa.name} → ${money(tv, toCur)} ${ta.name}.`, `Transfer saved: ${money(v, fromCur)} ${fa.name} → ${money(tv, toCur)} ${ta.name}.`))
@@ -513,7 +620,7 @@ function TransferForm({ accounts, tx, onClose, onSaved }: { accounts: Account[];
           <select value={from ?? ''} onChange={e => { const id = Number(e.target.value) || null; setFrom(id); const a = accounts.find(x => x.id === id); if (a) setFromCur(a.lines[0]?.currency ?? a.main_currency) }} className={input}>
             <option value="">{tx('Seçin', 'Choose')}</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label className="text-xs font-semibold">{tx('Giren hesap', 'To')}
-          <select value={to ?? ''} onChange={e => { const id = Number(e.target.value) || null; setTo(id); const a = accounts.find(x => x.id === id); if (a) setToCur(id === from ? toCur : a.lines[0]?.currency ?? a.main_currency) }} className={input}>
+          <select value={to ?? ''} onChange={e => { const id = Number(e.target.value) || null; setTo(id); if (id && id !== from) setToCur(fromCur) }} className={input}>
             <option value="">{tx('Seçin', 'Choose')}</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label className="text-xs font-semibold">{tx('Çıkan para birimi / tutar', 'Currency / amount out')}
           <div className="flex gap-1 mt-1"><select value={fromCur} onChange={e => setFromCur(e.target.value)} className={field}>{curOpts(fa).map(c => <option key={c}>{c}</option>)}</select>

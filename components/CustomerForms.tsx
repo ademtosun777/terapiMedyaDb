@@ -67,9 +67,11 @@ export function CustomerForm({ company, onClose, onSaved }: {
     const vkn = taxNumber.replace(/\s/g, '')
     if (vkn && !/^\d{10,11}$/.test(vkn) && !/^\d{15}$/.test(vkn)) return setError(tx('Vergi no 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı.', 'Tax number must be 10 digits (VKN) or 11 digits (TCKN).'))
     setSaving(true); setError('')
-    const row = { name, sector_id: sector, country_id: country, city_id: city, source_id: source, since: since || null, website, notes, active,
+    const row = {
+      name, sector_id: sector, country_id: country, city_id: city, source_id: source, since: since || null, website, notes, active,
       legal_name: legalName.trim() || null, tax_number: vkn || null, tax_office: taxOffice.trim() || null,
-      address: address.trim() || null, e_invoice: eInvoice, e_archive: eArchive }
+      address: address.trim() || null, e_invoice: eInvoice, e_archive: eArchive
+    }
     const res = editing
       ? await supabase.from('companies').update(row).eq('id', company!.id).select('id').single()
       : await supabase.from('companies').insert(row).select('id').single()
@@ -115,7 +117,7 @@ export function CustomerForm({ company, onClose, onSaved }: {
           <input value={website} onChange={e => setWebsite(e.target.value)} placeholder="ornekklinik.com" className={`${field} w-full mt-1`} />
         </label>
       </div>
-      <div className="rounded-xl bg-bg p-3 space-y-3">
+      <div className="rounded-xl bg-red-50 p-3 space-y-3">
         <p className="text-xs font-semibold text-muted">{tx('Fatura bilgileri', 'Invoice details')}</p>
         <label className={label}>{tx('Ticari unvan', 'Legal name')}
           <input value={legalName} onChange={e => setLegalName(e.target.value)} className={`${field} w-full mt-1 bg-white`} />

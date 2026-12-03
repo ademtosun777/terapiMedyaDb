@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { Pager } from '@/components/Pager'
@@ -35,6 +35,7 @@ export default function PaymentsPage() {
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const [customers, setCustomers] = useState<{ id: number; name: string }[]>([])
 
@@ -107,40 +108,49 @@ export default function PaymentsPage() {
       <Card className="overflow-x-auto">
         {!result ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty>
           : !result.data?.length ? <Empty>{tx('Tahsilat bulunamadı.', 'No payments found.')}</Empty>
-          : <table className="w-full min-w-[650px] text-sm">
-            <THead tint={TINT.payments}>
-              <SortTh k="date" sort={sort} onSort={changeSort}>{tx('Tarih', 'Date')}</SortTh>
-              <SortTh k="customer" sort={sort} onSort={changeSort} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
-              <SortTh k="account" sort={sort} onSort={changeSort} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
-              <SortTh k="amount" sort={sort} onSort={changeSort} align="right">{tx('Tutar', 'Amount')}</SortTh>
-              <SortTh k="note" sort={sort} onSort={changeSort} firstDir="asc">{tx('Not', 'Note')}</SortTh>
-              {finance && <th className={th}><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>}
-            </THead>
-            <tbody>
-              {result.data.map(row => (
-                <tr key={row.id} className="border-t border-hairline">
-                  <td className="px-3 py-2 whitespace-nowrap">{fmtDate(row.payment_date, lang)}</td>
-                  <td className="px-3 py-2">
-                    <Link className="font-semibold hover:text-brand" href={`/musteriler/${row.company_id}`}>
-                      {(row.company as unknown as { name: string } | null)?.name ?? '—'}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-xs">{(row.account as unknown as { name: string } | null)?.name ?? '—'}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold">{money(row.amount, row.currency)}</td>
-                  <td className="px-3 py-2 text-xs text-muted">{row.notes} {row.is_legacy && <Badge>{tx('Eski kayıt', 'Legacy')}</Badge>}</td>
-                  {finance && <td className="px-2 py-2 text-right">
-                    <button type="button" onClick={() => setEditing(row.id)} className="p-1.5 rounded-lg text-muted hover:text-brand"
-                      aria-label={tx('Tahsilatı düzenle', 'Edit payment')}><Pencil size={15} /></button>
-                  </td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>}
+            : <table className="w-full min-w-[650px] text-sm">
+              <THead tint={TINT.payments}>
+                <SortTh k="date" sort={sort} onSort={changeSort}>{tx('Tarih', 'Date')}</SortTh>
+                <SortTh k="customer" sort={sort} onSort={changeSort} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
+                <SortTh k="account" sort={sort} onSort={changeSort} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
+                <SortTh k="amount" sort={sort} onSort={changeSort} align="right">{tx('Tutar', 'Amount')}</SortTh>
+                <SortTh k="note" sort={sort} onSort={changeSort} firstDir="asc">{tx('Not', 'Note')}</SortTh>
+                {finance && <th className={th}><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>}
+              </THead>
+              <tbody>
+                {result.data.map(row => (
+                  <tr key={row.id} className="border-t border-hairline">
+                    <td className="px-3 py-2 whitespace-nowrap">{fmtDate(row.payment_date, lang)}</td>
+                    <td className="px-3 py-2">
+                      <Link className="font-semibold hover:text-brand" href={`/musteriler/${row.company_id}`}>
+                        {(row.company as unknown as { name: string } | null)?.name ?? '—'}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2 text-xs">{(row.account as unknown as { name: string } | null)?.name ?? '—'}</td>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold">{money(row.amount, row.currency)}</td>
+                    <td className="px-3 py-2 text-xs text-muted">{row.notes} {row.is_legacy && <Badge>{tx('Eski kayıt', 'Legacy')}</Badge>}</td>
+                    {finance && <td className="px-2 py-2 text-right whitespace-nowrap">
+                      <button type="button" onClick={() => setEditing(row.id)} className="p-1.5 rounded-lg text-muted hover:text-brand"
+                        aria-label={tx('Tahsilatı düzenle', 'Edit payment')}><Pencil size={15} /></button>
+                      <button type="button" disabled={row.is_legacy} onClick={() => setDeleting(row.id)}
+                        className="p-1.5 rounded-lg text-muted enabled:hover:bg-red-50 enabled:hover:text-red-700 disabled:opacity-35"
+                        aria-label={tx('Tahsilatı sil', 'Delete payment')} title={row.is_legacy ? tx('Eski tahsilat silinemez', 'Legacy payment cannot be deleted') : tx('Tahsilatı sil', 'Delete payment')}><Trash2 size={15} /></button>
+                    </td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>}
       </Card>
       {result && <Pager page={page} size={PAGE_SIZE} total={result.count ?? 0} onPage={setPage} />}
       {editing !== null && finance && <PaymentEdit id={editing} canDelete onClose={() => setEditing(null)} onSaved={text => {
         setEditing(null)
         setMessage(text)
+        setRevision(value => value + 1)
+      }} />}
+      {deleting !== null && finance && <PaymentEdit id={deleting} canDelete deleteOnly onClose={() => setDeleting(null)} onSaved={text => {
+        setDeleting(null)
+        setMessage(text)
+        if (page > 0 && result?.data?.length === 1) setPage(page - 1)
         setRevision(value => value + 1)
       }} />}
     </>

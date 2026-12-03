@@ -13,6 +13,7 @@ import { TINT, money } from '@/lib/format'
 import { Card, Empty, PageHeader, Stat, field } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { RatesCard } from '@/components/RatesCard'
+import { AccountBalanceTotal } from '@/components/AccountBalanceTotal'
 
 type Summary = {
   billed: number; billed_net: number; cost: number; collected: number; expense: number; order_count: number
@@ -71,6 +72,7 @@ export default function Dashboard() {
       <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} /></div>
 
       {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
+      {(me?.role === 'admin' || me?.role === 'user') && <AccountBalanceTotal />}
 
       {data && (
         <>
