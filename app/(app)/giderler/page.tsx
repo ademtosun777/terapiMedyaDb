@@ -7,8 +7,10 @@ import { Plus, Search, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { TINT, money, periodOf } from '@/lib/format'
-import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, Stat, THead, field, th } from '@/components/ui'
+import { TINT, money } from '@/lib/format'
+import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
+import { Pager } from '@/components/Pager'
 import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
 
 export default function ExpensesPage() {
@@ -18,7 +20,10 @@ export default function ExpensesPage() {
   const finance = canFinance(me?.role)
   const { lang, tx } = useLang()
 
-  const [month, setMonth] = useState(periodOf())
+  const [range, setRange] = useState(() => defaultRange())
+  const [page, setPage] = useState(0)
+  const pageSize = 100
+  const { from, to } = rangeDates(range)
   const [entity, setEntity] = useState('')
   const [type, setType] = useState('')
   const [account, setAccount] = useState('')
@@ -47,18 +52,34 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     let live = true
-    supabase.rpc('expenses_search', {
-      p_month: month, p_entity: entity ? Number(entity) : null, p_type: type ? Number(type) : null,
-      p_account: account ? Number(account) : null, p_q: query || null,
-    }).then(({ data, error }) => {
-      if (!live) return
+    async function load() {
+      const expenses: ExpenseRow[] = []
+      const batchSize = 500
+      for (let offset = 0; live; offset += batchSize) {
+        const { data, error } = await supabase.rpc('expenses_search_range', {
+          p_from: from, p_to: to, p_entity: entity ? Number(entity) : null, p_type: type ? Number(type) : null,
+          p_account: account ? Number(account) : null, p_q: query || null,
+        }).range(offset, offset + batchSize - 1)
+        if (!live) return
+        if (error) {
+          setError(error.message)
+          setRows([])
+          setLoading(false)
+          return
+        }
+        expenses.push(...(data as ExpenseRow[]))
+        if (data.length < batchSize) break
+      }
+      setError('')
+      setRows(expenses)
+      setPage(0)
       setLoading(false)
-      if (error) setError(error.message)
-      else { setError(''); setRows(data as ExpenseRow[]) }
-    })
+    }
+    void load()
     return () => { live = false }
-  }, [supabase, month, entity, type, account, query, reload])
+  }, [supabase, from, to, entity, type, account, query, reload])
 
+  const sortBy: typeof expenseToggle = key => { setPage(0); expenseToggle(key) }
   const totalTry = rows.reduce((s, r) => s + Number(r.amount_try), 0)
   const byType = Object.entries(rows.reduce<Record<string, number>>((t, r) => {
     t[r.type] = (t[r.type] ?? 0) + Number(r.amount_try); return t
@@ -68,10 +89,15 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title={tx('Giderler', 'Expenses')}
-        subtitle={tx('Seçilen ayın giderleri. Her gider bir hesaba bağlanır, şirket hesaptan gelir.', 'Expenses of the chosen month. Each expense is tied to an account; the company comes from the account.')}>
-        <PeriodPicker value={month} onChange={m => change(() => setMonth(m))} />
+       >
         {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Gider ekle', 'Add expense')}</span></Button>}
       </PageHeader>
+
+      <div className="mb-3"><DateRangeFilter value={range} onChange={r => {
+        const next = rangeDates(r)
+        if (from !== next.from || to !== next.to) setLoading(true)
+        setRange(r)
+      }} /></div>
 
       {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
@@ -102,10 +128,10 @@ export default function ExpensesPage() {
       </div>
 
       <Card className="overflow-x-auto">
-        {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu ay için gider yok.', 'No expenses this month.')}</Empty> : (
+        {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu tarih aralığında gider yok.', 'No expenses in this date range.')}</Empty> : (
           <table className="w-full text-sm min-w-[860px]">
             <THead tint={TINT.expenses}>
-              <SortTh k="date" sort={expenseSort} onSort={expenseToggle}>{tx('Tarih', 'Date')}</SortTh>
+              <SortTh k="date" sort={expenseSort} onSort={sortBy}>{tx('Tarih', 'Date')}</SortTh>
               <SortTh k="type" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Tür / kalem', 'Type / item')}</SortTh>
               <SortTh k="account" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
               <SortTh k="person" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Kişi', 'Person')}</SortTh>
@@ -123,7 +149,7 @@ export default function ExpensesPage() {
                 notes: r.notes,
                 amount: Number(r.amount),
                 tryAmount: Number(r.amount_try),
-              })[key]).map(r => (
+              })[key]).slice(page * pageSize, (page + 1) * pageSize).map(r => (
                 <tr key={r.id} className="border-t border-hairline hover:bg-bg">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
                   <td className="px-3 py-2">
@@ -156,6 +182,7 @@ export default function ExpensesPage() {
             </tfoot>
           </table>
         )}
+        {!loading && <Pager page={page} size={pageSize} total={rows.length} onPage={setPage} />}
       </Card>
 
       {editing && (

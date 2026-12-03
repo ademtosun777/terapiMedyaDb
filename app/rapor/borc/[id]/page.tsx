@@ -11,7 +11,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { money, num } from '@/lib/format'
 import type { PayAccount } from '@/components/CompanyAccounts'
 
-// Borç kartı: a printable statement of account for one customer, in Terapi's colours.
+// Müşteri Kartı: a printable statement of account for one customer, in Terapi's colours.
 // Print → "Save as PDF" in the browser gives the PDF to send.
 
 const ORANGE = '#F39200'      // logo orange
@@ -24,8 +24,8 @@ type Statement = {
     address: string | null; city: string | null; country: string | null; contact: string | null
   } | null
   orders: {
-    id: number; number: number; order_date: string; due_date: string; service: string; project: string | null
-    notes: string | null; responsible: string | null; currency: string; quantity: number; unit_price: number; subtotal: number
+    id: number; order_date: string; due_date: string; service: string; project: string | null
+    notes: string | null; currency: string; quantity: number; unit_price: number; subtotal: number
     tax_rate: number | null; tax: number; total: number; paid: number; remaining: number; entity_id: number
   }[]
   totals: { currency: string; n: number; subtotal: number; tax: number; total: number; paid: number; remaining: number | null; overdue: number | null }[]
@@ -34,7 +34,7 @@ type Statement = {
 }
 
 export default function DebtStatement() {
-  const { sort, toggle } = useSort<'order_date' | 'due_date' | 'service' | 'number' | 'responsible' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
+  const { sort, toggle } = useSort<'order_date' | 'due_date' | 'service' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const supabase = useMemo(() => createClient(), [])
   const { lang, setLang, tx } = useLang()
@@ -75,7 +75,7 @@ export default function DebtStatement() {
     : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null }))
 
   useEffect(() => {
-    if (c) document.title = `${tx('Borç Kartı', 'Statement')} · ${c.name} · ${fmtDate(today, lang)}`
+    if (c) document.title = `${tx('Müşteri Kartı', 'Customer Statement')} · ${c.name} · ${fmtDate(today, lang)}`
   }, [c, lang, today, tx])
 
   return (
@@ -121,8 +121,8 @@ export default function DebtStatement() {
             <div className="flex-1">
               <p className="text-xs" style={{ color: '#8A8A8A' }}>{banks[0]?.legal_name ?? 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'}</p>
               <h1 className="text-3xl font-bold mt-1 leading-tight">
-                <span style={{ color: ORANGE }}>{tx('Borç Kartı.', 'The Debt Whisperer.')}</span>{' '}
-                <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Unraveling the Mystery')}</span>
+                <span style={{ color: ORANGE }}>{tx('Müşteri Kartı', 'Customer Statement')}</span>{' '}
+                <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Account Details')}</span>
               </h1>
               <div className="h-[3px] w-24 mt-3 rounded-full" style={{ background: ORANGE }} />
             </div>
@@ -141,7 +141,6 @@ export default function DebtStatement() {
               {c.legal_name && <p className="text-sm mt-0.5">{c.legal_name}</p>}
               <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs mt-3">
                 {c.contact && <p><span style={{ color: '#8A8A8A' }}>{tx('Yetkili', 'Contact')}:</span> {c.contact}</p>}
-                {c.id && <p><span style={{ color: '#8A8A8A' }}>{tx('Müşteri no', 'Customer no')}:</span> {c.id}</p>}
                 {c.tax_number && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi no', 'Tax no')}:</span> {c.tax_number}</p>}
                 {c.tax_office && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi dairesi', 'Tax office')}:</span> {c.tax_office}</p>}
               </div>
@@ -178,8 +177,6 @@ export default function DebtStatement() {
                   <SortTh k="order_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Tarih', 'Date')}</SortTh>
                   <SortTh k="due_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Vade', 'Due')}</SortTh>
                   <SortTh k="service" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" firstDir="asc">{tx('Hizmet', 'Service')}</SortTh>
-                  <SortTh k="number" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('No', 'No')}</SortTh>
-                  <SortTh k="responsible" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
                   <SortTh k="quantity" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Adet', 'Qty')}</SortTh>
                   <SortTh k="unit_price" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Birim fiyat', 'Unit price')}</SortTh>
                   <SortTh k="subtotal" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" align="right">{tx('Tutar', 'Amount')}</SortTh>
@@ -200,8 +197,6 @@ export default function DebtStatement() {
                         {o.service}
                         {(o.project || o.notes) && <span style={{ color: '#8A8A8A' }}> · {[o.project, o.notes].filter(Boolean).join(' · ')}</span>}
                       </td>
-                      <td className="py-1.5 pr-2 tabular" style={{ color: '#8A8A8A' }}>{o.number}</td>
-                      <td className="py-1.5 pr-2 whitespace-nowrap">{o.responsible ?? ''}</td>
                       <td className="py-1.5 pl-2 text-right tabular">{num(o.quantity).replace(/,00$/, '')}</td>
                       <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap">{money(o.unit_price, o.currency)}</td>
                       <td className="py-1.5 pl-2 text-right tabular whitespace-nowrap">{money(o.subtotal, o.currency)}</td>
@@ -220,7 +215,7 @@ export default function DebtStatement() {
               <tfoot>
                 {data.totals.map(t => (
                   <tr key={t.currency} className="font-bold" style={{ borderTop: `2px solid ${ORANGE}` }}>
-                    <td className="py-2 pr-2" colSpan={5}>{tx('Genel toplam', 'Grand total')} · {t.currency} <span className="font-normal" style={{ color: '#8A8A8A' }}>({t.n} {tx('kalem', 'items')})</span></td>
+                    <td className="py-2 pr-2" colSpan={3}>{tx('Genel toplam', 'Grand total')} · {t.currency} <span className="font-normal" style={{ color: '#8A8A8A' }}>({t.n} {tx('kalem', 'items')})</span></td>
                     <td />
                     <td />
                     <td className="py-2 pl-2 text-right tabular whitespace-nowrap">{money(t.subtotal, t.currency)}</td>

@@ -61,7 +61,7 @@ export function CompanyAccounts({ companyId, canEdit }: { companyId: number; can
       {!edit ? (
         <div className="divide-y divide-line text-sm">
           {rows === null ? <p className="px-4 py-2.5 text-xs text-muted">…</p>
-            : rows.length === 0 ? <p className="px-4 py-2.5 text-xs text-muted">{tx('Hesap atanmadı. Borç kartında şirketin genel banka bilgisi görünür.', 'No account assigned; the statement shows the company’s general bank details.')}</p>
+            : rows.length === 0 ? <p className="px-4 py-2.5 text-xs text-muted">{tx('Hesap atanmadı. Müşteri Kartında şirketin genel banka bilgisi görünür.', 'No account assigned; the statement shows the company’s general bank details.')}</p>
             : rows.map(r => (
               <div key={r.account_id} className="px-4 py-2.5">
                 <p className="font-semibold flex items-center gap-2">{r.name}

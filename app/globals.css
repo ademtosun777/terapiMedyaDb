@@ -32,7 +32,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Printing (borç kartı): landscape A4, keep the colours. */
+/* Printing (Müşteri Kartı): landscape A4, keep the colours. */
 @page {
   size: A4 landscape;
   margin: 12mm;

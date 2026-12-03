@@ -173,20 +173,22 @@ export default function CustomersPage() {
                         {Number(r.overdue_try) > 0 ? money(r.overdue_try) : '—'}
                       </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
-                        {r.invoice_type && (isInvoiced(r)
-                          ? <span className="inline-block p-1.5 align-middle" title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı) · son siparişe göre', 'Invoiced (withholding) · by latest order') : tx('Faturalı · son siparişe göre', 'Invoiced · by latest order')}><FileCheck2 size={15} color="#16A34A" /></span>
-                          : <span className="inline-block p-1.5 align-middle" title={tx('Faturasız · son siparişe göre', 'Not invoiced · by latest order')}><FileMinus2 size={15} color="#9CA3AF" /></span>)}
-                        {finance && (
-                          <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
-                            className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-white"><Pencil size={15} /></button>
-                        )}
-                        {me?.role === 'admin' && (
-                          <button onClick={() => { setMessage(''); setDeleting(r) }} disabled={r.has_records}
-                            title={r.has_records ? tx('Siparişi, tahsilatı ya da aboneliği olan müşteri silinemez; pasif yapın.', 'A customer with orders, payments or subscriptions cannot be deleted; make it inactive.') : tx('Sil', 'Delete')}
-                            aria-label={tx('Sil', 'Delete')}
-                            className="p-1.5 rounded-lg text-muted hover:text-red-500 hover:bg-white disabled:opacity-30 disabled:hover:text-muted disabled:cursor-not-allowed"><Trash2 size={15} /></button>
-                        )}
-                        <ChevronRight size={15} className="inline ml-1 text-muted group-hover:text-brand" />
+                        <div className="flex items-center justify-end gap-1">
+                          {r.invoice_type && (isInvoiced(r)
+                            ? <span className="inline-flex items-center justify-center p-1.5" title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı) · son siparişe göre', 'Invoiced (withholding) · by latest order') : tx('Faturalı · son siparişe göre', 'Invoiced · by latest order')}><FileCheck2 size={15} color="#16A34A" /></span>
+                            : <span className="inline-flex items-center justify-center p-1.5" title={tx('Faturasız · son siparişe göre', 'Not invoiced · by latest order')}><FileMinus2 size={15} color="#9CA3AF" /></span>)}
+                          {finance && (
+                            <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
+                              className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-white"><Pencil size={15} /></button>
+                          )}
+                          {me?.role === 'admin' && (
+                            <button onClick={() => { setMessage(''); setDeleting(r) }} disabled={r.has_records}
+                              title={r.has_records ? tx('Siparişi, tahsilatı ya da aboneliği olan müşteri silinemez; pasif yapın.', 'A customer with orders, payments or subscriptions cannot be deleted; make it inactive.') : tx('Sil', 'Delete')}
+                              aria-label={tx('Sil', 'Delete')}
+                              className="p-1.5 rounded-lg text-muted hover:text-red-500 hover:bg-white disabled:opacity-30 disabled:hover:text-muted disabled:cursor-not-allowed"><Trash2 size={15} /></button>
+                          )}
+                          <ChevronRight size={15} className="shrink-0 text-muted group-hover:text-brand" />
+                        </div>
                       </td>
                     </tr>
                   )

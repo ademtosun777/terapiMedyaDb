@@ -112,11 +112,11 @@ export default function DefinitionsPage() {
         <div className="bg-white rounded-2xl border border-line p-2 space-y-0.5">
           {LISTS.map(l => (
             <button key={l.key} onClick={() => choose(l.key)} className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold"
-              style={list === l.key ? { background: TINT.users, color: '#E8673A' } : {}}>{tx(l.tr, l.en)}</button>
+              style={list === l.key ? { background: TINT.definitions, color: '#E8673A' } : {}}>{tx(l.tr, l.en)}</button>
           ))}
         </div>
 
-        <Card className="overflow-x-auto" tint={TINT.users} icon={<ListChecks size={16} color="#E8673A" />}
+        <Card className="overflow-x-auto" tint={TINT.definitions} icon={<ListChecks size={16} color="#E8673A" />}
           title={<span>{tx(meta.tr, meta.en)} {rows && <span className="font-normal text-muted">({rows.length})</span>}</span>}
           action={!edit && <button onClick={() => { setMessage(null); setEdit({ active: true, kind: 'fixed', parent_id: parentFilter === '' ? null : parentFilter, sort_order: (rows?.length ?? 0) + 1 }) }}
             className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Yeni değer', 'New value')}</button>}>

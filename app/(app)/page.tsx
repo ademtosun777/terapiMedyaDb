@@ -9,15 +9,15 @@ import { AlertTriangle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { TINT, money, periodOf } from '@/lib/format'
-import { Card, Empty, PageHeader, PeriodPicker, Stat, field } from '@/components/ui'
+import { TINT, money } from '@/lib/format'
+import { Card, Empty, PageHeader, Stat, field } from '@/components/ui'
+import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { RatesCard } from '@/components/RatesCard'
-
-// Charts are left out on purpose for now; they will be designed later around the real data.
 
 type Summary = {
   billed: number; billed_net: number; cost: number; collected: number; expense: number; order_count: number
   overdue_try: number
+  active_team: number; customer_count: number; subscriber_count: number; unpaid_count: number; debtor_count: number
   receivable: { currency: string; amount: number; amount_try: number; companies: number }[]
   debtors: { id: number; name: string; currency: string; amount: number; oldest_due: string; orders: number }[]
 }
@@ -27,7 +27,8 @@ export default function Dashboard() {
   const { me } = useMe()
   const { lang, tx } = useLang()
   const router = useRouter()
-  const [period, setPeriod] = useState(periodOf())
+  const [range, setRange] = useState(() => defaultRange('month'))
+  const { from, to } = rangeDates(range)
   const [entity, setEntity] = useState<string>('')
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
   const [data, setData] = useState<Summary | null>(null)
@@ -43,14 +44,14 @@ export default function Dashboard() {
   useEffect(() => {
     let live = true
     createClient()
-      .rpc('dashboard_summary', { p_period: period, p_entity: entity ? Number(entity) : null })
+      .rpc('dashboard_summary_range', { p_from: from, p_to: to, p_entity: entity ? Number(entity) : null })
       .then(({ data, error }) => {
         if (!live) return
         if (error) setError(error.message)
         else { setError(''); setData(data as Summary) }
       })
     return () => { live = false }
-  }, [period, entity])
+  }, [from, to, entity])
 
   const receivableTry = data?.receivable.reduce((s, r) => s + Number(r.amount_try), 0) ?? 0
   const profit = data ? Number(data.billed_net) - Number(data.cost) - Number(data.expense) : 0
@@ -64,13 +65,22 @@ export default function Dashboard() {
           <option value="">{tx('Tüm şirketler', 'All companies')}</option>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
-        <PeriodPicker value={period} onChange={setPeriod} />
+
       </PageHeader>
+
+      <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} /></div>
 
       {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
 
       {data && (
         <>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-4">
+            <Stat label={tx('Aktif Terapi Team üyesi', 'Active Terapi Team members')} value={String(data.active_team)} />
+            <Stat label={tx('Toplam müşteri', 'Total customers')} value={String(data.customer_count)} />
+            <Stat label={tx('Aktif abone müşteri', 'Active subscriber customers')} value={String(data.subscriber_count)} />
+            <Stat label={tx('Ödenmeyen kalem', 'Unpaid items')} value={String(data.unpaid_count)} />
+            <Stat label={tx('Borçlu müşteri', 'Customers with open balances')} value={String(data.debtor_count)} />
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
             <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={m(data.billed_net)}
               hint={tx(`${data.order_count} sipariş · KDV dahil ${m(data.billed)}`, `${data.order_count} orders · incl. VAT ${m(data.billed)}`)} />
@@ -89,8 +99,8 @@ export default function Dashboard() {
             {data.debtors.length === 0 ? <Empty>{tx('Açık alacak yok.', 'No open receivables.')}</Empty> : (
               <table className="w-full text-sm">
                 <thead><tr>
-                  <SortTh k="customer" sort={sort} onSort={toggle} firstDir="asc">{tx('M??teri', 'Customer')}</SortTh>
-                  <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('A??k alacak', 'Receivable')}</SortTh>
+                  <SortTh k="customer" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
+                  <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Açık alacak', 'Receivable')}</SortTh>
                 </tr></thead>
                 <tbody>
                   {sortRows(data.debtors, sort, (d, key) => key === 'customer' ? d.name : key === 'amount' ? Number(d.amount) : null).map(d => (

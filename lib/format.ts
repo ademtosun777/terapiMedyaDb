@@ -82,6 +82,8 @@ export const TINT = {
   billing: '#e9fdfd',
   expenses: '#ffccd3',
   accounts: '#fdf1c7',
-  users: '#eceaf0',
+  definitions: '#e8eefb',
+  users: '#ede3f7',
+  team: '#fbdcc8',
   profile: '#f7ede4',
 }
