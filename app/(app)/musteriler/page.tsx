@@ -10,6 +10,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 import { CustomerForm, type CompanyRow } from '@/components/CustomerForms'
 import { Pager } from '@/components/Pager'
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 type Row = {
   id: number; name: string; legal_name: string | null; sector: string | null; city: string | null; country: string | null
@@ -19,12 +20,11 @@ type Row = {
   order_count: number; payment_count: number; last_payment: string | null
 }
 
-type Filter = 'all' | 'debt' | 'overdue' | 'active' | 'inactive'
+type Filter = 'all' | 'debt' | 'overdue'
 const FILTERS: [Filter, string, string][] = [
   ['all', 'Hepsi', 'All'], ['debt', 'Borcu olanlar', 'With balance'], ['overdue', 'Vadesi geçen', 'Overdue'],
-  ['active', 'Aktif abonelikli', 'Active subscriptions'], ['inactive', 'Pasif', 'Inactive'],
 ]
-type Sort = 'name' | 'open' | 'last'
+type Col = 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
 const PAGE = 100
 // Faturalı / faturasız by the customer's latest order.
 const isInvoiced = (r: Row) => r.invoice_type === 'faturali' || r.invoice_type === 'tevkifatli'
@@ -41,10 +41,8 @@ export default function CustomersPage() {
   const [message, setMessage] = useState('')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [sort, setSort] = useState<Sort>('open')
+  const { sort, toggle } = useSort<Col>({ key: 'open', dir: 'desc' })
   const [page, setPage] = useState(0)
-  const [source, setSource] = useState('')
-  const [invoiced, setInvoiced] = useState<'' | 'yes' | 'no'>('')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<CompanyRow | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
@@ -61,17 +59,13 @@ export default function CustomersPage() {
   const visible = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase('tr')
     const has = (s: string | null) => (s ?? '').toLocaleLowerCase('tr').includes(needle)
-    return rows
+    const list = rows
       .filter(r => !needle || has(r.name) || has(r.city) || has(r.contacts) || has(r.legal_name))
       .filter(r => filter === 'all' || (filter === 'debt' && r.open_try > 0) || (filter === 'overdue' && r.overdue_try > 0)
-        || (filter === 'active' && r.active_subscriptions > 0) || (filter === 'inactive' && !r.active))
-      .filter(r => !source || r.source === source)
-      .filter(r => !invoiced || (invoiced === 'yes') === isInvoiced(r))
-      .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name, 'tr')
-        : sort === 'open' ? Number(b.open_try) - Number(a.open_try) || a.name.localeCompare(b.name, 'tr')
-        : (b.last_order ?? '').localeCompare(a.last_order ?? ''))
-  }, [rows, q, filter, sort, source, invoiced])
-  const sources = [...new Set(rows.map(r => r.source).filter(Boolean))] as string[]
+)
+    return sortRows(list, sort, (r, k) => ({ name: r.name, sector: [r.sector, r.city].filter(Boolean).join(' · '), subs: r.active_subscriptions,
+      orders: r.order_count, last: r.last_order, open: Number(r.open_try) || null, overdue: Number(r.overdue_try) || null })[k])
+  }, [rows, q, filter, sort])
 
   const shown = visible.slice(page * PAGE, (page + 1) * PAGE)
   const total = visible.reduce((s, r) => s + Number(r.open_try), 0)
@@ -136,17 +130,6 @@ export default function CustomersPage() {
             </button>
           ))}
         </div>
-        <select value={source} onChange={e => changeFilter(() => setSource(e.target.value))} className={field} aria-label={tx('Kaynak', 'Source')}>
-          <option value="">{tx('Tüm kaynaklar', 'All sources')}</option>{sources.map(x => <option key={x}>{x}</option>)}
-        </select>
-        <select value={invoiced} onChange={e => changeFilter(() => setInvoiced(e.target.value as '' | 'yes' | 'no'))} className={field} aria-label={tx('Fatura', 'Invoice')}>
-          <option value="">{tx('Faturalı + faturasız', 'Invoiced + not')}</option><option value="yes">{tx('Faturalı', 'Invoiced')}</option><option value="no">{tx('Faturasız', 'Not invoiced')}</option>
-        </select>
-        <select value={sort} onChange={e => changeFilter(() => setSort(e.target.value as Sort))} className={field} aria-label={tx('Sıralama', 'Sort')}>
-          <option value="open">{tx('Borca göre', 'By balance')}</option>
-          <option value="name">{tx('Ada göre', 'By name')}</option>
-          <option value="last">{tx('Son siparişe göre', 'By last order')}</option>
-        </select>
       </div>
 
       <Card className="overflow-x-auto">
@@ -154,14 +137,13 @@ export default function CustomersPage() {
           <>
             <table className="w-full text-sm min-w-[820px]">
               <THead tint={TINT.customers}>
-                <th className={th}>{tx('Müşteri', 'Customer')}</th>
-                <th className={th}>{tx('Sektör / şehir', 'Sector / city')}</th>
-                <th className={`${th} text-center`}>{tx('Abonelik', 'Subscriptions')}</th>
-                <th className={`${th} text-center`}>{tx('Sipariş / tahsilat', 'Orders / payments')}</th>
-                <th className={th}>{tx('Son sipariş', 'Last order')}</th>
-                <th className={`${th} text-right`}>{tx('Açık borç', 'Open balance')}</th>
-                <th className={`${th} text-right`}>{tx('Vadesi geçen', 'Overdue')}</th>
-                <th className={`${th} text-center`}>{tx('Fatura', 'Invoice')}</th>
+                <SortTh k="name" sort={sort} onSort={k => changeFilter(() => toggle(k, 'asc'))}>{tx('Müşteri', 'Customer')}</SortTh>
+                <SortTh k="sector" sort={sort} onSort={k => changeFilter(() => toggle(k, 'asc'))}>{tx('Sektör / şehir', 'Sector / city')}</SortTh>
+                <SortTh k="subs" sort={sort} onSort={k => changeFilter(() => toggle(k))} align="center">{tx('Abonelik', 'Subscriptions')}</SortTh>
+                <SortTh k="orders" sort={sort} onSort={k => changeFilter(() => toggle(k))} align="center">{tx('Sipariş / tahsilat', 'Orders / payments')}</SortTh>
+                <SortTh k="last" sort={sort} onSort={k => changeFilter(() => toggle(k))}>{tx('Son sipariş', 'Last order')}</SortTh>
+                <SortTh k="open" sort={sort} onSort={k => changeFilter(() => toggle(k))} align="right">{tx('Açık borç', 'Open balance')}</SortTh>
+                <SortTh k="overdue" sort={sort} onSort={k => changeFilter(() => toggle(k))} align="right">{tx('Vadesi geçen', 'Overdue')}</SortTh>
                 <th className={th} />
               </THead>
               <tbody>
@@ -190,12 +172,10 @@ export default function CustomersPage() {
                       <td className="px-3 py-2.5 text-right tabular whitespace-nowrap" style={{ color: Number(r.overdue_try) > 0 ? '#EF4444' : '#9CA3AF' }}>
                         {Number(r.overdue_try) > 0 ? money(r.overdue_try) : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-center">
-                        {r.invoice_type && (isInvoiced(r)
-                          ? <span title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı)', 'Invoiced (withholding)') : tx('Faturalı', 'Invoiced')}><FileCheck2 size={17} color="#16A34A" className="inline" /></span>
-                          : <span title={tx('Faturasız', 'Not invoiced')}><FileMinus2 size={17} color="#9CA3AF" className="inline" /></span>)}
-                      </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                        {r.invoice_type && (isInvoiced(r)
+                          ? <span className="inline-block p-1.5 align-middle" title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı) · son siparişe göre', 'Invoiced (withholding) · by latest order') : tx('Faturalı · son siparişe göre', 'Invoiced · by latest order')}><FileCheck2 size={15} color="#16A34A" /></span>
+                          : <span className="inline-block p-1.5 align-middle" title={tx('Faturasız · son siparişe göre', 'Not invoiced · by latest order')}><FileMinus2 size={15} color="#9CA3AF" /></span>)}
                         {finance && (
                           <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
                             className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-white"><Pencil size={15} /></button>
@@ -217,7 +197,7 @@ export default function CustomersPage() {
                   <td className="px-3 py-2.5" colSpan={5}>{visible.length} {tx('müşteri', 'customers')}</td>
                   <td className="px-3 py-2.5 text-right tabular">{money(total)}</td>
                   <td className="px-3 py-2.5 text-right tabular text-red-500">{money(overdue)}</td>
-                  <td colSpan={2} />
+                  <td />
                 </tr>
               </tfoot>
             </table>
