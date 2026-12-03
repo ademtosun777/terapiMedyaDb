@@ -3,14 +3,15 @@
 import { PagedRows } from '@/components/Pager'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
+import { AssignedAdSpendForm } from '@/components/AssignedAdSpendForm'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Lock, Loader2 } from 'lucide-react'
+import { Check, Lock, Loader2, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
 import { TINT, money, monthLabel, num, parseAmount, periodOf, shiftPeriod } from '@/lib/format'
-import { Badge, Card, Empty, Notice, PageHeader, PeriodPicker, field } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, PeriodPicker, field } from '@/components/ui'
 
 type Sub = {
   id: number
@@ -92,6 +93,11 @@ function pricingText(s: Sub, tx: Tx) {
 }
 
 export default function AdSpendPanel() {
+  const { me } = useMe()
+  return me?.role === 'reklamci' ? <AssignedAdSpendForm /> : <StaffAdSpendPanel />
+}
+
+function StaffAdSpendPanel() {
   const { sort: adSort, toggle: adToggle } = useSort<'customer' | 'person' | 'pricing' | 'spend' | 'fee'>({ key: 'customer', dir: 'asc' })
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -108,6 +114,7 @@ export default function AdSpendPanel() {
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [entry, setEntry] = useState<{ id: string; amount: string } | null>(null)
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -144,11 +151,12 @@ export default function AdSpendPanel() {
       .single()
     if (error) {
       setSaving(s => ({ ...s, [sub.id]: { error: error.message } }))
-      return
+      return false
     }
     setSpends(s => ({ ...s, [sub.id]: data as Spend }))
     setDrafts(d => { const n = { ...d }; delete n[sub.id]; return n })
     setSaving(s => ({ ...s, [sub.id]: 'saved' }))
+    return true
   }
 
   function commitSpend(sub: Sub) {
@@ -184,12 +192,49 @@ export default function AdSpendPanel() {
   }, 0)
 
   const noTeamMember = me?.role === 'reklamci' && !me.teamMemberId
+  const editable = subs.filter(sub => !spends[sub.id]?.locked)
+  const entrySub = editable.find(sub => String(sub.id) === entry?.id)
+  const entryValue = entry ? parseAmount(entry.amount) : null
+  const entryState = entrySub ? saving[entrySub.id] : undefined
+  const entryBusy = entryState === 'saving'
 
   return (
     <>
       <PageHeader title={tx('Reklamcı Paneli', 'Ad Spend Panel')} subtitle={tx('Ay bitince her reklam hizmeti için o ayın harcamasını girin. Ücret otomatik hesaplanır.', 'After the month ends, enter each ad service’s spend for that month. The fee is calculated automatically.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />
+        {canEdit && <Button type="button" disabled={loading || !!error} onClick={() => setEntry({ id: '', amount: '' })}>
+          <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Harcama Gir', 'Enter Spend')}</span>
+        </Button>}
       </PageHeader>
+      {entry && <Modal title={tx('Reklam harcaması gir', 'Enter ad spend')} onClose={() => { if (!entryBusy) setEntry(null) }}>
+        <form className="space-y-3" onSubmit={async event => {
+          event.preventDefault()
+          if (!entrySub || entryBusy || entryValue === null || !Number.isFinite(entryValue) || entryValue < 0) return
+          if (await save(entrySub, { spend: entryValue })) setEntry(null)
+        }}>
+          <p className="text-sm text-muted">{monthLabel(period, lang)}</p>
+          {editable.length ? <>
+            <label className="grid gap-1 text-sm">{tx('Klinik ve hizmet', 'Clinic and service')}
+              <select className={field} value={entry.id} disabled={entryBusy} onChange={event => {
+                const id = event.target.value
+                const spend = spends[Number(id)]
+                setEntry({ id, amount: spend ? num(Number(spend.spend)) : '' })
+              }} required>
+                <option value="">{tx('Hizmet seçin', 'Choose a service')}</option>
+                {editable.map(sub => <option key={sub.id} value={sub.id}>{sub.companies.name} · {sub.services.name} · #{sub.id}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">{tx('Harcama tutarı', 'Spend amount')}{entrySub && ` (${spends[entrySub.id]?.spend_currency ?? entrySub.currency})`}
+              <input className={field} value={entry.amount} inputMode="decimal" disabled={!entrySub || entryBusy} onChange={event => setEntry({ ...entry, amount: event.target.value })} required />
+            </label>
+            {typeof entryState === 'object' && <Notice tone="red">{entryState.error}</Notice>}
+          </> : <p className="text-sm">{tx('Bu dönemde düzenlenebilir reklam hizmeti yok.', 'There are no editable ad services for this period.')}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={entryBusy} onClick={() => setEntry(null)}>{tx('Vazgeç', 'Cancel')}</Button>
+            {editable.length > 0 && <Button type="submit" disabled={!entrySub || entryValue === null || !Number.isFinite(entryValue) || entryValue < 0 || entryBusy}>{tx('Kaydet', 'Save')}</Button>}
+          </div>
+        </form>
+      </Modal>}
 
       {noTeamMember && <div className="mb-4"><Notice tone="red">{tx('Hesabınız bir ekip üyesine bağlı değil. Admin Kullanıcılar ekranından bağlamalı.', 'Your account is not linked to a team member. An admin must link it on the Users screen.')}</Notice></div>}
       {error && <div className="mb-4"><Notice tone="red">{error}</Notice></div>}

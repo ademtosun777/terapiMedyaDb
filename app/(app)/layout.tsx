@@ -16,6 +16,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
   { title: ['Çalışma', 'Work'], items: [
     { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/reklam', label: ['Reklamcı Paneli', 'Ad Spend Panel'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+    { href: '/reklam-gecmisi', label: ['Reklam Harcamaları', 'Advertising History'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'user'] },
   ] },
   { title: ['Kişiler', 'People'], items: [
     { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
@@ -176,7 +177,7 @@ function Guard({ loading, role, tx, children }: {
   const pathname = usePathname()
   if (loading) return <p className="text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p>
   if (!role) return <p className="text-sm text-muted">{tx('Hesabınıza henüz bir rol verilmemiş. Bir yöneticiden rol atamasını isteyin.', 'Your account has no role yet. Ask an admin to give you one.')}</p>
-  const page = ALL.find(i => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)))
+  const page = ALL.find(i => pathname === i.href || pathname.startsWith(`${i.href}/`))
   // Reklamcılar Genel Bakış'ta durmaz, kendi panellerine yönlenir (sayfa kendisi yönlendirir).
   const allowed = !page || page.roles.includes(role) || (role === 'reklamci' && pathname === '/')
   if (!allowed) return <p className="text-sm text-muted">{tx('Bu sayfayı görme yetkiniz yok.', 'You do not have access to this page.')}</p>
@@ -191,7 +192,7 @@ function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
 }) {
   const pathname = usePathname()
   const i = lang === 'en' ? 1 : 0
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   return (
     <>
       {groups.map(group => (

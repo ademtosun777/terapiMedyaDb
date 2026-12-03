@@ -39,6 +39,8 @@ export default function OrdersPage() {
   const [totals, setTotals] = useState<Totals[]>([])
   const [entity, setEntity] = useState('')
   const [service, setService] = useState('')
+  const [currency, setCurrency] = useState('')
+  const [currencies, setCurrencies] = useState<{ code: string }[]>([])
   const [status, setStatus] = useState<Status>('')
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
@@ -55,6 +57,7 @@ export default function OrdersPage() {
   useEffect(() => {
     supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
     supabase.from('services').select('id, name').order('name').then(({ data }) => setServices(data ?? []))
+    supabase.from('currencies').select('code').order('code').then(({ data }) => setCurrencies(data ?? []))
   }, [supabase])
 
   // Search runs a moment after typing stops.
@@ -68,15 +71,16 @@ export default function OrdersPage() {
     const { from, to } = rangeDates(range)
     const filter = {
       p_from: from, p_to: to, p_entity: entity ? Number(entity) : null, p_service: service ? Number(service) : null,
-      p_status: status || null, p_q: query || null,
+      p_status: status || null, p_q: query || null, p_currency: currency || null,
     }
     Promise.all([
-      supabase.rpc('orders_list_page', { ...filter, p_limit: DEFAULT_PAGE_SIZE, p_offset: page * DEFAULT_PAGE_SIZE, p_sort: sort.key, p_direction: sort.dir }),
-      supabase.rpc('orders_totals', filter),
+      supabase.rpc('orders_list_page_by_currency', { ...filter, p_limit: DEFAULT_PAGE_SIZE, p_offset: page * DEFAULT_PAGE_SIZE, p_sort: sort.key, p_direction: sort.dir }),
+      supabase.rpc('orders_totals_by_currency', filter),
     ]).then(([list, sums]) => {
       if (!live) return
       setLoading(false)
       if (list.error) return setError(list.error.message)
+      if (sums.error) return setError(sums.error.message)
       setError('')
       const data = list.data as (Row & { total_count: number })[]
       setRows(data)
@@ -84,7 +88,7 @@ export default function OrdersPage() {
       setTotals((sums.data as Totals[]) ?? [])
     })
     return () => { live = false }
-  }, [supabase, range, page, entity, service, status, query, reload, sort])
+  }, [supabase, range, page, entity, service, currency, status, query, reload, sort])
 
   const refresh = () => { setLoading(true); setReload(r => r + 1) }
   // Any filter change goes back to the first page.
@@ -139,6 +143,10 @@ export default function OrdersPage() {
           <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
             <option value="">{tx('Tüm şirketler', 'All companies')}</option>
             {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+          <select value={currency} onChange={e => change(() => setCurrency(e.target.value))} className={field} aria-label={tx('Para birimi', 'Currency')}>
+            <option value="">{tx('Tüm para birimleri', 'All currencies')}</option>
+            {currencies.map(({ code }) => <option key={code} value={code}>{code}</option>)}
           </select>
         </div>
 

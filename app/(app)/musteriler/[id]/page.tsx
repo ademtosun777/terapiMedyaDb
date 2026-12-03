@@ -112,12 +112,18 @@ export default function CustomerCard() {
   const open = data.balances.filter(b => Number(b.remaining ?? 0) > 0.05)
   const overdue = data.balances.filter(b => Number(b.overdue ?? 0) > 0.05)
   const overdueCount = data.orders.filter(o => Number(o.remaining) > 0.05 && o.due_date < today()).length
+  const serviceTotals = new Map<string, { service: string; currency: string; total: number }>()
+  for (const order of data.orders) {
+    const key = JSON.stringify([order.service, order.currency])
+    const total = serviceTotals.get(key)?.total ?? 0
+    serviceTotals.set(key, { service: order.service, currency: order.currency, total: total + Number(order.total) })
+  }
   const saved = (text: string) => { setEditCompany(false); setContactForm(null); setSubForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl overflow-hidden bg-white border border-line">
-        <div className="px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, #fdf1ec 100%)` }}>
+      <div className="rounded-2xl bg-white border border-line">
+        <div className="rounded-t-2xl px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, #fdf1ec 100%)` }}>
           <Link href="/musteriler" className="p-1 rounded-lg hover:bg-white/70 mt-1" title={tx('Müşteriler', 'Customers')}><ArrowLeft size={18} /></Link>
           <div className="w-12 h-12 rounded-xl flex items-center justify-center text-base font-bold text-white flex-shrink-0"
             style={{ background: c.active ? '#E8673A' : '#9CA3AF' }}>
@@ -158,6 +164,24 @@ export default function CustomerCard() {
               {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
             {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı Ekle', 'Add Collection Plan')}</button>}
             </div>
+            <div className="flex max-w-full flex-wrap justify-end gap-2">
+            <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm">
+              <details className="relative">
+                <summary className="cursor-pointer font-semibold">{tx('Hizmet toplamları', 'Service totals')}</summary>
+                <div className="absolute right-0 z-20 mt-2 max-h-64 w-72 max-w-[80vw] overflow-auto rounded-xl border border-line bg-white p-3 shadow-lg">
+                  {[...serviceTotals.values()].sort((a, b) => a.service.localeCompare(b.service, lang)).map(row => (
+                    <div key={JSON.stringify([row.service, row.currency])} className="flex justify-between gap-2 border-b border-line py-1.5 last:border-0">
+                      <span>{row.service}</span><strong className="whitespace-nowrap">{money(row.total, row.currency)}</strong>
+                    </div>
+                  ))}
+                  {!serviceTotals.size && <p>{tx('Henüz sipariş yok.', 'No orders yet.')}</p>}
+                </div>
+              </details>
+              <p className="mt-1 font-bold tabular">{data.orders.length
+                ? data.balances.filter(b => Number(b.billed) !== 0).map(b => money(b.billed, b.currency)).join(' · ') || '—'
+                : '—'}</p>
+              <Link className="mt-1 block text-xs font-semibold text-brand hover:underline" href={`/reklam-gecmisi?musteri=${c.id}`}>{tx('Reklam harcamaları', 'Ad spend history')}</Link>
+            </div>
             <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
               <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
               <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
@@ -168,6 +192,7 @@ export default function CustomerCard() {
                   {tx('Geciken', 'Overdue')}: {overdue.map(b => money(b.overdue, b.currency)).join(' · ')} ({tx(`${overdueCount} sipariş`, `${overdueCount} ${overdueCount === 1 ? 'order' : 'orders'}`)})
                 </p>
               )}
+            </div>
             </div>
           </div>
         </div>

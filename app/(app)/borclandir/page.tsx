@@ -4,14 +4,17 @@ import { PagedRows } from '@/components/Pager'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
-import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { RefreshCw, Search } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT, invoiceLabel, money, monthLabel, num, parseAmount, periodOf } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker } from '@/components/ui'
+import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, THead, field } from '@/components/ui'
 
 type Line = {
   subscription_id: number
+  company_id: number
   company: string
   service: string
   kind: 'fixed' | 'ads'
@@ -50,6 +53,7 @@ export default function BillingPage() {
   const i = lang === 'en' ? 1 : 0
   // Ay bitip harcamalar girildikten sonra borçlandırılır: varsayılan geçen ay.
   const [period, setPeriod] = useState(periodOf(new Date(), -1))
+  const [search, setSearch] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [amounts, setAmounts] = useState<Record<number, string>>({})
@@ -60,6 +64,7 @@ export default function BillingPage() {
   const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
 
   const [reload, setReload] = useState(0)
+  const lastPreview = useRef<{ period: string; rows: Line[] } | null>(null)
 
   useEffect(() => {
     let live = true
@@ -68,26 +73,50 @@ export default function BillingPage() {
       setLoading(false)
       if (error) {
         setLoadError(error.message)
-        setLines([])
-        setSelected(new Set())
         setConfirming(false)
         return
       }
       setLoadError('')
       const rows = data as Line[]
+      const previous = lastPreview.current?.period === period ? lastPreview.current.rows : null
+      const previouslyReady = new Set((previous ?? []).filter(line => line.status === 'ready' && Number(line.amount) >= 1).map(line => line.subscription_id))
+      lastPreview.current = { period, rows }
       setLines(rows)
-      setAmounts({})
-      setSelected(new Set(rows.filter(l => l.status === 'ready' && Number(l.amount) >= 1).map(l => l.subscription_id)))
+      if (!previous) setAmounts({})
+      setSelected(current => new Set(rows.filter(line => line.status !== 'billed' && (
+        (previous && current.has(line.subscription_id)) ||
+        (line.status === 'ready' && Number(line.amount) >= 1 && !previouslyReady.has(line.subscription_id))
+      )).map(line => line.subscription_id)))
       setConfirming(false)
     })
     return () => { live = false }
   }, [period, reload, supabase])
+
+  useEffect(() => {
+    function refreshOnFocus() {
+      if (!running && !confirming) setReload(value => value + 1)
+    }
+    window.addEventListener('focus', refreshOnFocus)
+    return () => window.removeEventListener('focus', refreshOnFocus)
+  }, [running, confirming])
 
   const amountOf = (l: Line) => {
     const t = amounts[l.subscription_id]
     if (t !== undefined) { const v = parseAmount(t); return v === null || Number.isNaN(v) ? null : v }
     return l.amount === null ? null : Number(l.amount)
   }
+
+  const clinics = new Map<number, { id: number; name: string; services: Line[] }>()
+  const needle = search.trim().toLocaleLowerCase(lang)
+  for (const line of lines) {
+    if (needle && !line.company.toLocaleLowerCase(lang).includes(needle)) continue
+    const clinic = clinics.get(line.company_id) ?? { id: line.company_id, name: line.company, services: [] }
+    clinic.services.push(line)
+    clinics.set(line.company_id, clinic)
+  }
+  const sortedClinics = [...clinics.values()].sort((a, b) => a.name.localeCompare(b.name, lang) * (billingSort.key === 'customer' && billingSort.dir === 'desc' ? -1 : 1))
+  const readyInView = sortedClinics.flatMap(clinic => clinic.services)
+    .filter(line => line.status === 'ready' && Number(amountOf(line)) > 0)
 
   const chosen = lines.filter(l => selected.has(l.subscription_id))
   const invalid = chosen.filter(l => { const a = amountOf(l); return a === null || a < 0 })
@@ -103,7 +132,7 @@ export default function BillingPage() {
   }
 
   async function run() {
-    if (running || !canConfirm || loading) return
+    if (running || !canConfirm || loading || loadError) return
     setRunning(true)
     setMessage(null)
     const { data, error } = await supabase.rpc('run_billing', { p_period: period, p_lines: payload })
@@ -133,42 +162,50 @@ export default function BillingPage() {
       ) : lines.length === 0 ? (
         <Card><Empty>{tx(`${monthLabel(period, lang)} için çalışan abonelik yok.`, `No running subscriptions in ${monthLabel(period, lang)}.`)}</Empty></Card>
       ) : (
-        <div className="space-y-4">
-          {GROUPS.map(g => {
-            const rows = lines.filter(l => l.status === g.status)
-            if (rows.length === 0) return null
-            const selectable = g.status !== 'billed'
-            const allOn = rows.every(r => selected.has(r.subscription_id))
-            return (
-              <Card key={g.status} className="overflow-x-auto">
-                <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
-                  <h2 className="text-sm font-semibold">{g.title[i]}</h2>
-                  <Badge tone={g.tone}>{rows.length}</Badge>
-                  <p className="text-xs text-muted w-full sm:w-auto sm:ml-2">{g.help[i]}</p>
-                </div>
-                <table className="w-full text-sm min-w-[860px]">
-                  <thead className="text-xs text-left text-ink" style={{ background: TINT.billing }}>
-                    <tr>
-                      <th className="pl-4 py-2 w-8">
-                        {selectable && (
-                          <input type="checkbox" aria-label={tx('Hepsini seç', 'Select all')} checked={allOn}
-                            onChange={e => rows.forEach(r => toggle(r.subscription_id, e.target.checked))} />
-                        )}
-                      </th>
-                      <SortTh k="customer" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
-                      <SortTh k="person" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
-                      <SortTh k="invoice" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
-                      <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Harcama', 'Spend')}</SortTh>
-                      <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right" className="w-44">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
-                    </tr>
-                  </thead>
-                  <PagedRows columns={6} rows={sortRows(rows, billingSort, (l, key) => ({
-                customer: l.company + " ? " + l.service,
-                person: l.responsible,
-                invoice: invoiceLabel(l.invoice_type, lang),
-                spend: l.spend,
-                amount: l.amount,
-              })[key])} render={l => {
+        <>
+          <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+            <label className="relative min-w-48 flex-1">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input type="search" value={search} onChange={e => setSearch(e.target.value)} className={field + ' w-full pl-9'}
+                aria-label={tx('Klinik ara', 'Search clinics')} placeholder={tx('Klinik ara', 'Search clinics')} />
+            </label>
+            <Button variant="ghost" disabled={running} onClick={() => { setLoading(true); setReload(r => r + 1) }}>
+              <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Harcamaları yenile', 'Refresh spend')}</span>
+            </Button>
+          </Card>
+          <Card className="overflow-x-auto">
+            {!sortedClinics.length ? <Empty>{tx('Klinik bulunamadı.', 'No clinics found.')}</Empty> :
+            <table className="w-full min-w-[920px] text-sm">
+              <THead tint={TINT.billing}>
+                <th className="pl-4 py-2 w-8">
+                  {readyInView.length > 0 && <input type="checkbox" className="accent-brand"
+                    aria-label={tx('Listedeki hazır hizmetleri seç', 'Select ready services in the list')}
+                    checked={readyInView.every(line => selected.has(line.subscription_id))}
+                    onChange={e => readyInView.forEach(line => toggle(line.subscription_id, e.target.checked))} />}
+                </th>
+                <SortTh k="customer" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Klinik / Hizmet', 'Clinic / Service')}</SortTh>
+                <SortTh k="person" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
+                <SortTh k="invoice" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+                <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Harcama', 'Spend')}</SortTh>
+                <th className="px-3 text-left text-xs">{tx('Durum', 'Status')}</th>
+                <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
+              </THead>
+              <PagedRows key={period + search} columns={7} rows={sortedClinics} render={clinic => {
+                const ready = clinic.services.filter(line => line.status === 'ready' && Number(amountOf(line)) > 0)
+                return <Fragment key={clinic.id}>
+                  <tr className="border-y border-line bg-brand-soft">
+                    <td className="pl-4 py-2">{ready.length > 0 && <input type="checkbox" className="accent-brand"
+                      aria-label={clinic.name + ' · ' + tx('Hazır hizmetleri seç', 'Select ready services')}
+                      checked={ready.every(line => selected.has(line.subscription_id))}
+                      onChange={e => ready.forEach(line => toggle(line.subscription_id, e.target.checked))} />}</td>
+                    <th scope="rowgroup" colSpan={6} className="px-3 py-2 text-left"><Link href={'/musteriler/' + clinic.id} className="hover:text-brand">{clinic.name}</Link>
+                      <span className="ml-2 text-xs font-normal text-gray-600">{clinic.services.length} {tx('hizmet', 'services')}</span></th>
+                  </tr>
+                  {sortRows(clinic.services, billingSort, (line, key) => ({
+                    customer: line.service, person: line.responsible, invoice: line.invoice_type, spend: line.spend, amount: amountOf(line),
+                  })[key]).map(l => {
+                      const selectable = l.status !== 'billed'
+                      const status = GROUPS.find(group => group.status === l.status)!
                       const on = selected.has(l.subscription_id)
                       const a = amountOf(l)
                       const changed = amounts[l.subscription_id] !== undefined
@@ -176,14 +213,14 @@ export default function BillingPage() {
                         <tr key={l.subscription_id} className={`border-t border-hairline ${!on && selectable ? 'text-muted' : ''}`}>
                           <td className="pl-4 py-2">
                             {selectable && (
-                              <input type="checkbox" aria-label={`${l.company} ${tx('seç', 'select')}`} checked={on}
+                              <input type="checkbox" aria-label={`${l.company} · ${l.service} · ${tx('seç', 'select')}`} checked={on}
                                 onChange={e => toggle(l.subscription_id, e.target.checked)} />
                             )}
                           </td>
                           <td className="px-3 py-2">
-                            <p className="font-medium text-ink">{l.company}</p>
+                            <p className="font-semibold text-ink">{l.service}</p>
                             <p className="text-xs text-muted">
-                              {l.service}
+
                               {l.starts_this_month && <> · <span className="text-sky-700">{tx('bu ay başladı', 'started this month')}</span></>}
                               {l.note && <> · <span className="text-amber-700">{l.note}</span></>}
                             </p>
@@ -193,8 +230,9 @@ export default function BillingPage() {
                           <td className="px-3 py-2 text-right tabular text-xs">
                             {l.kind === 'ads' ? (l.spend === null ? <span className="text-red-600">{tx('girilmedi', 'missing')}</span> : money(l.spend, l.spend_currency ?? l.currency)) : ''}
                           </td>
+                          <td className="px-3 py-2"><span title={status.help[i]}><Badge tone={status.tone}>{status.title[i]}</Badge></span></td>
                           <td className="px-3 py-2 text-right">
-                            {g.status === 'billed' ? <span className="tabular">{money(l.amount, l.currency)}</span> : (
+                            {l.status === 'billed' ? <span className="tabular">{money(l.amount, l.currency)}</span> : (
                               <div className="flex items-center justify-end gap-1.5">
                                 <span className="text-xs text-muted">{l.currency}</span>
                                 <input inputMode="decimal" aria-label={`${l.company} ${tx('tutar', 'amount')}`}
@@ -213,15 +251,15 @@ export default function BillingPage() {
                           </td>
                         </tr>
                       )
-                    }} />
-                </table>
-              </Card>
-            )
-          })}
-        </div>
+                  })}
+                </Fragment>
+              }} />
+            </table>}
+          </Card>
+        </>
       )}
 
-      {lines.length > 0 && (
+      {!loadError && lines.length > 0 && (
         <div className="sticky bottom-0 -mx-3 md:-mx-4 -mb-3 md:-mb-4 mt-4 bg-white border-t border-hairline px-4 md:px-6 py-3 flex flex-wrap items-center gap-3">
           <div className="text-sm">
             <b>{chosen.length}</b> {tx('satır seçili', 'lines selected')}
