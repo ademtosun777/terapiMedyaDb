@@ -72,9 +72,11 @@ export default function CustomersPage() {
     const list = rows
       .filter(r => !needle || has(r.name) || has(r.city) || has(r.contacts) || has(r.legal_name))
       .filter(r => filter === 'all' || (filter === 'debt' && r.open_try > 0) || (filter === 'overdue' && r.overdue_try > 0)
-)
-    return sortRows(list, sort, (r, k) => ({ name: r.name, sector: [r.sector, r.city].filter(Boolean).join(' · '), subs: r.active_subscriptions,
-      orders: r.order_count, last: r.last_order, open: Number(r.open_try) || null, overdue: Number(r.overdue_try) || null })[k])
+      )
+    return sortRows(list, sort, (r, k) => ({
+      name: r.name, sector: [r.sector, r.city].filter(Boolean).join(' · '), subs: r.active_subscriptions,
+      orders: r.order_count, last: r.last_order, open: Number(r.open_try) || null, overdue: Number(r.overdue_try) || null
+    })[k])
   }, [rows, q, filter, sort])
 
   const shown = visible.slice(page * PAGE, (page + 1) * PAGE)
@@ -183,13 +185,13 @@ export default function CustomersPage() {
                         {Number(r.overdue_try) > 0 ? money(r.overdue_try) : '—'}
                       </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-0.5">
                           {r.hasBillingDetails
-                            ? <span className="relative inline-flex size-[27px] shrink-0 items-center justify-center text-green-700"
-                                role="img" aria-label={tx('Fatura bilgisi kayıtlı', 'Billing details on file')} title={tx('Fatura bilgisi kayıtlı', 'Billing details on file')}>
-                                <File size={19} fill="currentColor" aria-hidden="true" />
-                                <Check size={9} strokeWidth={3} aria-hidden="true" className="absolute top-[10px] text-white" />
-                              </span>
+                            ? <span className="relative inline-flex size-[25px] shrink-0 items-center justify-center text-green-500"
+                              role="img" aria-label={tx('Fatura bilgisi mevcut', 'Billing details on file')} title={tx('Fatura bilgisi mevcut', 'Billing details on file')}>
+                              <File size={19} fill="currentColor" aria-hidden="true" />
+                              <Check size={9} strokeWidth={3} aria-hidden="true" className="absolute top-[10px] text-white" />
+                            </span>
                             : <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi eksik', 'Billing details missing')}><FileMinus2 size={15} color="#9CA3AF" /></span>}
                           {finance && (
                             <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
