@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Pencil, Trash2, ChevronRight, FileCheck2, FileMinus2 } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, ChevronRight, File, Check, FileMinus2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, money } from '@/lib/format'
@@ -185,7 +185,11 @@ export default function CustomersPage() {
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
                           {r.hasBillingDetails
-                            ? <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi kayıtlı', 'Billing details on file')}><FileCheck2 size={15} color="#16A34A" /></span>
+                            ? <span className="relative inline-flex size-[27px] shrink-0 items-center justify-center text-green-700"
+                                role="img" aria-label={tx('Fatura bilgisi kayıtlı', 'Billing details on file')} title={tx('Fatura bilgisi kayıtlı', 'Billing details on file')}>
+                                <File size={19} fill="currentColor" aria-hidden="true" />
+                                <Check size={9} strokeWidth={3} aria-hidden="true" className="absolute top-[10px] text-white" />
+                              </span>
                             : <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi eksik', 'Billing details missing')}><FileMinus2 size={15} color="#9CA3AF" /></span>}
                           {finance && (
                             <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
