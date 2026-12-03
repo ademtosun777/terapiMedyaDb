@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num, parseAmount } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Notice, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, THead, field, th } from '@/components/ui'
 
 type Statement = {
   company: (CompanyRow & { sector: string | null; source: string | null; city: string | null; country: string | null; first_order: string | null }) | null
@@ -52,6 +52,8 @@ export default function CustomerCard() {
   const [reload, setReload] = useState(0)
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [showSelectedPayment, setShowSelectedPayment] = useState(false)
   const [orderForm, setOrderForm] = useState<OrderRow | 'new' | null>(null)
   const [editCompany, setEditCompany] = useState(false)
   const [contactForm, setContactForm] = useState<ContactRow | 'new' | null>(null)
@@ -83,6 +85,9 @@ export default function CustomerCard() {
 
   const c = data.company
   const orders = onlyOpen ? data.orders.filter(o => Number(o.remaining) > 0.05) : data.orders
+  const selected = data.orders.filter(o => selectedIds.includes(o.id) && Number(o.remaining) > 0.05)
+  const selectedCurrency = selected[0]?.currency
+  const selectedAmount = selected.reduce((sum, o) => sum + Math.round(Number(o.remaining) * 100), 0) / 100
   const hasAdvance = data.balances.some(b => Number(b.advance) > 0.05)
   const main = data.contacts.find(k => k.is_primary) ?? data.contacts[0]
   // WhatsApp: the first number only; 0xxx → 90xxx.
@@ -127,7 +132,7 @@ export default function CustomerCard() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Müşteri Kartı', 'Customer Statement')}</Link>
+            <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Müşteri Kartı', 'Customer Card')}</Link>
             {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
             {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
             {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
@@ -182,6 +187,15 @@ export default function CustomerCard() {
         <PaymentForm tx={tx} companyId={c.id} currencies={data.balances.map(b => b.currency)}
           onCancel={() => setShowForm(false)}
           onSaved={text => { setShowForm(false); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
+      )}
+
+      {showSelectedPayment && finance && selectedCurrency && (
+        <Modal title={tx('Seçili siparişlere tahsilat', 'Payment for selected orders')} onClose={() => setShowSelectedPayment(false)} wide>
+          <PaymentForm tx={tx} companyId={c.id} currencies={[selectedCurrency]}
+            selection={{ ids: selected.map(o => o.id), currency: selectedCurrency, amount: selectedAmount }}
+            onCancel={() => setShowSelectedPayment(false)}
+            onSaved={text => { setShowSelectedPayment(false); setSelectedIds([]); saved(text) }} />
+        </Modal>
       )}
 
       {orderForm && (
@@ -258,10 +272,16 @@ export default function CustomerCard() {
 
       <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="#E8673A" />}
         title={`${tx('Siparişler', 'Orders')} (${orders.length})`}
-        action={<label className="flex items-center gap-2 text-xs font-normal"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> {tx('Sadece ödenmemişler', 'Only unpaid')}</label>}>
+        action={<div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="flex items-center gap-2 text-xs font-normal"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> {tx('Sadece ödenmemişler', 'Only unpaid')}</label>
+          {finance && selectedCurrency && <Button onClick={() => setShowSelectedPayment(true)}>
+            {tx('Seçilenleri tahsil et', 'Record selected payment')} ({selected.length}) · {money(selectedAmount, selectedCurrency)}
+          </Button>}
+        </div>}>
         {orders.length === 0 ? <Empty>{onlyOpen ? tx('Açık sipariş yok.', 'No open orders.') : tx('Sipariş yok.', 'No orders.')}</Empty> : (
           <table className="w-full text-sm min-w-[820px]">
             <THead tint="#f6f4fb">
+              {finance && <th className={th}><span className="sr-only">{tx('Tahsilat için seç', 'Select for payment')}</span></th>}
               <SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
               <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh><SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
               <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
@@ -278,6 +298,14 @@ export default function CustomerCard() {
                 status: Number(o.remaining) <= 0.05 ? 0 : Number(o.paid) > 0.05 ? 1 : o.due_date < today() ? 3 : 2,
               })[key]).map(o => (
                 <tr key={o.id} className="border-t border-hairline">
+                  {finance && <td className="px-3 py-2">
+                    {Number(o.remaining) > 0.05 && <input type="checkbox" className="size-4 accent-brand"
+                      aria-label={tx('Tahsilat için seç', 'Select for payment') + ' · ' + o.service + ' · ' + d(o.order_date)}
+                      title={selectedCurrency && selectedCurrency !== o.currency ? tx('Aynı para birimindeki siparişleri seçin.', 'Select orders in the same currency.') : undefined}
+                      disabled={Boolean(selectedCurrency && selectedCurrency !== o.currency)}
+                      checked={selectedIds.includes(o.id)}
+                      onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, o.id] : ids.filter(id => id !== o.id))} />}
+                  </td>}
                   <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
                   <td className="px-3 py-2">
@@ -344,14 +372,15 @@ export default function CustomerCard() {
 }
 
 /** Tahsilat ekle: the database allocates it to open orders, oldest due date first. */
-function PaymentForm({ tx, companyId, currencies, onCancel, onSaved }: {
+function PaymentForm({ tx, companyId, currencies, selection, onCancel, onSaved }: {
   tx: Tx; companyId: number; currencies: string[]; onCancel: () => void; onSaved: (text: string) => void
+  selection?: { ids: number[]; currency: string; amount: number }
 }) {
   const supabase = useMemo(() => createClient(), [])
   const [accounts, setAccounts] = useState<{ id: number; name: string; currency: string }[]>([])
   const [date, setDate] = useState(today())
   const [accountId, setAccountId] = useState('')
-  const [currency, setCurrency] = useState(currencies.includes('TRY') || currencies.length === 0 ? 'TRY' : currencies[0])
+  const [currency, setCurrency] = useState(selection?.currency ?? (currencies.includes('TRY') || currencies.length === 0 ? 'TRY' : currencies[0]))
   const [amount, setAmount] = useState('')
   const [notes, setNotes] = useState('')
   const [auto, setAuto] = useState(true)
@@ -364,11 +393,24 @@ function PaymentForm({ tx, companyId, currencies, onCancel, onSaved }: {
   }, [supabase])
 
   async function save() {
-    const value = parseAmount(amount)
+    if (saving) return
+    const value = selection?.amount ?? parseAmount(amount)
     if (!accountId) return setError(tx('Hesap seçin.', 'Choose an account.'))
     if (value === null || Number.isNaN(value) || value <= 0) return setError(tx('Geçerli bir tutar yazın.', 'Enter a valid amount.'))
     setSaving(true)
     setError('')
+    if (selection) {
+      const { error } = await supabase.rpc('record_selected_order_payment', {
+        p_company: companyId, p_account: Number(accountId), p_date: date, p_currency: selection.currency,
+        p_total: value, p_order_ids: selection.ids, p_notes: notes.trim() || null,
+      })
+      setSaving(false)
+      if (error) return setError(error.message.startsWith('Order balances changed')
+        ? tx('Sipariş bakiyeleri değişti. Müşteri kartını yenileyip yeniden seçin.', 'Order balances changed. Refresh the customer card and select again.')
+        : error.message)
+      onSaved(tx(money(value, currency) + ' seçili siparişlere işlendi.', money(value, currency) + ' applied to the selected orders.'))
+      return
+    }
     const { data, error } = await supabase.from('payments')
       .insert({ company_id: companyId, account_id: Number(accountId), payment_date: date, currency, amount: value,
         notes: notes.trim() || null, auto_allocate: auto })
@@ -393,30 +435,30 @@ function PaymentForm({ tx, companyId, currencies, onCancel, onSaved }: {
           <select value={accountId} onChange={e => {
             setAccountId(e.target.value)
             const a = accounts.find(x => String(x.id) === e.target.value)
-            if (a && a.currency !== 'TRY') setCurrency(a.currency)
+            if (!selection && a && a.currency !== 'TRY') setCurrency(a.currency)
           }} className={`${field} w-full mt-1`}>
             <option value="">{tx('Seçin', 'Choose')}</option>
             {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
         <label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
-          <select value={currency} onChange={e => setCurrency(e.target.value)} className={`${field} w-full mt-1`}>
+          <select value={currency} disabled={Boolean(selection)} onChange={e => setCurrency(e.target.value)} className={`${field} w-full mt-1`}>
             {[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])].map(c => <option key={c}>{c}</option>)}
           </select>
         </label>
         <label className="text-xs font-semibold">{tx('Tutar', 'Amount')}
-          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
+          <input inputMode="decimal" readOnly={Boolean(selection)} value={selection ? num(selection.amount) : amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
         </label>
         <label className="text-xs font-semibold">{tx('Not', 'Note')}
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
         </label>
       </div>
       <div className="px-4 pb-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
+        {!selection && <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />
           {tx('Açık siparişlere otomatik dağıt (en eski vadeden başlayarak)', 'Apply to open orders automatically (oldest due date first)')}
-        </label>
-        {!auto && <span className="text-xs text-muted">{tx('Dağıtılmazsa avans olarak kalır.', 'If not applied, it stays as an advance.')}</span>}
+        </label>}
+        {!selection && !auto && <span className="text-xs text-muted">{tx('Dağıtılmazsa avans olarak kalır.', 'If not applied, it stays as an advance.')}</span>}
         {error && <span className="text-sm text-red-500">{error}</span>}
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>

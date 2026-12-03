@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 // Turkish / English, like Bondlio: the choice is kept in this browser and switched from the header.
 
@@ -29,6 +29,14 @@ export function useLang() {
   const lang = useSyncExternalStore(subscribe, read, () => 'tr' as Lang)
   const tx = useCallback((tr: string, en: string) => (lang === 'en' ? en : tr), [lang])
   return { lang, setLang, tx }
+}
+
+export function DocumentLanguage() {
+  const { lang } = useLang()
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+  return null
 }
 
 export const locale = (lang: Lang) => (lang === 'en' ? 'en-GB' : 'tr-TR')

@@ -16,7 +16,7 @@ type Row = {
   id: number; name: string; legal_name: string | null; sector: string | null; city: string | null; country: string | null
   active: boolean; contacts: string | null; active_subscriptions: number; open_try: number; overdue_try: number
   advance_try: number; open_by_currency: Record<string, number>; last_order: string | null; has_records: boolean
-  source_id: number | null; source: string | null; invoice_type: 'faturali' | 'tevkifatli' | 'faturasiz' | null
+  source_id: number | null; source: string | null; hasBillingDetails: boolean
   order_count: number; payment_count: number; last_payment: string | null
 }
 
@@ -26,9 +26,6 @@ const FILTERS: [Filter, string, string][] = [
 ]
 type Col = 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
 const PAGE = 100
-// Faturalı / faturasız by the customer's latest order.
-const isInvoiced = (r: Row) => r.invoice_type === 'faturali' || r.invoice_type === 'tevkifatli'
-
 export default function CustomersPage() {
   const { lang, tx } = useLang()
   const { me } = useMe()
@@ -49,11 +46,24 @@ export default function CustomersPage() {
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
-    supabase.rpc('companies_overview').then(({ data, error }) => {
+    let live = true
+    Promise.all([
+      supabase.rpc('companies_overview'),
+      supabase.from('companies').select('id, tax_number').not('tax_number', 'is', null),
+    ]).then(([overview, billing]) => {
+      if (!live) return
+      const error = overview.error ?? billing.error
       setLoading(false)
-      if (error) setError(error.message)
-      else setRows(data as Row[])
+      setError(error?.message ?? '')
+      if (error) return
+
+      const withBillingDetails = new Set((billing.data ?? []).filter(row => row.tax_number?.trim()).map(row => row.id))
+      setRows((overview.data as Omit<Row, 'hasBillingDetails'>[]).map(row => ({
+        ...row,
+        hasBillingDetails: withBillingDetails.has(row.id),
+      })))
     })
+    return () => { live = false }
   }, [supabase, reload])
 
   const visible = useMemo(() => {
@@ -114,7 +124,7 @@ export default function CustomersPage() {
         <Stat label={tx('Aktif aboneli müşteri', 'With active subscriptions')} value={visible.filter(r => r.active_subscriptions > 0).length} />
         <Stat label={tx('Borçlu müşteri', 'Customers with balance')} value={visible.filter(r => Number(r.open_try) > 0.05).length} hint={money(total)} tone="orange" />
         <Stat label={tx('Vadesi geçen', 'Overdue')} value={money(overdue, 'TRY', false)} hint={tx(`${visible.filter(r => Number(r.overdue_try) > 0.05).length} müşteri`, `${visible.filter(r => Number(r.overdue_try) > 0.05).length} customers`)} tone="red" />
-        <Stat label={tx('Faturalı müşteri', 'Invoiced customers')} value={visible.filter(isInvoiced).length} hint={tx('son siparişine göre', 'by their latest order')} />
+        <Stat label={tx('Fatura bilgisi olan müşteri', 'Customers with billing details')} value={visible.filter(row => row.hasBillingDetails).length} />
       </div>
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3 border border-line">
@@ -174,9 +184,9 @@ export default function CustomersPage() {
                       </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                          {r.invoice_type && (isInvoiced(r)
-                            ? <span className="inline-flex items-center justify-center p-1.5" title={r.invoice_type === 'tevkifatli' ? tx('Faturalı (tevkifatlı) · son siparişe göre', 'Invoiced (withholding) · by latest order') : tx('Faturalı · son siparişe göre', 'Invoiced · by latest order')}><FileCheck2 size={15} color="#16A34A" /></span>
-                            : <span className="inline-flex items-center justify-center p-1.5" title={tx('Faturasız · son siparişe göre', 'Not invoiced · by latest order')}><FileMinus2 size={15} color="#9CA3AF" /></span>)}
+                          {r.hasBillingDetails
+                            ? <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi kayıtlı', 'Billing details on file')}><FileCheck2 size={15} color="#16A34A" /></span>
+                            : <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi eksik', 'Billing details missing')}><FileMinus2 size={15} color="#9CA3AF" /></span>}
                           {finance && (
                             <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
                               className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-white"><Pencil size={15} /></button>

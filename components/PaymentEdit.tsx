@@ -11,7 +11,7 @@ import { Button, Modal, Notice, field } from '@/components/ui'
 // follow); old Sheets payments only take date, account and note (they never changed debt).
 
 type Payment = { id: number; company_id: number; payment_date: string; currency: string; amount: number
-  account_id: number | null; notes: string | null; is_legacy: boolean }
+  account_id: number | null; notes: string | null; is_legacy: boolean; payment_allocations: { is_manual: boolean }[] }
 
 export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
   id: number; canDelete: boolean; onClose: () => void; onSaved: (text: string) => void
@@ -21,6 +21,7 @@ export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
   const [p, setP] = useState<Payment | null>(null)
   const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([])
   const [date, setDate] = useState('')
+  const isSelectedPayment = p?.payment_allocations.some(allocation => allocation.is_manual) ?? false
   const [currency, setCurrency] = useState('TRY')
   const [amount, setAmount] = useState('')
   const [account, setAccount] = useState('')
@@ -30,7 +31,7 @@ export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    supabase.from('payments').select('id, company_id, payment_date, currency, amount, account_id, notes, is_legacy').eq('id', id).single()
+    supabase.from('payments').select('id, company_id, payment_date, currency, amount, account_id, notes, is_legacy, payment_allocations(is_manual)').eq('id', id).single()
       .then(({ data }) => {
         if (!data) return
         const x = data as Payment
@@ -51,7 +52,7 @@ export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
     setSaving(false)
     if (error) return setError(error.message)
     const adv = Number(data ?? 0)
-    onSaved(p.is_legacy ? tx('Tahsilat güncellendi.', 'Payment updated.')
+    onSaved(p.is_legacy || isSelectedPayment ? tx('Tahsilat güncellendi.', 'Payment updated.')
       : adv > 0.05 ? tx(`Tahsilat güncellendi, borç yeniden hesaplandı. ${money(adv, currency)} avans olarak kaldı.`, `Payment updated and the balance recalculated. ${money(adv, currency)} stays as an advance.`)
         : tx('Tahsilat güncellendi, borç yeniden hesaplandı.', 'Payment updated and the balance recalculated.'))
   }
@@ -85,13 +86,14 @@ export function PaymentEdit({ id, canDelete, onClose, onSaved }: {
             <select value={account} onChange={e => setAccount(e.target.value)} className={input}>
               <option value="">{p.is_legacy ? '—' : tx('Seçin', 'Choose')}</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
-            <select value={currency} onChange={e => setCurrency(e.target.value)} disabled={p.is_legacy} className={input}>
+            <select value={currency} onChange={e => setCurrency(e.target.value)} disabled={p.is_legacy || isSelectedPayment} className={input}>
               {['TRY', 'USD', 'EUR', 'GBP', 'AED'].map(c => <option key={c}>{c}</option>)}</select></label>
           <label className="text-xs font-semibold">{tx('Tutar', 'Amount')}
-            <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} disabled={p.is_legacy} className={`${input} text-right tabular`} /></label>
+            <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} disabled={p.is_legacy || isSelectedPayment} className={`${input} text-right tabular`} /></label>
         </div>
         <label className="text-xs font-semibold block">{tx('Not', 'Note')}<input value={notes} onChange={e => setNotes(e.target.value)} className={input} /></label>
-        {!p.is_legacy && <p className="text-[11px] text-muted">{tx('Kaydedince tahsilat açık siparişlere en eskiden başlayarak yeniden dağıtılır; borç ve raporlar güncellenir.',
+        {isSelectedPayment && <p className="text-[11px] text-muted">{tx('Seçili siparişlere yapılan dağıtım korunur. Tarihi, hesabı ve notu düzeltebilirsiniz.', 'Selected order allocations are kept. You can edit the date, account and note.')}</p>}
+        {!p.is_legacy && !isSelectedPayment && <p className="text-[11px] text-muted">{tx('Kaydedince tahsilat açık siparişlere en eskiden başlayarak yeniden dağıtılır; borç ve raporlar güncellenir.',
           'On save the payment is spread again over open orders, oldest first; balance and reports update.')}</p>}
         {error && <Notice tone="red">{error}</Notice>}
       </>}

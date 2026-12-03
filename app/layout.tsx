@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Nunito } from 'next/font/google'
+import { DocumentLanguage } from '@/lib/i18n'
 import './globals.css'
 
 // Same font as Bondlio.
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="tr" className={nunito.className}>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen"><DocumentLanguage />{children}</body>
     </html>
   )
 }

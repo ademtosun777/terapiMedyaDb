@@ -34,7 +34,7 @@ type Statement = {
 }
 
 export default function DebtStatement() {
-  const { sort, toggle } = useSort<'order_date' | 'due_date' | 'service' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
+  const { sort, toggle } = useSort<'id' | 'order_date' | 'due_date' | 'service' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const supabase = useMemo(() => createClient(), [])
   const { lang, setLang, tx } = useLang()
@@ -75,7 +75,7 @@ export default function DebtStatement() {
     : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null }))
 
   useEffect(() => {
-    if (c) document.title = `${tx('Müşteri Kartı', 'Customer Statement')} · ${c.name} · ${fmtDate(today, lang)}`
+    if (c) document.title = `${tx('Müşteri Kartı', 'Customer Card')} · ${c.name} · ${fmtDate(today, lang)}`
   }, [c, lang, today, tx])
 
   return (
@@ -121,7 +121,7 @@ export default function DebtStatement() {
             <div className="flex-1">
               <p className="text-xs" style={{ color: '#8A8A8A' }}>{banks[0]?.legal_name ?? 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'}</p>
               <h1 className="text-3xl font-bold mt-1 leading-tight">
-                <span style={{ color: ORANGE }}>{tx('Müşteri Kartı', 'Customer Statement')}</span>{' '}
+                <span style={{ color: ORANGE }}>{tx('Müşteri Kartı', 'Customer Card')}</span>{' '}
                 <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Account Details')}</span>
               </h1>
               <div className="h-[3px] w-24 mt-3 rounded-full" style={{ background: ORANGE }} />
@@ -174,6 +174,7 @@ export default function DebtStatement() {
             <table className="w-full text-[11.5px] mt-1">
               <thead>
                 <tr style={{ color: '#6B6B6B' }} className="text-left">
+                  <SortTh k="id" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold whitespace-nowrap">{tx('Sipariş ID', 'Order ID')}</SortTh>
                   <SortTh k="order_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Tarih', 'Date')}</SortTh>
                   <SortTh k="due_date" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold">{tx('Vade', 'Due')}</SortTh>
                   <SortTh k="service" sort={sort} onSort={toggle} className="py-2 px-2 font-semibold" firstDir="asc">{tx('Hizmet', 'Service')}</SortTh>
@@ -191,6 +192,7 @@ export default function DebtStatement() {
                   const late = Number(o.remaining) > 0.05 && o.due_date < today
                   return (
                     <tr key={o.id} style={{ background: i % 2 ? '#FCFAF7' : undefined, borderTop: '1px solid #F1ECE4' }}>
+                      <td className="py-1.5 pr-2 tabular whitespace-nowrap">{o.id}</td>
                       <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDate(o.order_date, lang)}</td>
                       <td className="py-1.5 pr-2 whitespace-nowrap" style={{ color: late ? '#B91C1C' : undefined }}>{fmtDate(o.due_date, lang)}</td>
                       <td className="py-1.5 pr-2">
@@ -215,7 +217,7 @@ export default function DebtStatement() {
               <tfoot>
                 {data.totals.map(t => (
                   <tr key={t.currency} className="font-bold" style={{ borderTop: `2px solid ${ORANGE}` }}>
-                    <td className="py-2 pr-2" colSpan={3}>{tx('Genel toplam', 'Grand total')} · {t.currency} <span className="font-normal" style={{ color: '#8A8A8A' }}>({t.n} {tx('kalem', 'items')})</span></td>
+                    <td className="py-2 pr-2" colSpan={4}>{tx('Genel toplam', 'Grand total')} · {t.currency} <span className="font-normal" style={{ color: '#8A8A8A' }}>({t.n} {tx('kalem', 'items')})</span></td>
                     <td />
                     <td />
                     <td className="py-2 pl-2 text-right tabular whitespace-nowrap">{money(t.subtotal, t.currency)}</td>
