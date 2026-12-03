@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Building2, UserRound } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -111,7 +113,7 @@ export function CustomerForm({ company, onClose, onSaved }: {
           </select>
         </label>
         <label className={label}>{tx('Müşteri olduğu tarih', 'Customer since')}
-          <input type="date" value={since ?? ''} onChange={e => setSince(e.target.value)} className={`${field} w-full mt-1`} />
+          <DateInput value={since ?? ''} onChange={e => setSince(e.target.value)} className={`${field} w-full mt-1`} />
         </label>
         <label className={label}>{tx('Web sitesi', 'Website')}
           <input value={website} onChange={e => setWebsite(e.target.value)} placeholder="ornekklinik.com" className={`${field} w-full mt-1`} />
@@ -154,8 +156,9 @@ export function CustomerForm({ company, onClose, onSaved }: {
 }
 
 /** Kişi ekle / düzenle for a company. A new person can also be an existing contact (e.g. one person, several clinics). */
-export function ContactForm({ companyId, contact, hasPrimary, onClose, onSaved }: {
+export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false, companyName, onClose, onSaved }: {
   companyId: number; contact?: ContactRow | null; hasPrimary: boolean
+  removeOnly?: boolean; companyName?: string
   onClose: () => void; onSaved: (text: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
@@ -211,12 +214,27 @@ export function ContactForm({ companyId, contact, hasPrimary, onClose, onSaved }
   }
 
   async function remove() {
+    if (!contact || saving) return
     setSaving(true)
-    const { error } = await supabase.from('company_contacts').delete().eq('company_id', companyId).eq('contact_id', contact!.id)
+    setError('')
+    const { data, error } = await supabase.from('company_contacts').delete().eq('company_id', companyId)
+      .eq('contact_id', contact.id).select('contact_id').maybeSingle()
     setSaving(false)
-    if (error) return setError(error.message)
+    if (error || !data) return setError(error?.message ?? tx('Müşteri bağlantısı bulunamadı.', 'Customer link not found.'))
     onSaved(tx('Kişi bu müşteriden çıkarıldı.', 'Contact removed from this customer.'))
   }
+
+  if (removeOnly && contact) return (
+    <Modal title={tx('Yetkiliyi müşteriden çıkar', 'Remove contact from customer')} onClose={() => { if (!saving) onClose() }}
+      footer={<div className="ml-auto flex gap-2">
+        <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
+        <Button variant="danger" onClick={remove} disabled={saving}>{tx('Evet, çıkar', 'Yes, remove')}</Button>
+      </div>}>
+      <p className="text-sm font-semibold">{contact.full_name}{companyName && ' · ' + companyName}</p>
+      <p className="text-sm text-gray-600">{tx('Yetkilinin bu firmayla olan bağlantısı kaldırılacak.', 'The contact’s link to this company will be removed.')}</p>
+      {error && <Notice tone="red">{error}</Notice>}
+    </Modal>
+  )
 
   const label = 'text-xs font-semibold block'
   const linked = existing.find(x => x.id === linkId)
@@ -276,7 +294,7 @@ export function ContactForm({ companyId, contact, hasPrimary, onClose, onSaved }
       )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} />
-        {tx('Ana kişi', 'Main contact')}
+        {tx('Firma Ana Yetkilisi', 'Primary Company Contact')}
       </label>
       {error && <Notice tone="red">{error}</Notice>}
     </Modal>

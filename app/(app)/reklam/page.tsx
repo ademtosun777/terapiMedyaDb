@@ -1,5 +1,7 @@
 'use client'
 
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -222,14 +224,13 @@ export default function AdSpendPanel() {
                 <th className="px-3 py-2.5 w-10" />
               </tr>
             </thead>
-            <tbody>
-              {sortRows(visible, adSort, (s, key) => ({
+            <PagedRows columns={finance ? 6 : 5} rows={sortRows(visible, adSort, (s, key) => ({
                 customer: s.companies.name + " ? " + s.services.name,
                 person: s.team_members?.full_name,
                 pricing: pricingText(s, tx),
                 spend: spends[s.id]?.spend ?? null,
                 fee: spends[s.id]?.override_fee ?? spends[s.id]?.calculated_fee ?? null,
-              })[key]).map(s => {
+              })[key])} render={s => {
                 const sp = spends[s.id]
                 const locked = !!sp?.locked
                 const draft = drafts[s.id]
@@ -293,8 +294,7 @@ export default function AdSpendPanel() {
                     </td>
                   </tr>
                 )
-              })}
-            </tbody>
+              }} />
           </table>
         )}
       </Card>

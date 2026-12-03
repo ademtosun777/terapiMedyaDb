@@ -41,6 +41,12 @@ export function DocumentLanguage() {
 
 export const locale = (lang: Lang) => (lang === 'en' ? 'en-GB' : 'tr-TR')
 
-export function fmtDate(d: string | null | undefined, lang: Lang) {
-  return d ? new Date(d).toLocaleDateString(locale(lang)) : '—'
+export function formatCalendarDate(value: string) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  return parts ? parts[3] + '.' + parts[2] + '.' + parts[1] : ''
+}
+
+export function fmtDate(d: string | null | undefined, _lang: Lang) {
+  void _lang
+  return d ? formatCalendarDate(d) || '—' : '—'
 }

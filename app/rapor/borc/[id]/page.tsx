@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -93,10 +95,10 @@ export default function DebtStatement() {
             ))}
           </div>
           <label className="text-xs text-muted flex items-center gap-1.5">{tx('Tarih', 'From')}
-            <input type="date" value={from} onChange={e => setFrom(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
+            <DateInput value={from} onChange={e => setFrom(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
           </label>
           <label className="text-xs text-muted flex items-center gap-1.5">–
-            <input type="date" value={to} onChange={e => setTo(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
+            <DateInput value={to} onChange={e => setTo(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
           </label>
           <span className="flex-1" />
           <div className="flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">

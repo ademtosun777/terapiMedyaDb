@@ -1,19 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
-import { Pager } from '@/components/Pager'
+import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { PaymentEdit } from '@/components/PaymentEdit'
+import { PaymentForm, type PaymentBalance } from '@/components/PaymentForm'
 import { SortTh, useSort } from '@/components/SortTh'
-import { Badge, Card, Empty, Notice, PageHeader, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 import { TINT, money } from '@/lib/format'
-import { fmtDate, useLang } from '@/lib/i18n'
+import { fmtDate, locale, useLang } from '@/lib/i18n'
 import { canFinance, useMe } from '@/lib/me'
 import { createClient } from '@/lib/supabase/client'
 
-const PAGE_SIZE = 100
 const columns = {
   date: 'payment_date',
   customer: 'company(name)',
@@ -36,25 +36,50 @@ export default function PaymentsPage() {
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [payer, setPayer] = useState('')
+  const [payerBalances, setPayerBalances] = useState<{ id: string; rows: PaymentBalance[] | null; error: string } | null>(null)
+  const [summary, setSummary] = useState<{ key: string; rows: { currency: string; amount: number }[]; error: string } | null>(null)
   const [message, setMessage] = useState('')
   const [customers, setCustomers] = useState<{ id: number; name: string }[]>([])
+  const { from, to } = rangeDates(range)
+  const summaryKey = JSON.stringify([from, to, customer, search, revision])
+  const totals = summary?.key === summaryKey ? summary : null
 
   const query = useMemo(() => {
     let request = supabase.from('payments')
       .select('id, company_id, payment_date, amount, currency, notes, is_legacy, company:companies(name), account:accounts(name)', { count: 'exact' })
-    const { from, to } = rangeDates(range)
     if (from) request = request.gte('payment_date', from)
     if (to) request = request.lte('payment_date', to)
     if (customer) request = request.eq('company_id', Number(customer))
     if (search) request = request.ilike('notes', '%' + search + '%')
     return request.order(columns[sort.key], { ascending: sort.dir === 'asc', nullsFirst: false })
       .order('id', { ascending: false })
-      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
-  }, [supabase, range, customer, search, sort, page])
+      .range(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE - 1)
+  }, [supabase, from, to, customer, search, sort, page])
 
   type Result = Awaited<typeof query>
   const [response, setResponse] = useState<{ query: typeof query; revision: number; result: Result } | null>(null)
   const result = response?.query === query && response.revision === revision ? response.result : null
+
+  useEffect(() => {
+    let active = true
+    supabase.rpc('payments_totals', { p_from: from, p_to: to, p_company: customer ? Number(customer) : null, p_notes: search || null })
+      .then(({ data, error }) => {
+        if (active) setSummary({ key: summaryKey, rows: data ?? [], error: error?.message ?? '' })
+      })
+    return () => { active = false }
+  }, [supabase, from, to, customer, search, summaryKey])
+
+  useEffect(() => {
+    if (!adding || !payer) return
+    let active = true
+    supabase.from('company_balances').select('currency,remaining').eq('company_id', Number(payer)).order('currency')
+      .then(({ data, error }) => {
+        if (active) setPayerBalances({ id: payer, rows: data, error: error?.message ?? '' })
+      })
+    return () => { active = false }
+  }, [supabase, payer, adding])
 
   useEffect(() => {
     let active = true
@@ -76,7 +101,7 @@ export default function PaymentsPage() {
     let active = true
     query.then(result => {
       if (!active) return
-      const lastPage = Math.max(0, Math.ceil((result.count ?? 0) / PAGE_SIZE) - 1)
+      const lastPage = Math.max(0, Math.ceil((result.count ?? 0) / DEFAULT_PAGE_SIZE) - 1)
       if (!result.error && page > lastPage) setPage(lastPage)
       else setResponse({ query, revision, result })
     })
@@ -87,24 +112,41 @@ export default function PaymentsPage() {
     setPage(0)
     toggle(key, direction)
   }
+  const selectedBalances = payerBalances?.id === payer ? payerBalances : null
+  const filtering = range.kind !== 'all' || Boolean(customer || note)
 
   return (
     <>
-      <PageHeader title={tx('Tahsilatlar', 'Payments')} />
-      <div className="mb-3">
-        <DateRangeFilter value={range} onChange={value => { setRange(value); setPage(0) }} />
+      <PageHeader title={tx('Tahsilatlar', 'Payments')}>
+        {finance && <Button onClick={() => { setMessage(''); setPayer(customer); setPayerBalances(null); setAdding(true) }}>
+          <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Tahsilat Ekle', 'Add Payment')}</span>
+        </Button>}
+      </PageHeader>
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label={tx('Tahsilat sayısı', 'Payment count')} value={result?.count?.toLocaleString(locale(lang)) ?? '—'}
+          tint={TINT.payments} hint={tx('Seçili filtreye göre', 'Based on current filters')} />
+        {totals?.rows.map(row => <Stat key={row.currency} label={tx('Toplam tahsilat', 'Total collected') + ' · ' + row.currency}
+          value={money(row.amount, row.currency)} tone="green" />)}
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select className={field} value={customer} onChange={e => { setCustomer(e.target.value); setPage(0) }}
+      <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+        <div className="relative min-w-44 flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input type="search" className={field + ' w-full pl-9'} value={note} onChange={e => setNote(e.target.value)}
+            aria-label={tx('Notlarda ara', 'Search notes')} placeholder={tx('Notlarda ara', 'Search notes')} />
+        </div>
+        <select className={field + ' max-w-52'} value={customer} onChange={e => { setCustomer(e.target.value); setPage(0) }}
           aria-label={tx('Müşteri', 'Customer')}>
           <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
           {customers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <input type="search" className={field} value={note} onChange={e => setNote(e.target.value)}
-          aria-label={tx('Notlarda ara', 'Search notes')} placeholder={tx('Notlarda ara', 'Search notes')} />
-      </div>
+        <DateRangeFilter compact value={range} onChange={value => { setRange(value); setPage(0) }} />
+        {filtering && <Button variant="ghost" onClick={() => { setRange(defaultRange()); setCustomer(''); setNote(''); setSearch(''); setPage(0) }}>
+          {tx('Temizle', 'Clear')}
+        </Button>}
+      </Card>
       {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
       {result?.error && <div className="mb-3"><Notice tone="red">{result.error.message}</Notice></div>}
+      {totals?.error && <div className="mb-3"><Notice tone="red">{tx('Tahsilat özeti yüklenemedi.', 'Payment totals could not be loaded.')}</Notice></div>}
       <Card className="overflow-x-auto">
         {!result ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty>
           : !result.data?.length ? <Empty>{tx('Tahsilat bulunamadı.', 'No payments found.')}</Empty>
@@ -141,7 +183,19 @@ export default function PaymentsPage() {
               </tbody>
             </table>}
       </Card>
-      {result && <Pager page={page} size={PAGE_SIZE} total={result.count ?? 0} onPage={setPage} />}
+      {result && <Pager page={page} size={DEFAULT_PAGE_SIZE} total={result.count ?? 0} onPage={setPage} />}
+      {adding && finance && <Modal title={tx('Tahsilat Ekle', 'Add Payment')} tint={TINT.payments} onClose={() => setAdding(false)}>
+        <label className="grid gap-1 text-xs font-semibold">{tx('Müşteri', 'Customer')}
+          <select className={field} value={payer} onChange={e => { setPayerBalances(null); setPayer(e.target.value) }}>
+            <option value="">{tx('Müşteri seçin', 'Choose a customer')}</option>
+            {customers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {payer && !selectedBalances && <Empty>{tx('Bakiye yükleniyor…', 'Loading balance…')}</Empty>}
+        {selectedBalances?.error && <Notice tone="red">{selectedBalances.error}</Notice>}
+        {selectedBalances?.rows && <PaymentForm key={payer} tx={tx} companyId={Number(payer)} balances={selectedBalances.rows} embedded
+          onCancel={() => setAdding(false)} onSaved={text => { setAdding(false); setMessage(text); setPage(0); setRevision(value => value + 1) }} />}
+      </Modal>}
       {editing !== null && finance && <PaymentEdit id={editing} canDelete onClose={() => setEditing(null)} onSaved={text => {
         setEditing(null)
         setMessage(text)

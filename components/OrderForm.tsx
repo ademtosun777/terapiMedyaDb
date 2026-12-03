@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReceiptText, X, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -196,10 +198,10 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <label className={label}>{tx('Sipariş tarihi', 'Order date')} *
-              <input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)} className={input} />
+              <DateInput value={orderDate} onChange={e => setOrderDate(e.target.value)} className={input} />
             </label>
             <label className={label}>{tx('Vade', 'Due date')}
-              <input type="date" value={dueDate} min={orderDate} onChange={e => setDueDate(e.target.value)} className={input} />
+              <DateInput value={dueDate} min={orderDate} onChange={e => setDueDate(e.target.value)} className={input} />
             </label>
             <label className={label}>{tx('Dönem (aylık hizmet)', 'Period (monthly)')}
               <input type="month" value={period} onChange={e => setPeriod(e.target.value)} className={input} />
@@ -230,7 +232,7 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
                   .map(t => <option key={t} value={t}>{invoiceLabel(t, lang)}</option>)}
               </select>
             </label>
-            <label className={label}>{tx('Dış maliyet', 'Outsourcing cost')}
+            <label className={label}>{tx('Maliyet', 'Cost')}
               <input inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} />
             </label>
           </div>

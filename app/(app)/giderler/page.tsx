@@ -10,7 +10,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money } from '@/lib/format'
 import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
-import { Pager } from '@/components/Pager'
+import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
 
 export default function ExpensesPage() {
@@ -22,7 +22,6 @@ export default function ExpensesPage() {
 
   const [range, setRange] = useState(() => defaultRange())
   const [page, setPage] = useState(0)
-  const pageSize = 100
   const { from, to } = rangeDates(range)
   const [entity, setEntity] = useState('')
   const [type, setType] = useState('')
@@ -149,7 +148,7 @@ export default function ExpensesPage() {
                 notes: r.notes,
                 amount: Number(r.amount),
                 tryAmount: Number(r.amount_try),
-              })[key]).slice(page * pageSize, (page + 1) * pageSize).map(r => (
+              })[key]).slice(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE).map(r => (
                 <tr key={r.id} className="border-t border-hairline hover:bg-bg">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
                   <td className="px-3 py-2">
@@ -182,7 +181,7 @@ export default function ExpensesPage() {
             </tfoot>
           </table>
         )}
-        {!loading && <Pager page={page} size={pageSize} total={rows.length} onPage={setPage} />}
+        {!loading && <Pager page={page} size={DEFAULT_PAGE_SIZE} total={rows.length} onPage={setPage} />}
       </Card>
 
       {editing && (

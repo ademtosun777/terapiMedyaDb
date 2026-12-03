@@ -1,7 +1,24 @@
 'use client'
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { useLang } from '@/lib/i18n'
+
+export const DEFAULT_PAGE_SIZE = 50
+
+export function PagedRows<T>({ rows, columns, render }: {
+  rows: T[]; columns: number; render: (row: T, index: number) => React.ReactNode
+}) {
+  const [requestedPage, setPage] = useState(0)
+  const page = Math.min(requestedPage, Math.max(0, Math.ceil(rows.length / DEFAULT_PAGE_SIZE) - 1))
+  const offset = page * DEFAULT_PAGE_SIZE
+  return <>
+    <tbody>{rows.slice(offset, offset + DEFAULT_PAGE_SIZE).map((row, index) => render(row, offset + index))}</tbody>
+    {rows.length > DEFAULT_PAGE_SIZE && <tfoot><tr><td colSpan={columns}>
+      <Pager page={page} size={DEFAULT_PAGE_SIZE} total={rows.length} onPage={setPage} />
+    </td></tr></tfoot>}
+  </>
+}
 
 /** "1–100 / 372" with previous / next, Bondlio style. page is 0-based. */
 export function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (p: number) => void }) {

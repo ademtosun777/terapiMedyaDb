@@ -9,7 +9,7 @@ import { TINT, money } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
 import { CustomerForm, type CompanyRow } from '@/components/CustomerForms'
-import { Pager } from '@/components/Pager'
+import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 type Row = {
@@ -25,7 +25,6 @@ const FILTERS: [Filter, string, string][] = [
   ['all', 'Hepsi', 'All'], ['debt', 'Borcu olanlar', 'With balance'], ['overdue', 'Vadesi geçen', 'Overdue'],
 ]
 type Col = 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
-const PAGE = 100
 export default function CustomersPage() {
   const { lang, tx } = useLang()
   const { me } = useMe()
@@ -79,7 +78,7 @@ export default function CustomersPage() {
     })[k])
   }, [rows, q, filter, sort])
 
-  const shown = visible.slice(page * PAGE, (page + 1) * PAGE)
+  const shown = visible.slice(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE)
   const total = visible.reduce((s, r) => s + Number(r.open_try), 0)
   const overdue = visible.reduce((s, r) => s + Number(r.overdue_try), 0)
   const changeFilter = (fn: () => void) => { fn(); setPage(0) }
@@ -219,7 +218,7 @@ export default function CustomersPage() {
                 </tr>
               </tfoot>
             </table>
-            <Pager page={page} size={PAGE} total={visible.length} onPage={setPage} />
+            <Pager page={page} size={DEFAULT_PAGE_SIZE} total={visible.length} onPage={setPage} />
           </>
         )}
       </Card>

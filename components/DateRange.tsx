@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useLang } from '@/lib/i18n'
 import { periodOf, shiftPeriod } from '@/lib/format'
 import { PeriodPicker, field } from '@/components/ui'
@@ -27,8 +29,8 @@ export function rangeDates(r: Range): { from: string | null; to: string | null }
   }
 }
 
-export function DateRangeFilter({ value, onChange, allLabel }: {
-  value: Range; onChange: (r: Range) => void; allLabel?: [string, string]
+export function DateRangeFilter({ value, onChange, allLabel, compact = false }: {
+  value: Range; onChange: (r: Range) => void; allLabel?: [string, string]; compact?: boolean
 }) {
   const { tx } = useLang()
   const opts: [RangeKind, string, string][] = [
@@ -38,18 +40,21 @@ export function DateRangeFilter({ value, onChange, allLabel }: {
   ]
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-white border border-line">
+      {compact ? <select className={field} value={value.kind} aria-label={tx('Tarih aralığı', 'Date range')}
+        onChange={e => onChange({ ...value, kind: e.target.value as RangeKind })}>
+        {opts.map(([key, tr, en]) => <option key={key} value={key}>{tx(tr, en)}</option>)}
+      </select> : <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-white border border-line">
         {opts.map(([k, tr, en]) => (
           <button key={k} type="button" onClick={() => onChange({ ...value, kind: k })} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
             style={value.kind === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
         ))}
-      </div>
+      </div>}
       {value.kind === 'month' && <PeriodPicker value={value.month} onChange={m => onChange({ ...value, month: m })} />}
       {value.kind === 'custom' && (
         <div className="flex items-center gap-1.5 text-xs">
-          <input type="date" value={value.from} onChange={e => onChange({ ...value, from: e.target.value })} className={field} aria-label={tx('Başlangıç', 'From')} />
+          <DateInput value={value.from} onChange={e => onChange({ ...value, from: e.target.value })} className={field} aria-label={tx('Başlangıç', 'From')} />
           <span className="text-muted">–</span>
-          <input type="date" value={value.to} onChange={e => onChange({ ...value, to: e.target.value })} className={field} aria-label={tx('Bitiş', 'To')} />
+          <DateInput value={value.to} onChange={e => onChange({ ...value, to: e.target.value })} className={field} aria-label={tx('Bitiş', 'To')} />
         </div>
       )}
     </div>

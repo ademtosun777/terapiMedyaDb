@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useEffect, useMemo, useState } from 'react'
 import { TrendingDown, X, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -105,7 +107,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: {
 
           <div className="grid sm:grid-cols-3 gap-3">
             <label className={label}>{tx('Tarih', 'Date')} *
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className={input} />
+              <DateInput value={date} onChange={e => setDate(e.target.value)} className={input} />
             </label>
             <label className={label}>{tx('Gider türü', 'Expense type')} *
               <select value={typeId ?? ''} onChange={e => { setTypeId(e.target.value ? Number(e.target.value) : null); setCategoryId(null) }} className={input}>

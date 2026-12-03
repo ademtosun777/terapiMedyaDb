@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -94,7 +96,7 @@ export function PaymentEdit({ id, canDelete, deleteOnly = false, onClose, onSave
         {p.is_legacy && <Notice>{tx('Bu tahsilat Google Sheets’ten geldi. Borç sipariş bazında taşındığı için tutarı ve para birimi değiştirilemez, silinemez; tarih, hesap ve not düzeltilebilir.',
           'This payment came from Google Sheets. The debt was carried per order, so its amount and currency cannot change and it cannot be deleted; date, account and note can.')}</Notice>}
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
+          <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<DateInput value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
           <label className="text-xs font-semibold">{tx('Hesap', 'Account')}{!p.is_legacy && ' *'}
             <select value={account} onChange={e => setAccount(e.target.value)} className={input}>
               <option value="">{p.is_legacy ? '—' : tx('Seçin', 'Choose')}</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>

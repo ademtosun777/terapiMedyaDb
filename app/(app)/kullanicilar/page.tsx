@@ -1,5 +1,7 @@
 'use client'
 
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -106,13 +108,12 @@ export default function UsersPage() {
                 <th className="px-3 py-2.5" />
               </tr>
             </thead>
-            <tbody>
-              {sortRows(profiles, userSort, (p, key) => ({
+            <PagedRows columns={5} rows={sortRows(profiles, userSort, (p, key) => ({
                 name: p.full_name || p.email,
                 role: roleLabel(p.role, lang),
                 member: members.find(m => m.id === p.team_member_id)?.full_name,
                 signIn: auth[p.id]?.last_sign_in_at,
-              })[key]).map(p => {
+              })[key])} render={p => {
                 const a = auth[p.id]
                 const self = p.id === me?.id
                 return (
@@ -154,8 +155,7 @@ export default function UsersPage() {
                     </td>
                   </tr>
                 )
-              })}
-            </tbody>
+              }} />
           </table>
         )}
       </Card>

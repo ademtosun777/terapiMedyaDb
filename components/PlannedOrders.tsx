@@ -1,5 +1,9 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -90,8 +94,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
               <SortTh k="amount" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini tutar', 'Estimate')}</SortTh><SortTh k="cost" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini maliyet', 'Est. cost')}</SortTh>
               <SortTh k="profit" sort={planSort} onSort={planToggle} align="right">{tx('Beklenen kâr', 'Expected profit')}</SortTh><SortTh k="status" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Durum', 'Status')}</SortTh><th className={th} />
             </THead>
-            <tbody>
-              {sortRows(rows, planSort, (p, key) => ({
+            <PagedRows columns={8} rows={sortRows(rows, planSort, (p, key) => ({
                 date: p.planned_date,
                 customer: p.companies.name + " ? " + p.services.name,
                 invoice: invoiceLabel(p.invoice_type, lang),
@@ -99,7 +102,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
                 cost: Number(p.est_cost),
                 profit: Number(p.amount) - Number(p.est_cost),
                 status: p.status,
-              })[key]).map(p => (
+              })[key])} render={p => (
                 <tr key={p.id} className={`border-t border-hairline ${p.status === 'planned' ? '' : 'opacity-60'}`}>
                   <td className="px-3 py-2 whitespace-nowrap" style={{ color: p.status === 'planned' && p.planned_date < today() ? '#EF4444' : undefined }}>{fmtDate(p.planned_date, lang)}</td>
                   <td className="px-3 py-2"><Link href={`/musteriler/${p.company_id}`} className="font-semibold hover:text-brand">{p.companies.name}</Link>
@@ -119,8 +122,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
                     </>}
                   </td>
                 </tr>
-              ))}
-            </tbody>
+              )} />
           </table>
         )}
       </Card>
@@ -133,7 +135,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
           <p className="text-sm">{tx(`${converting.companies.name} · ${converting.services.name} · ${money(converting.amount, converting.currency)} (KDV hariç) gerçek sipariş olacak ve borca yazılacak.`,
             `${converting.companies.name} · ${converting.services.name} · ${money(converting.amount, converting.currency)} (excl. VAT) becomes a real order and is added to the balance.`)}</p>
           <label className="text-xs font-semibold block">{tx('Sipariş tarihi', 'Order date')}
-            <input type="date" value={convertDate} onChange={e => setConvertDate(e.target.value)} className={`${field} w-full mt-1`} /></label>
+            <DateInput value={convertDate} onChange={e => setConvertDate(e.target.value)} className={`${field} w-full mt-1`} /></label>
           <p className="text-[11px] text-muted">{tx('Vade sipariş tarihinden 15 gün sonra olur; siparişten değiştirilebilir.', 'Due date: 15 days after the order date; editable on the order.')}</p>
         </Modal>
       )}
@@ -195,7 +197,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
           <option value="">—</option>{services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <label className={label}>{tx('Planlanan tarih', 'Planned date')} *<input type="date" value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
+        <label className={label}>{tx('Planlanan tarih', 'Planned date')} *<DateInput value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
         <label className={label}>{tx('Para birimi', 'Currency')}<select value={currency} onChange={e => setCurrency(e.target.value)} className={input}>
           {['TRY', 'USD', 'EUR', 'GBP', 'AED'].map(c => <option key={c}>{c}</option>)}</select></label>
         <label className={label}>{tx('Tahmini tutar (KDV hariç)', 'Estimate (excl. VAT)')} *<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} /></label>

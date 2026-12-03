@@ -1,5 +1,9 @@
 ﻿'use client'
 
+import { DateInput } from '@/components/DateInput'
+
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -283,15 +287,14 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
               <SortTh k="incoming" sort={movementSort} onSort={movementToggle} align="right">{tx('Giren', 'In')}</SortTh><SortTh k="outgoing" sort={movementSort} onSort={movementToggle} align="right">{tx('Çıkan', 'Out')}</SortTh><SortTh k="balance" sort={movementSort} onSort={movementToggle} align="right">{tx('Bakiye', 'Balance')}</SortTh>
               {onReassign && <th scope="col" className="px-2"><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>}
             </THead>
-            <tbody>
-              {sortRows(rows, movementSort, (m, key) => ({
+            <PagedRows columns={onReassign ? 7 : 6} rows={sortRows(rows, movementSort, (m, key) => ({
                 date: m.day,
                 kind: label(m.kind),
                 desc: m.description,
                 incoming: Number(m.amount_in) || null,
                 outgoing: Number(m.amount_out) || null,
                 balance: Number(m.balance),
-              })[key]).map(m => (
+              })[key])} render={m => (
                 <tr key={`${m.kind}-${m.ref_id}`} className="border-t border-hairline">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(m.day, lang)}</td>
                   <td className="px-3 py-2 whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-xs font-semibold">
@@ -306,8 +309,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
                       className="rounded-lg p-1.5 text-gray-600 hover:bg-brand-soft hover:text-brand"><ArrowLeftRight size={15} aria-hidden="true" /></button>}
                   </td>}
                 </tr>
-              ))}
-            </tbody>
+              )} />
           </table>
         </div>
       )}
@@ -411,12 +413,11 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
         </div>
         <table className="w-full text-sm">
           <THead tint="#faf7f2"><SortTh k="denomination" sort={noteSort} onSort={noteToggle}>{tx('Banknot', 'Note')}</SortTh><SortTh k="pieces" sort={noteSort} onSort={noteToggle} align="right">{tx('Adet', 'Pieces')}</SortTh><SortTh k="total" sort={noteSort} onSort={noteToggle} align="right">{tx('Toplam', 'Total')}</SortTh></THead>
-          <tbody>
-            {sortRows(notesList, noteSort, (d, key) => ({
+          <PagedRows columns={3} rows={sortRows(notesList, noteSort, (d, key) => ({
               denomination: d,
               pieces: Number(pieces[d]) || 0,
               total: d * (Number(pieces[d]) || 0),
-            })[key]).map(d => (
+            })[key])} render={d => (
               <tr key={d} className="border-t border-hairline">
                 <td className="px-3 py-1.5 font-semibold tabular">{money(d, currency, false)}</td>
                 <td className="px-3 py-1.5 text-right">
@@ -425,8 +426,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
                 </td>
                 <td className="px-3 py-1.5 text-right tabular">{Number(pieces[d]) ? money(d * Number(pieces[d]), currency, false) : '—'}</td>
               </tr>
-            ))}
-          </tbody>
+            )} />
         </table>
         <div className="rounded-xl bg-bg px-4 py-3 text-sm space-y-1">
           <p className="flex justify-between"><span>{tx('Sayılan', 'Counted')}</span><b className="tabular">{money(total, currency)}</b></p>
@@ -436,7 +436,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
         </div>
         {canSave && (
           <div className="flex flex-wrap gap-2 items-center">
-            <input type="date" value={date} onChange={e => setDate(e.target.value)} className={field} />
+            <DateInput value={date} onChange={e => setDate(e.target.value)} className={field} />
             <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('Not', 'Note')} className={`${field} flex-1 min-w-32`} />
             <Button onClick={save} disabled={saving || total === 0}>{saving ? '…' : tx('Sayımı kaydet', 'Save count')}</Button>
           </div>
@@ -557,7 +557,7 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
                   {CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
                 <input inputMode="decimal" value={o.amount} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))}
                   placeholder="0,00" className={`${field} bg-white w-36 text-right tabular`} />
-                <input type="date" value={o.date} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} className={`${field} bg-white`} />
+                <DateInput value={o.date} onChange={e => setOpenings(l => l.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} className={`${field} bg-white`} />
                 <button type="button" onClick={() => setOpenings(l => l.filter((_, j) => j !== i))} className="text-xs text-red-500 hover:underline">{tx('Kaldır', 'Remove')}</button>
               </div>
             ))}
@@ -628,7 +628,7 @@ function TransferForm({ accounts, source, tx, onClose, onSaved }: {
         <label className="text-xs font-semibold">{tx('Giren para birimi / tutar', 'Currency / amount in')}
           <div className="flex gap-1 mt-1"><select value={toCur} onChange={e => setToCur(e.target.value)} className={field}>{curOpts(ta).map(c => <option key={c}>{c}</option>)}</select>
             <input inputMode="decimal" value={cross ? toAmount : amount} disabled={!cross} onChange={e => setToAmount(e.target.value)} placeholder="0,00" className={`${field} flex-1 min-w-0 text-right tabular`} /></div></label>
-        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
+        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<DateInput value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
         <label className="text-xs font-semibold">{tx('Not', 'Note')}<input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. kasadan bankaya', 'e.g. cash to bank')} className={input} /></label>
       </div>
       {cross && parseAmount(amount) && parseAmount(toAmount) ? (
@@ -684,7 +684,7 @@ function MoveForm({ accounts, tx, onClose, onSaved }: { accounts: Account[]; tx:
         <label className="text-xs font-semibold">{tx('Para birimi / tutar', 'Currency / amount')}
           <div className="flex gap-1 mt-1"><select value={currency} onChange={e => setCurrency(e.target.value)} className={field}>{[...new Set([...(a?.lines.map(l => l.currency) ?? []), ...CURRENCIES])].map(c => <option key={c}>{c}</option>)}</select>
             <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} flex-1 min-w-0 text-right tabular`} /></div></label>
-        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
+        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}<DateInput value={date} onChange={e => setDate(e.target.value)} className={input} /></label>
         <label className="text-xs font-semibold">{tx('Açıklama', 'Description')} *<input value={notes} onChange={e => setNotes(e.target.value)} className={input} /></label>
       </div>
       {error && <Notice tone="red">{error}</Notice>}

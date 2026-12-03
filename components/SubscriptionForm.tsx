@@ -1,5 +1,7 @@
 'use client'
 
+import { DateInput } from '@/components/DateInput'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Repeat } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -117,7 +119,7 @@ export function SubscriptionForm({ companyId, sub, onClose, onSaved }: {
           <p className="text-sm">{tx('Abonelik hangi tarihte bitsin? O ay hâlâ borçlandırılır, sonraki aylar borçlandırılmaz.',
             'On which date does the subscription end? That month is still billed, later months are not.')}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <input type="date" value={endDate} min={start} onChange={e => setEndDate(e.target.value)} className={field} />
+            <DateInput value={endDate} min={start} onChange={e => setEndDate(e.target.value)} className={field} />
             <Button variant="danger" disabled={saving || !endDate}
               onClick={() => write({ status: 'ended', end_date: endDate }, tx(`Abonelik ${fmtDate(endDate, lang)} itibarıyla bitti.`, `Subscription ended on ${fmtDate(endDate, lang)}.`))}>
               {tx('Aboneliği bitir', 'End subscription')}</Button>
@@ -141,7 +143,7 @@ export function SubscriptionForm({ companyId, sub, onClose, onSaved }: {
           {billed && <span className="text-[11px] font-normal text-muted">{tx('Borçlandırılmış abonelikte hizmet değişmez; bitirip yenisini açın.', 'A billed subscription keeps its service; end it and open a new one.')}</span>}
         </label>
         <label className={label}>{tx('Başlangıç', 'Start date')} *
-          <input type="date" value={start} onChange={e => setStart(e.target.value)} className={input} />
+          <DateInput value={start} onChange={e => setStart(e.target.value)} className={input} />
         </label>
       </div>
 

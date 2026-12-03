@@ -1,5 +1,7 @@
 'use client'
 
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -52,6 +54,7 @@ export default function BillingPage() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [amounts, setAmounts] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [running, setRunning] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
@@ -63,7 +66,14 @@ export default function BillingPage() {
     supabase.rpc('billing_preview', { p_period: period }).then(({ data, error }) => {
       if (!live) return
       setLoading(false)
-      if (error) { setMessage({ tone: 'red', text: error.message }); return }
+      if (error) {
+        setLoadError(error.message)
+        setLines([])
+        setSelected(new Set())
+        setConfirming(false)
+        return
+      }
+      setLoadError('')
       const rows = data as Line[]
       setLines(rows)
       setAmounts({})
@@ -85,15 +95,17 @@ export default function BillingPage() {
     t[l.currency] = (t[l.currency] ?? 0) + (amountOf(l) ?? 0)
     return t
   }, {})
+  const payload = chosen.map(l => ({ subscription_id: l.subscription_id, amount: amountOf(l) }))
+  const canConfirm = confirming && chosen.length > 0 && invalid.length === 0
 
   function toggle(id: number, on: boolean) {
     setSelected(s => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
   }
 
   async function run() {
+    if (running || !canConfirm || loading) return
     setRunning(true)
     setMessage(null)
-    const payload = chosen.map(l => ({ subscription_id: l.subscription_id, amount: amountOf(l) }))
     const { data, error } = await supabase.rpc('run_billing', { p_period: period, p_lines: payload })
     setRunning(false)
     setConfirming(false)
@@ -105,13 +117,20 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title={tx('Aylık Borçlandır', 'Monthly Billing')} subtitle={tx('Seçilen ayın aboneliklerinden sipariş oluşturur. Vade ayın 20’si (siparişten değiştirilebilir). Hiçbir şey otomatik borçlandırılmaz.', 'Creates orders from the subscriptions of the chosen month, due on the 20th (editable on the order). Nothing is billed automatically.')}>
+      <PageHeader title={tx('Aylık Borçlandır', 'Monthly Billing')} subtitle={tx('Dönemi seç, borçlandırılacak hizmetleri işaretle, ardından önizlemeyi kontrol edip onayla.', 'Choose the month, select services, then review and confirm the preview.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setMessage(null); setPeriod(p) }} />
       </PageHeader>
 
       {message && <div className="mb-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
 
-      {loading ? <Card><Empty>{tx('Yükleniyor…', 'Loading…')}</Empty></Card> : lines.length === 0 ? (
+      {loading ? <Card><Empty>{tx('Yükleniyor…', 'Loading…')}</Empty></Card> : loadError ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm text-red-700">{tx('Abonelik listesi yüklenemedi.', 'Could not load subscriptions.')}
+            <span className="block text-xs text-gray-600">{loadError}</span>
+          </p>
+          <Button variant="ghost" onClick={() => { setLoading(true); setReload(value => value + 1) }}>{tx('Tekrar dene', 'Retry')}</Button>
+        </Card>
+      ) : lines.length === 0 ? (
         <Card><Empty>{tx(`${monthLabel(period, lang)} için çalışan abonelik yok.`, `No running subscriptions in ${monthLabel(period, lang)}.`)}</Empty></Card>
       ) : (
         <div className="space-y-4">
@@ -143,14 +162,13 @@ export default function BillingPage() {
                       <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right" className="w-44">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
                     </tr>
                   </thead>
-                  <tbody>
-                    {sortRows(rows, billingSort, (l, key) => ({
+                  <PagedRows columns={6} rows={sortRows(rows, billingSort, (l, key) => ({
                 customer: l.company + " ? " + l.service,
                 person: l.responsible,
                 invoice: invoiceLabel(l.invoice_type, lang),
                 spend: l.spend,
                 amount: l.amount,
-              })[key]).map(l => {
+              })[key])} render={l => {
                       const on = selected.has(l.subscription_id)
                       const a = amountOf(l)
                       const changed = amounts[l.subscription_id] !== undefined
@@ -195,8 +213,7 @@ export default function BillingPage() {
                           </td>
                         </tr>
                       )
-                    })}
-                  </tbody>
+                    }} />
                 </table>
               </Card>
             )
@@ -211,15 +228,16 @@ export default function BillingPage() {
             {Object.keys(totals).length > 0 && <> · {Object.entries(totals).map(([c, v]) => money(v, c)).join(' · ')} <span className="text-muted">+ {tx('KDV', 'VAT')}</span></>}
           </div>
           {invalid.length > 0 && <span className="text-sm text-red-600">{tx(`${invalid.length} satırın tutarı eksik`, `${invalid.length} lines have no amount`)}</span>}
+          {!loading && chosen.length === 0 && <span className="text-sm text-gray-600">{tx('Devam etmek için en az bir sipariş satırı seçin.', 'Select at least one order line to continue.')}</span>}
           <div className="ml-auto flex gap-2">
-            {confirming ? (
+            {canConfirm ? (
               <>
                 <span className="text-sm self-center">{tx(`${monthLabel(period, lang)} için ${chosen.length} sipariş oluşturulsun mu?`, `Create ${chosen.length} orders for ${monthLabel(period, lang)}?`)}</span>
                 <Button variant="ghost" onClick={() => setConfirming(false)} disabled={running}>{tx('Vazgeç', 'Cancel')}</Button>
                 <Button onClick={run} disabled={running}>{running ? tx('Oluşturuluyor…', 'Creating…') : tx('Evet, borçlandır', 'Yes, bill')}</Button>
               </>
             ) : (
-              <Button onClick={() => setConfirming(true)} disabled={chosen.length === 0 || invalid.length > 0}>{tx('Borçlandır', 'Bill')}</Button>
+              <Button onClick={() => setConfirming(true)} disabled={loading || running || chosen.length === 0 || invalid.length > 0}>{tx('Önizle', 'Preview')}</Button>
             )}
           </div>
         </div>

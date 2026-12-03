@@ -1,5 +1,7 @@
 'use client'
 
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -158,8 +160,7 @@ export default function DefinitionsPage() {
                 {list === 'services' ? <><SortTh k="kind" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Tür', 'Kind')}</SortTh><SortTh k="vat" sort={definitionSort} onSort={definitionToggle} align="right">{tx('KDV', 'VAT')}</SortTh></> : <SortTh k="order" sort={definitionSort} onSort={definitionToggle} align="right" firstDir="asc">{tx('Sıra', 'Order')}</SortTh>}
                 <SortTh k="used" sort={definitionSort} onSort={definitionToggle} align="right">{tx('Kullanım', 'Used')}</SortTh><SortTh k="status" sort={definitionSort} onSort={definitionToggle}>{tx('Durum', 'Status')}</SortTh><th className={th} />
               </THead>
-              <tbody>
-                {sortRows(shown, definitionSort, (r, key) => ({
+              <PagedRows columns={(meta.parent ? 1 : 0) + (list === 'services' ? 6 : 5)} rows={sortRows(shown, definitionSort, (r, key) => ({
                 name: r.name,
                 parent: parents.find(p => p.id === r.parent_id)?.name,
                 kind: r.kind,
@@ -167,7 +168,7 @@ export default function DefinitionsPage() {
                 order: r.sort_order,
                 used: r.used,
                 status: Number(r.active),
-              })[key]).map(r => (
+              })[key])} render={r => (
                   <tr key={r.id} className={`border-t border-hairline ${r.active ? '' : 'opacity-60'}`}>
                     <td className="px-3 py-2"><p className="font-semibold">{r.name}</p>{r.name_en && <p className="text-xs text-muted">{r.name_en}</p>}</td>
                     {meta.parent && <td className="px-3 py-2 text-xs">{parentName(r.parent_id)}</td>}
@@ -187,8 +188,7 @@ export default function DefinitionsPage() {
                         className="p-1.5 rounded-lg text-muted hover:text-red-500 hover:bg-red-50"><Trash2 size={14} /></button>}
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                )} />
             </table>
           )}
         </Card>

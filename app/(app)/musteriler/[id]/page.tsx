@@ -1,5 +1,9 @@
 'use client'
 
+import { PaymentForm } from '@/components/PaymentForm'
+
+import { PagedRows } from '@/components/Pager'
+
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -9,13 +13,14 @@ import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, Tras
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { CompanyAccounts } from '@/components/CompanyAccounts'
+import { CustomerCollectionPlans } from '@/components/CollectionPlans'
 import { PaymentEdit } from '@/components/PaymentEdit'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
-import { TINT, invoiceLabel, money, num, parseAmount } from '@/lib/format'
+import { TINT, invoiceLabel, money, num } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { Badge, Button, Card, Empty, Modal, Notice, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Modal, Notice, THead, th } from '@/components/ui'
 
 type Statement = {
   company: (CompanyRow & { sector: string | null; source: string | null; city: string | null; country: string | null; first_order: string | null }) | null
@@ -151,7 +156,7 @@ export default function CustomerCard() {
               {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
               {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
             </div>
-            <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#FFF4E5] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
+            <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
               <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
               <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
                 {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : data.orders.length ? tx('Borcu yok', 'Nothing due') : '—'}
@@ -186,14 +191,14 @@ export default function CustomerCard() {
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       {showForm && finance && (
-        <PaymentForm tx={tx} companyId={c.id} currencies={data.balances.map(b => b.currency)}
+        <PaymentForm tx={tx} companyId={c.id} balances={data.balances}
           onCancel={() => setShowForm(false)}
           onSaved={text => { setShowForm(false); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
       )}
 
       {showSelectedPayment && finance && selectedCurrency && (
         <Modal title={tx('Seçili siparişlere tahsilat', 'Payment for selected orders')} onClose={() => setShowSelectedPayment(false)} wide>
-          <PaymentForm tx={tx} companyId={c.id} currencies={[selectedCurrency]}
+          <PaymentForm tx={tx} companyId={c.id} balances={data.balances}
             selection={{ ids: selected.map(o => o.id), currency: selectedCurrency, amount: selectedAmount }}
             onCancel={() => setShowSelectedPayment(false)}
             onSaved={text => { setShowSelectedPayment(false); setSelectedIds([]); saved(text) }} />
@@ -230,7 +235,7 @@ export default function CustomerCard() {
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
             {data.contacts.map(k => (
               <div key={k.id} className="px-4 py-2.5 group">
-                <p className="font-semibold flex items-center gap-1.5">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('ana kişi', 'main contact')}</Badge>}
+                <p className="font-semibold flex items-center gap-1.5">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}
                   {finance && <button onClick={() => { setContactForm(k); setMessage(null) }} aria-label={tx('Düzenle', 'Edit')}
                     className="ml-auto p-1 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={13} /></button>}</p>
                 {k.phone && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Phone size={12} /> {k.phone}</p>}
@@ -246,30 +251,29 @@ export default function CustomerCard() {
           </div>}>
           {subs.length === 0 ? <Empty>{tx('Aktif abonelik yok.', 'No active subscriptions.')}</Empty> : (
             <table className="w-full text-sm">
-              <tbody>
-                {subs.map(s => (
-                  <tr key={s.id} className={`border-t border-hairline first:border-t-0 ${s.status === 'ended' ? 'opacity-50' : ''} ${finance ? 'cursor-pointer hover:bg-bg' : ''}`}
-                    onClick={() => { if (finance) { setSubForm(s); setMessage(null) } }}>
-                    <td className="px-4 py-2">
-                      <p className="font-semibold">{s.service}</p>
-                      <p className="text-xs text-muted">{s.responsible ?? tx('Sorumlu yok', 'No one assigned')} · {tx(`${d(s.start_date)}’den beri`, `since ${d(s.start_date)}`)}</p>
-                      <p className="mt-0.5 text-xs">{s.kind === 'ads'
-                        ? s.ads_pricing === 'fixed_fee' ? `${tx('Sabit', 'Fixed')} ${money(s.unit_price, s.currency, false)}` : `%${num(Number(s.ratio) * 100).replace(/,00$/, '')}${s.min_fee ? ` · ${tx('en az', 'min.')} ${money(s.min_fee, s.currency, false)}` : ''}`
-                        : `${money(s.unit_price, s.currency)} / ${tx('ay', 'month')}`} · {invoiceLabel(s.invoice_type, lang)}</p>
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
-                      : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
-                        : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
-                      {finance && <Pencil size={13} className="inline ml-2 text-muted" />}</td>
-                  </tr>
-                ))}
-              </tbody>
+              <PagedRows columns={2} rows={subs} render={s => (
+                <tr key={s.id} className={`border-t border-hairline first:border-t-0 ${s.status === 'ended' ? 'opacity-50' : ''} ${finance ? 'cursor-pointer hover:bg-bg' : ''}`}
+                  onClick={() => { if (finance) { setSubForm(s); setMessage(null) } }}>
+                  <td className="px-4 py-2">
+                    <p className="font-semibold">{s.service}</p>
+                    <p className="text-xs text-muted">{s.responsible ?? tx('Sorumlu yok', 'No one assigned')} · {tx(`${d(s.start_date)}’den beri`, `since ${d(s.start_date)}`)}</p>
+                    <p className="mt-0.5 text-xs">{s.kind === 'ads'
+                      ? s.ads_pricing === 'fixed_fee' ? `${tx('Sabit', 'Fixed')} ${money(s.unit_price, s.currency, false)}` : `%${num(Number(s.ratio) * 100).replace(/,00$/, '')}${s.min_fee ? ` · ${tx('en az', 'min.')} ${money(s.min_fee, s.currency, false)}` : ''}`
+                      : `${money(s.unit_price, s.currency)} / ${tx('ay', 'month')}`} · {invoiceLabel(s.invoice_type, lang)}</p>
+                  </td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
+                    : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
+                      : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
+                    {finance && <Pencil size={13} className="inline ml-2 text-muted" />}</td>
+                </tr>
+              )} />
             </table>
           )}
         </Card>
         <CompanyAccounts companyId={c.id} canEdit={finance} />
       </div>
 
+      {finance && <CustomerCollectionPlans key={c.id} companyId={c.id} revision={reload} onPayment={saved} />}
       <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="#E8673A" />}
         title={`${tx('Siparişler', 'Orders')} (${orders.length})`}
         action={<div className="flex flex-wrap items-center justify-end gap-3">
@@ -286,56 +290,54 @@ export default function CustomerCard() {
               <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh><SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
               <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
             </THead>
-            <tbody>
-              {sortRows(orders, orderSort, (o, key) => ({
-                date: o.order_date,
-                due: o.due_date,
-                service: o.service,
-                invoice: invoiceLabel(o.invoice_type, lang),
-                total: Number(o.total),
-                paid: Number(o.paid),
-                remaining: Number(o.remaining),
-                status: Number(o.remaining) <= 0.05 ? 0 : Number(o.paid) > 0.05 ? 1 : o.due_date < today() ? 3 : 2,
-              })[key]).map(o => (
-                <tr key={o.id} className="border-t border-hairline">
-                  {finance && <td className="px-3 py-2">
-                    {Number(o.remaining) > 0.05 && <input type="checkbox" className="size-4 accent-brand"
-                      aria-label={tx('Tahsilat için seç', 'Select for payment') + ' · ' + o.service + ' · ' + d(o.order_date)}
-                      title={selectedCurrency && selectedCurrency !== o.currency ? tx('Aynı para birimindeki siparişleri seçin.', 'Select orders in the same currency.') : undefined}
-                      disabled={Boolean(selectedCurrency && selectedCurrency !== o.currency)}
-                      checked={selectedIds.includes(o.id)}
-                      onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, o.id] : ids.filter(id => id !== o.id))} />}
-                  </td>}
-                  <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
-                  <td className="px-3 py-2">
-                    <p>{o.service}</p>
-                    {(o.project || o.notes) && <p className="text-xs text-muted">{[o.project, o.notes].filter(Boolean).join(' · ')}</p>}
+            <PagedRows columns={finance ? 10 : 8} rows={sortRows(orders, orderSort, (o, key) => ({
+              date: o.order_date,
+              due: o.due_date,
+              service: o.service,
+              invoice: invoiceLabel(o.invoice_type, lang),
+              total: Number(o.total),
+              paid: Number(o.paid),
+              remaining: Number(o.remaining),
+              status: Number(o.remaining) <= 0.05 ? 0 : Number(o.paid) > 0.05 ? 1 : o.due_date < today() ? 3 : 2,
+            })[key])} render={o => (
+              <tr key={o.id} className="border-t border-hairline">
+                {finance && <td className="px-3 py-2">
+                  {Number(o.remaining) > 0.05 && <input type="checkbox" className="size-4 accent-brand"
+                    aria-label={tx('Tahsilat için seç', 'Select for payment') + ' · ' + o.service + ' · ' + d(o.order_date)}
+                    title={selectedCurrency && selectedCurrency !== o.currency ? tx('Aynı para birimindeki siparişleri seçin.', 'Select orders in the same currency.') : undefined}
+                    disabled={Boolean(selectedCurrency && selectedCurrency !== o.currency)}
+                    checked={selectedIds.includes(o.id)}
+                    onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, o.id] : ids.filter(id => id !== o.id))} />}
+                </td>}
+                <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
+                <td className="px-3 py-2">
+                  <p>{o.service}</p>
+                  {(o.project || o.notes) && <p className="text-xs text-muted">{[o.project, o.notes].filter(Boolean).join(' · ')}</p>}
+                </td>
+                <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(o.invoice_type, lang)}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
+                  {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}
+                </td>
+                <td className="px-3 py-2">{payStatus(o, tx)}</td>
+                {finance && (
+                  <td className="px-2 py-2 text-right whitespace-nowrap">
+                    <button aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                      onClick={async () => { setMessage(null); const row = await loadOrder(supabase, o.id); if (row) setOrderForm(row) }}
+                      className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                    {me?.role === 'admin' && <button type="button" aria-label={tx('Siparişi sil', 'Delete order')} title={tx('Siparişi sil', 'Delete order')}
+                      onClick={async () => {
+                        const row = await loadOrder(supabase, o.id)
+                        if (row) setOrderDelete(row)
+                        else setMessage({ tone: 'red', text: tx('Sipariş bulunamadı.', 'Order not found.') })
+                      }}
+                      className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"><Trash2 size={15} /></button>}
                   </td>
-                  <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(o.invoice_type, lang)}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
-                    {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}
-                  </td>
-                  <td className="px-3 py-2">{payStatus(o, tx)}</td>
-                  {finance && (
-                    <td className="px-2 py-2 text-right whitespace-nowrap">
-                      <button aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
-                        onClick={async () => { setMessage(null); const row = await loadOrder(supabase, o.id); if (row) setOrderForm(row) }}
-                        className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
-                      {me?.role === 'admin' && <button type="button" aria-label={tx('Siparişi sil', 'Delete order')} title={tx('Siparişi sil', 'Delete order')}
-                        onClick={async () => {
-                          const row = await loadOrder(supabase, o.id)
-                          if (row) setOrderDelete(row)
-                          else setMessage({ tone: 'red', text: tx('Sipariş bulunamadı.', 'Order not found.') })
-                        }}
-                        className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"><Trash2 size={15} /></button>}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
+                )}
+              </tr>
+            )} />
           </table>
         )}
       </Card>
@@ -347,137 +349,34 @@ export default function CustomerCard() {
               <SortTh k="date" sort={paymentSort} onSort={paymentToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="account" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh><SortTh k="amount" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Tutar', 'Amount')}</SortTh>
               <SortTh k="allocated" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Siparişlere dağıtılan', 'Applied to orders')}</SortTh><SortTh k="note" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Not', 'Note')}</SortTh>{finance && <th className={th} />}
             </THead>
-            <tbody>
-              {sortRows(data.payments, paymentSort, (p, key) => ({
-                date: p.payment_date,
-                account: p.account,
-                amount: Number(p.amount),
-                allocated: p.is_legacy ? null : Number(p.allocated),
-                note: p.notes,
-              })[key]).map(p => (
-                <tr key={p.id} className="border-t border-hairline">
-                  <td className="px-3 py-2 whitespace-nowrap">{d(p.payment_date)}</td>
-                  <td className="px-3 py-2 text-xs">{p.account ?? '—'} {p.is_legacy && <Badge>{tx('eski kayıt', 'old record')}</Badge>}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold text-green-600">{money(p.amount, p.currency)}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap text-xs">
-                    {p.is_legacy ? <span className="text-muted">{tx('Sheets’ten', 'from Sheets')}</span>
-                      : Number(p.amount) - Number(p.allocated) > 0.05
-                        ? <>{money(p.allocated, p.currency)} <span className="text-green-600">· {tx('avans', 'advance')} {money(Number(p.amount) - Number(p.allocated), p.currency)}</span></>
-                        : money(p.allocated, p.currency)}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted">{p.notes}</td>
-                  {finance && <td className="px-2 py-2 text-right whitespace-nowrap"><button onClick={() => { setMessage(null); setPayEdit(p.id) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
-                    className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={14} /></button>
-                    <button type="button" disabled={p.is_legacy} onClick={() => setPayDelete(p.id)} aria-label={tx('Tahsilatı sil', 'Delete payment')}
-                      title={p.is_legacy ? tx('Eski tahsilat silinemez', 'Legacy payment cannot be deleted') : tx('Tahsilatı sil', 'Delete payment')}
-                      className="p-1.5 rounded-lg text-muted enabled:hover:bg-red-50 enabled:hover:text-red-700 disabled:opacity-35"><Trash2 size={14} /></button></td>}
-                </tr>
-              ))}
-            </tbody>
+            <PagedRows columns={finance ? 6 : 5} rows={sortRows(data.payments, paymentSort, (p, key) => ({
+              date: p.payment_date,
+              account: p.account,
+              amount: Number(p.amount),
+              allocated: p.is_legacy ? null : Number(p.allocated),
+              note: p.notes,
+            })[key])} render={p => (
+              <tr key={p.id} className="border-t border-hairline">
+                <td className="px-3 py-2 whitespace-nowrap">{d(p.payment_date)}</td>
+                <td className="px-3 py-2 text-xs">{p.account ?? '—'} {p.is_legacy && <Badge>{tx('eski kayıt', 'old record')}</Badge>}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold text-green-600">{money(p.amount, p.currency)}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap text-xs">
+                  {p.is_legacy ? <span className="text-muted">{tx('Sheets’ten', 'from Sheets')}</span>
+                    : Number(p.amount) - Number(p.allocated) > 0.05
+                      ? <>{money(p.allocated, p.currency)} <span className="text-green-600">· {tx('avans', 'advance')} {money(Number(p.amount) - Number(p.allocated), p.currency)}</span></>
+                      : money(p.allocated, p.currency)}
+                </td>
+                <td className="px-3 py-2 text-xs text-muted">{p.notes}</td>
+                {finance && <td className="px-2 py-2 text-right whitespace-nowrap"><button onClick={() => { setMessage(null); setPayEdit(p.id) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                  className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={14} /></button>
+                  <button type="button" disabled={p.is_legacy} onClick={() => setPayDelete(p.id)} aria-label={tx('Tahsilatı sil', 'Delete payment')}
+                    title={p.is_legacy ? tx('Eski tahsilat silinemez', 'Legacy payment cannot be deleted') : tx('Tahsilatı sil', 'Delete payment')}
+                    className="p-1.5 rounded-lg text-muted enabled:hover:bg-red-50 enabled:hover:text-red-700 disabled:opacity-35"><Trash2 size={14} /></button></td>}
+              </tr>
+            )} />
           </table>
         )}
       </Card>
     </div>
   )
 }
-
-/** Tahsilat ekle: the database allocates it to open orders, oldest due date first. */
-function PaymentForm({ tx, companyId, currencies, selection, onCancel, onSaved }: {
-  tx: Tx; companyId: number; currencies: string[]; onCancel: () => void; onSaved: (text: string) => void
-  selection?: { ids: number[]; currency: string; amount: number }
-}) {
-  const supabase = useMemo(() => createClient(), [])
-  const [accounts, setAccounts] = useState<{ id: number; name: string; currency: string }[]>([])
-  const [date, setDate] = useState(today())
-  const [accountId, setAccountId] = useState('')
-  const [currency, setCurrency] = useState(selection?.currency ?? (currencies.includes('TRY') || currencies.length === 0 ? 'TRY' : currencies[0]))
-  const [amount, setAmount] = useState('')
-  const [notes, setNotes] = useState('')
-  const [auto, setAuto] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    supabase.from('accounts').select('id, name, currency').eq('active', true).order('id')
-      .then(({ data }) => setAccounts(data ?? []))
-  }, [supabase])
-
-  async function save() {
-    if (saving) return
-    const value = selection?.amount ?? parseAmount(amount)
-    if (!accountId) return setError(tx('Hesap seçin.', 'Choose an account.'))
-    if (value === null || Number.isNaN(value) || value <= 0) return setError(tx('Geçerli bir tutar yazın.', 'Enter a valid amount.'))
-    setSaving(true)
-    setError('')
-    if (selection) {
-      const { error } = await supabase.rpc('record_selected_order_payment', {
-        p_company: companyId, p_account: Number(accountId), p_date: date, p_currency: selection.currency,
-        p_total: value, p_order_ids: selection.ids, p_notes: notes.trim() || null,
-      })
-      setSaving(false)
-      if (error) return setError(error.message.startsWith('Order balances changed')
-        ? tx('Sipariş bakiyeleri değişti. Müşteri kartını yenileyip yeniden seçin.', 'Order balances changed. Refresh the customer card and select again.')
-        : error.message)
-      onSaved(tx(money(value, currency) + ' seçili siparişlere işlendi.', money(value, currency) + ' applied to the selected orders.'))
-      return
-    }
-    const { data, error } = await supabase.from('payments')
-      .insert({
-        company_id: companyId, account_id: Number(accountId), payment_date: date, currency, amount: value,
-        notes: notes.trim() || null, auto_allocate: auto
-      })
-      .select('id').single()
-    if (error) { setSaving(false); return setError(error.message) }
-    const { data: left } = await supabase.from('payment_unallocated').select('unallocated').eq('payment_id', data.id).single()
-    setSaving(false)
-    const adv = Number(left?.unallocated ?? 0)
-    onSaved(adv > 0.05
-      ? tx(`${money(value, currency)} tahsilat kaydedildi. ${money(value - adv, currency)} açık siparişlere dağıtıldı, ${money(adv, currency)} avans olarak kaldı.`,
-        `${money(value, currency)} payment saved. ${money(value - adv, currency)} was applied to open orders, ${money(adv, currency)} stays as an advance.`)
-      : tx(`${money(value, currency)} tahsilat kaydedildi ve açık siparişlere dağıtıldı.`, `${money(value, currency)} payment saved and applied to open orders.`))
-  }
-
-  return (
-    <Card title={tx('Tahsilat ekle', 'Add payment')} icon={<Wallet size={16} color="#16A34A" />} tint={TINT.payments}>
-      <div className="p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
-          <input type="date" value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
-        </label>
-        <label className="text-xs font-semibold">{tx('Hesap', 'Account')}
-          <select value={accountId} onChange={e => {
-            setAccountId(e.target.value)
-            const a = accounts.find(x => String(x.id) === e.target.value)
-            if (!selection && a && a.currency !== 'TRY') setCurrency(a.currency)
-          }} className={`${field} w-full mt-1`}>
-            <option value="">{tx('Seçin', 'Choose')}</option>
-            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
-          <select value={currency} disabled={Boolean(selection)} onChange={e => setCurrency(e.target.value)} className={`${field} w-full mt-1`}>
-            {[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])].map(c => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-semibold">{tx('Tutar', 'Amount')}
-          <input inputMode="decimal" readOnly={Boolean(selection)} value={selection ? num(selection.amount) : amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
-        </label>
-        <label className="text-xs font-semibold">{tx('Not', 'Note')}
-          <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
-        </label>
-      </div>
-      <div className="px-4 pb-4 flex flex-wrap items-center gap-3">
-        {!selection && <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />
-          {tx('Açık siparişlere otomatik dağıt (en eski vadeden başlayarak)', 'Apply to open orders automatically (oldest due date first)')}
-        </label>}
-        {!selection && !auto && <span className="text-xs text-muted">{tx('Dağıtılmazsa avans olarak kalır.', 'If not applied, it stays as an advance.')}</span>}
-        {error && <span className="text-sm text-red-500">{error}</span>}
-        <div className="ml-auto flex gap-2">
-          <Button variant="ghost" onClick={onCancel} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
-          <Button onClick={save} disabled={saving}>{saving ? tx('Kaydediliyor…', 'Saving…') : tx('Kaydet', 'Save')}</Button>
-        </div>
-      </div>
-    </Card>
-  )
-}
-
