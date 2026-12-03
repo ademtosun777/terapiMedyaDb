@@ -10,6 +10,7 @@ import { Card, Empty, Notice, PageHeader, SummaryStrip, THead, field } from '@/c
 import { createClient } from '@/lib/supabase/client'
 import { money, monthLabel, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
+import { useMe } from '@/lib/me'
 
 type Spend = {
   id: number; period: string; spend: number; spend_currency: string
@@ -19,6 +20,8 @@ type Spend = {
 export function CustomerAdHistory({ companyId }: { companyId: string }) {
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
+  const { me } = useMe()
+  const ownHistory = me?.role === 'reklamci'
   const [range, setRange] = useState(defaultRange)
   const [rows, setRows] = useState<Spend[] | null>(null)
   const [error, setError] = useState('')
@@ -29,14 +32,15 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
   const { from, to } = rangeDates(range)
 
   useEffect(() => {
+    if (!me) return
     const controller = new AbortController()
     async function load() {
       const all: Spend[] = []
       const batch = 500
       for (let offset = 0; !controller.signal.aborted; offset += batch) {
-        const { data, error } = await supabase.from('ad_spends')
+        const request = ownHistory ? supabase.rpc('assigned_ad_spend_history') : supabase.from('ad_spends')
           .select('id,period,spend,spend_currency,subscription:subscriptions!inner(company_id,company:companies!inner(name),service:services!inner(name))')
-          .order('period', { ascending: false }).order('id', { ascending: false })
+        const { data, error } = await request.order('period', { ascending: false }).order('id', { ascending: false })
           .range(offset, offset + batch - 1).abortSignal(controller.signal)
         if (controller.signal.aborted) return
         if (error) { setError(error.message); setRows([]); return }
@@ -46,7 +50,7 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
     }
     void load()
     return () => controller.abort()
-  }, [supabase])
+  }, [supabase, me, ownHistory])
 
   const source = rows ?? []
   const companies = [...new Map(source.map(row => [row.subscription.company_id, row.subscription.company.name])).entries()]
@@ -65,7 +69,7 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
   for (const row of visible) totals.set(row.spend_currency, (totals.get(row.spend_currency) ?? 0) + Number(row.spend))
 
   return <>
-    <PageHeader title={tx('Reklam Harcamaları', 'Ad Spend History')} />
+    <PageHeader title={ownHistory ? tx('Reklam Harcamalarım', 'My Ad Spend History') : tx('Reklam Harcamaları', 'Ad Spend History')} />
     <SummaryStrip tint={TINT.ads} title={tx('Toplam reklam harcaması', 'Total ad spend')}
       primary={{ label: tx('Kayıt sayısı', 'Entries'), value: rows ? visible.length : '—' }}
       items={[...totals].map(([currency, value]) => ({ label: currency, value: money(value, currency) }))} />

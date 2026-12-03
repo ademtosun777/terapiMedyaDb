@@ -4,6 +4,7 @@ import { PagedRows } from '@/components/Pager'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { AssignedAdSpendForm } from '@/components/AssignedAdSpendForm'
+import { DeleteAdSpendButton } from '@/components/DeleteAdSpendButton'
 
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Lock, Loader2, Plus } from 'lucide-react'
@@ -331,6 +332,13 @@ function StaffAdSpendPanel() {
                       {finance && sp && !locked && <OverrideEditor sub={s} spend={sp} tx={tx} onSave={p => save(s, p)} />}
                     </td>
                     <td className="px-3 py-2 text-center">
+                      {finance && sp && !locked && state !== 'saving' && <DeleteAdSpendButton
+                        subscriptionId={s.id} period={period} label={`${s.companies.name} · ${s.services.name}`}
+                        onDeleted={() => {
+                          setSpends(current => Object.fromEntries(Object.entries(current).filter(([id]) => Number(id) !== s.id)))
+                          setDrafts(current => Object.fromEntries(Object.entries(current).filter(([id]) => Number(id) !== s.id)))
+                          setSaving(current => Object.fromEntries(Object.entries(current).filter(([id]) => Number(id) !== s.id)))
+                        }} />}
                       {locked ? <span title={tx('Borçlandırıldı', 'Billed')}><Lock size={15} /></span>
                         : state === 'saving' ? <Loader2 size={15} className="animate-spin text-muted" />
                         : state === 'saved' ? <Check size={15} className="text-emerald-600" />

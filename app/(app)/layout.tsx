@@ -16,7 +16,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
   { title: ['Çalışma', 'Work'], items: [
     { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/reklam', label: ['Reklamcı Paneli', 'Ad Spend Panel'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
-    { href: '/reklam-gecmisi', label: ['Reklam Harcamaları', 'Advertising History'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'user'] },
+    { href: '/reklam-gecmisi', label: ['Reklam Harcamaları', 'Advertising History'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
   ] },
   { title: ['Kişiler', 'People'], items: [
     { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
