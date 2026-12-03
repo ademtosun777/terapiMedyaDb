@@ -69,8 +69,8 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
   for (const row of visible) totals.set(row.spend_currency, (totals.get(row.spend_currency) ?? 0) + Number(row.spend))
 
   return <>
-    <PageHeader title={ownHistory ? tx('Reklam Harcamalarım', 'My Ad Spend History') : tx('Reklam Harcamaları', 'Ad Spend History')} />
-    <SummaryStrip tint={TINT.ads} title={tx('Toplam reklam harcaması', 'Total ad spend')}
+    <PageHeader title={ownHistory ? tx('Bütçe Geçmişim', 'My Budget History') : tx('Yönetilen Reklam Bütçeleri', 'Managed Ad Budgets')} />
+    <SummaryStrip tint={TINT.ads} title={tx('Toplam yönetilen bütçe', 'Total managed budget')}
       primary={{ label: tx('Kayıt sayısı', 'Entries'), value: rows ? visible.length : '—' }}
       items={[...totals].map(([currency, value]) => ({ label: currency, value: money(value, currency) }))} />
     <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} /></div>
@@ -92,13 +92,13 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
     {error && <Notice tone="red">{error}</Notice>}
     <Card className="overflow-x-auto">
       {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty>
-        : !visible.length ? <Empty>{tx('Bu filtreye uygun reklam harcaması yok.', 'No ad spend matches these filters.')}</Empty>
+        : !visible.length ? <Empty>{tx('Bu filtreye uygun bütçe kaydı yok.', 'No budget entries match these filters.')}</Empty>
         : <table className="w-full min-w-[620px] text-sm">
           <THead tint={TINT.ads}>
             <SortTh k="period" sort={sort} onSort={toggle}>{tx('Dönem', 'Period')}</SortTh>
             <SortTh k="company" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
             <SortTh k="service" sort={sort} onSort={toggle} firstDir="asc">{tx('Platform / Hizmet', 'Platform / Service')}</SortTh>
-            <SortTh k="spend" sort={sort} onSort={toggle} align="right">{tx('Harcama', 'Spend')}</SortTh>
+            <SortTh k="spend" sort={sort} onSort={toggle} align="right">{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
           </THead>
           <PagedRows key={JSON.stringify([from,to,company,service,query,sort])} columns={4} rows={sorted} render={row => (
             <tr key={row.id} className="border-t border-hairline">

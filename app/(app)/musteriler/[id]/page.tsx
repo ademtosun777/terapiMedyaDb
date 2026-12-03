@@ -180,7 +180,7 @@ export default function CustomerCard() {
               <p className="mt-1 font-bold tabular">{data.orders.length
                 ? data.balances.filter(b => Number(b.billed) !== 0).map(b => money(b.billed, b.currency)).join(' · ') || '—'
                 : '—'}</p>
-              <Link className="mt-1 block text-xs font-semibold text-brand hover:underline" href={`/reklam-gecmisi?musteri=${c.id}`}>{tx('Reklam harcamaları', 'Ad spend history')}</Link>
+              <Link className="mt-1 block text-xs font-semibold text-brand hover:underline" href={`/reklam-gecmisi?musteri=${c.id}`}>{tx('Yönetilen reklam bütçeleri', 'Managed Ad Budget History')}</Link>
             </div>
             <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
               <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>

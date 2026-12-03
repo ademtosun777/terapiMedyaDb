@@ -15,8 +15,8 @@ type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboar
 const MENU: { title: [string, string]; items: Item[] }[] = [
   { title: ['Çalışma', 'Work'], items: [
     { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/reklam', label: ['Reklamcı Paneli', 'Ad Spend Panel'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
-    { href: '/reklam-gecmisi', label: ['Reklam Harcamaları', 'Advertising History'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+    { href: '/reklam', label: ['Reklamcı Paneli', 'Ad Budget Panel'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+    { href: '/reklam-gecmisi', label: ['Yönetilen Reklam Bütçeleri', 'Managed Ad Budgets'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
   ] },
   { title: ['Kişiler', 'People'], items: [
     { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },

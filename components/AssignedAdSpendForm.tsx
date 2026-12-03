@@ -21,8 +21,8 @@ export function AssignedAdSpendForm() {
   const [period, setPeriod] = useState(() => periodOf(new Date(), -1))
 
   return <>
-    <PageHeader title={tx('Reklamcı Paneli', 'Ad Spend Panel')}>
-      <Link href="/reklam-gecmisi" className={field}>{tx('Harcama geçmişim', 'My spend history')}</Link>
+    <PageHeader title={tx('Reklamcı Paneli', 'Ad Budget Panel')}>
+      <Link href="/reklam-gecmisi" className={field}>{tx('Bütçe Geçmişim', 'My Budget History')}</Link>
       <PeriodPicker value={period} onChange={setPeriod} />
     </PageHeader>
     <SpendTable key={period} period={period} supabase={supabase} />
@@ -65,7 +65,7 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
           <THead tint={TINT.ads}>
             <SortTh k="company" sort={sort} onSort={toggle} firstDir="asc">{tx('Klinik', 'Clinic')}</SortTh>
             <SortTh k="service" sort={sort} onSort={toggle} firstDir="asc">{tx('Reklam hizmeti', 'Ad service')}</SortTh>
-            <SortTh k="spend" sort={sort} onSort={toggle}>{tx('Harcama', 'Spend')}</SortTh>
+            <SortTh k="spend" sort={sort} onSort={toggle}>{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
           </THead>
           <tbody>{sortRows(rows, sort, (row, key) => row[key]).map(row => (
             <SpendRow key={row.subscription_id} row={row} period={period}
@@ -106,12 +106,12 @@ function SpendRow({ row, period, onSaved, supabase }: {
         onSaved(value)
         setDraft(null)
       }}>
-        <input className={`${field} w-28 text-right`} inputMode="decimal" aria-label={`${label} · ${tx('Harcama', 'Spend')}`}
+        <input className={`${field} w-28 text-right`} inputMode="decimal" aria-label={`${label} · ${tx('Yönetilen bütçe', 'Managed budget')}`}
           placeholder="—" value={amount} disabled={busy || row.locked} onChange={event => setDraft(event.target.value)} />
         <span className="text-xs text-muted">{row.currency}</span>
         {row.locked ? <span title={tx('Borçlandırıldı', 'Billed')}><Lock size={15} /></span> :
           <button type="submit" disabled={!valid || busy || draft === null} className="rounded-lg p-2 text-brand hover:bg-orange-50 disabled:opacity-25"
-            title={tx('Harcamayı kaydet', 'Save spend')} aria-label={`${label} · ${tx('Harcamayı kaydet', 'Save spend')}`}><Check size={16} /></button>}
+            title={tx('Bütçeyi kaydet', 'Save budget')} aria-label={`${label} · ${tx('Bütçeyi kaydet', 'Save budget')}`}><Check size={16} /></button>}
       </form>
       {row.spend != null && !row.locked && !busy && <DeleteAdSpendButton subscriptionId={row.subscription_id} period={period}
         label={label} onDeleted={() => { onSaved(null); setDraft(null); setError('') }} />}

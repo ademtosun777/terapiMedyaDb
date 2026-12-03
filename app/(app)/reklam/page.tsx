@@ -4,6 +4,7 @@ import { PagedRows } from '@/components/Pager'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { AssignedAdSpendForm } from '@/components/AssignedAdSpendForm'
+import { AdSpecialistAssignments } from '@/components/AdSpecialistAssignments'
 import { DeleteAdSpendButton } from '@/components/DeleteAdSpendButton'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -102,7 +103,8 @@ function StaffAdSpendPanel() {
   const { sort: adSort, toggle: adToggle } = useSort<'customer' | 'person' | 'pricing' | 'spend' | 'fee'>({ key: 'customer', dir: 'asc' })
   const { me } = useMe()
   const finance = canFinance(me?.role)
-  const canEdit = finance || me?.role === 'reklamci'
+  const admin = me?.role === 'admin'
+  const canEdit = finance
   const { lang, tx } = useLang()
 
   // Harcamalar ay bitince girilir: varsayılan dönem geçen ay.
@@ -116,6 +118,9 @@ function StaffAdSpendPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [entry, setEntry] = useState<{ id: string; amount: string } | null>(null)
+  const [assigning, setAssigning] = useState(false)
+  const [assignmentMessage, setAssignmentMessage] = useState('')
+  const [reload, setReload] = useState(0)
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -133,7 +138,7 @@ function StaffAdSpendPanel() {
       setSaving({})
     })
     return () => { live = false }
-  }, [me, period, supabase])
+  }, [me, period, supabase, reload])
 
   async function save(sub: Sub, patch: Partial<Pick<Spend, 'spend' | 'spend_currency' | 'override_fee' | 'override_reason'>>) {
     const current = spends[sub.id]
@@ -201,13 +206,25 @@ function StaffAdSpendPanel() {
 
   return (
     <>
-      <PageHeader title={tx('Reklamcı Paneli', 'Ad Spend Panel')} subtitle={tx('Ay bitince her reklam hizmeti için o ayın harcamasını girin. Ücret otomatik hesaplanır.', 'After the month ends, enter each ad service’s spend for that month. The fee is calculated automatically.')}>
+      <PageHeader title={tx('Reklamcı Paneli', 'Ad Budget Panel')} subtitle={tx('Her reklam hizmeti için seçili dönemde yönetilen bütçeyi girin. Ücret otomatik hesaplanır.', 'Enter the budget managed for each ad service in the selected period. The fee is calculated automatically.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />
+        {admin && <Button variant="ghost" onClick={() => { setAssignmentMessage(''); setAssigning(true) }}>
+          {tx('Reklamcı Ata', 'Assign Ad Specialist')}
+        </Button>}
         {canEdit && <Button type="button" disabled={loading || !!error} onClick={() => setEntry({ id: '', amount: '' })}>
-          <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Harcama Gir', 'Enter Spend')}</span>
+          <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Bütçe Gir', 'Enter Budget')}</span>
         </Button>}
       </PageHeader>
-      {entry && <Modal title={tx('Reklam harcaması gir', 'Enter ad spend')} onClose={() => { if (!entryBusy) setEntry(null) }}>
+      {assignmentMessage && <div className="mb-3"><Notice tone="green">{assignmentMessage}</Notice></div>}
+      {admin && assigning && <AdSpecialistAssignments period={period} onClose={() => setAssigning(false)}
+        onSaved={message => {
+          setAssigning(false)
+          setAssignmentMessage(message)
+          setWho('')
+          setLoading(true)
+          setReload(value => value + 1)
+        }} />}
+      {entry && <Modal title={tx('Yönetilen bütçe gir', 'Enter managed budget')} onClose={() => { if (!entryBusy) setEntry(null) }}>
         <form className="space-y-3" onSubmit={async event => {
           event.preventDefault()
           if (!entrySub || entryBusy || entryValue === null || !Number.isFinite(entryValue) || entryValue < 0) return
@@ -225,7 +242,7 @@ function StaffAdSpendPanel() {
                 {editable.map(sub => <option key={sub.id} value={sub.id}>{sub.companies.name} · {sub.services.name} · #{sub.id}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm">{tx('Harcama tutarı', 'Spend amount')}{entrySub && ` (${spends[entrySub.id]?.spend_currency ?? entrySub.currency})`}
+            <label className="grid gap-1 text-sm">{tx('Yönetilen bütçe tutarı', 'Managed budget amount')}{entrySub && ` (${spends[entrySub.id]?.spend_currency ?? entrySub.currency})`}
               <input className={field} value={entry.amount} inputMode="decimal" disabled={!entrySub || entryBusy} onChange={event => setEntry({ ...entry, amount: event.target.value })} required />
             </label>
             {typeof entryState === 'object' && <Notice tone="red">{entryState.error}</Notice>}
@@ -265,7 +282,7 @@ function StaffAdSpendPanel() {
                 <SortTh k="customer" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
                 {finance && <SortTh k="person" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklamcı', 'Ads specialist')}</SortTh>}
                 <SortTh k="pricing" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Fiyatlama', 'Pricing')}</SortTh>
-                <SortTh k="spend" sort={adSort} onSort={adToggle} className="w-52">{tx('Harcama', 'Spend')}</SortTh>
+                <SortTh k="spend" sort={adSort} onSort={adToggle} className="w-52">{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
                 <SortTh k="fee" sort={adSort} onSort={adToggle} align="right">{tx('Ücret', 'Fee')}</SortTh>
                 <th className="px-3 py-2.5 w-10" />
               </tr>
@@ -299,8 +316,8 @@ function StaffAdSpendPanel() {
                       <div className="flex items-center gap-1.5">
                         <input
                           inputMode="decimal"
-                          aria-label={`${s.companies.name} ${tx('harcama', 'spend')}`}
-                          disabled={!canEdit || locked}
+                          aria-label={`${s.companies.name} ${tx('yönetilen bütçe', 'managed budget')}`}
+                          disabled={!canEdit || (locked && !admin)}
                           value={shownSpend}
                           placeholder={missing ? tx('girilmedi', 'missing') : ''}
                           onChange={e => setDrafts(d => ({ ...d, [s.id]: e.target.value }))}
@@ -310,8 +327,8 @@ function StaffAdSpendPanel() {
                             ${missing ? 'border-red-200 placeholder:text-red-400' : 'border-line'}`}
                         />
                         <select
-                          aria-label={tx('Harcama para birimi', 'Spend currency')}
-                          disabled={!canEdit || locked || !sp}
+                          aria-label={tx('Bütçe para birimi', 'Budget currency')}
+                          disabled={!canEdit || (locked && !admin) || !sp}
                           value={sp?.spend_currency ?? s.currency}
                           onChange={e => save(s, { spend_currency: e.target.value })}
                           className="px-1.5 py-1.5 rounded-lg border border-line text-xs bg-white disabled:bg-transparent disabled:border-transparent">
@@ -357,7 +374,9 @@ function StaffAdSpendPanel() {
         </Notice></div>
       )}
       <p className="text-xs text-muted mt-3">
-        {tx('Harcama yazıp başka bir alana geçince kaydedilir. Kilitli satırlar borçlandırılmıştır ve değiştirilemez.', 'A spend is saved when you leave the field. Locked rows have been billed and cannot be changed.')}
+        {admin
+          ? tx('Borçlandırılmış satırda bütçe düzeltmesi mevcut sipariş tutarını değiştirmez.', 'Correcting the budget on a billed row leaves the existing order amount unchanged.')
+          : tx('Aylık Borçlandırma ile siparişe bağlanan satırlar kilitlenir.', 'Rows are locked when linked to an order through Monthly Billing.')}
       </p>
     </>
   )

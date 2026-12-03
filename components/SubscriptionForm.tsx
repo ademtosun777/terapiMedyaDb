@@ -22,8 +22,9 @@ const monthStart = () => { const d = new Date(); return new Date(d.getFullYear()
 const monthEnd = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).toLocaleDateString('sv-SE') }
 
 /** Abonelik ekle / düzenle, plus durdur / devam ettir / bitir for an existing one. */
-export function SubscriptionForm({ companyId, sub, onClose, onSaved }: {
+export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClose, onSaved }: {
   companyId: number; sub?: SubscriptionRow | null; onClose: () => void; onSaved: (text: string) => void
+  adsOnly?: boolean; defaultStart?: string
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
@@ -35,7 +36,7 @@ export function SubscriptionForm({ companyId, sub, onClose, onSaved }: {
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
 
   const [service, setService] = useState<number | null>(sub?.service_id ?? null)
-  const [start, setStart] = useState(sub?.start_date ?? monthStart())
+  const [start, setStart] = useState(sub?.start_date ?? defaultStart ?? monthStart())
   const [currency, setCurrency] = useState(sub?.currency ?? 'TRY')
   const [entity, setEntity] = useState(sub?.entity_id ?? 1)
   const [invoiceType, setInvoiceType] = useState(sub?.invoice_type ?? 'faturali')
@@ -52,10 +53,12 @@ export function SubscriptionForm({ companyId, sub, onClose, onSaved }: {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    supabase.from('services').select('id, name, kind').eq('active', true).order('name').then(({ data }) => setServices((data as Service[]) ?? []))
+    const serviceQuery = supabase.from('services').select('id, name, kind').eq('active', true).order('name')
+    if (adsOnly) serviceQuery.eq('kind', 'ads')
+    serviceQuery.then(({ data }) => setServices((data as Service[]) ?? []))
     supabase.from('team_members').select('id, name:full_name').eq('active', true).order('full_name').then(({ data }) => setMembers(data ?? []))
     supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
-  }, [supabase])
+  }, [supabase, adsOnly])
 
   const kind = services.find(s => s.id === service)?.kind ?? sub?.kind
   const ads = kind === 'ads'

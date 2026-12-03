@@ -36,8 +36,8 @@ const GROUPS: { status: Line['status']; title: T; help: T; tone: 'green' | 'red'
     title: ['Borçlandırılacak', 'To be billed'],
     help: ['Tutarı 1’den az olanlar varsayılan olarak seçili değil.', 'Lines under 1 are not selected by default.'] },
   { status: 'missing_spend', tone: 'red',
-    title: ['Harcaması girilmemiş reklam hizmetleri', 'Ad services without a spend'],
-    help: ['Reklamcı harcamayı girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', 'They become ready once the ads specialist enters the spend. You can also type an amount and bill now.'] },
+    title: ['Bütçesi girilmemiş reklam hizmetleri', 'Ad services without a budget'],
+    help: ['Reklamcı bütçeyi girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', 'They become ready once the ads specialist enters the budget. You can also type an amount and bill now.'] },
   { status: 'legacy_billed', tone: 'amber',
     title: ["Sheets'ten zaten borçlandırılmış", 'Already billed in Sheets'],
     help: ['Bu müşteri + hizmet + ay için eski sistemden gelen bir sipariş var. Tekrar borçlandırmak için seçin.', 'An order for this customer + service + month came from the old sheet. Select it to bill again.'] },
@@ -140,7 +140,7 @@ export default function BillingPage() {
     setConfirming(false)
     if (error) { setMessage({ tone: 'red', text: error.message }); return }
     setLoading(true)
-    setMessage({ tone: 'green', text: tx(`${data} sipariş oluşturuldu. Reklam harcamaları kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.`, `${data} orders created. Ad spends are locked and customer advances were applied to the new orders.`) })
+    setMessage({ tone: 'green', text: tx(`${data} sipariş oluşturuldu. Yönetilen reklam bütçeleri kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.`, `${data} orders created. Ad budgets are locked and customer advances were applied to the new orders.`) })
     setReload(r => r + 1)
   }
 
@@ -170,7 +170,7 @@ export default function BillingPage() {
                 aria-label={tx('Klinik ara', 'Search clinics')} placeholder={tx('Klinik ara', 'Search clinics')} />
             </label>
             <Button variant="ghost" disabled={running} onClick={() => { setLoading(true); setReload(r => r + 1) }}>
-              <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Harcamaları yenile', 'Refresh spend')}</span>
+              <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Bütçeleri yenile', 'Refresh budgets')}</span>
             </Button>
           </Card>
           <Card className="overflow-x-auto">
@@ -186,7 +186,7 @@ export default function BillingPage() {
                 <SortTh k="customer" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Klinik / Hizmet', 'Clinic / Service')}</SortTh>
                 <SortTh k="person" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
                 <SortTh k="invoice" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
-                <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Harcama', 'Spend')}</SortTh>
+                <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
                 <th className="px-3 text-left text-xs">{tx('Durum', 'Status')}</th>
                 <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
               </THead>
