@@ -112,104 +112,104 @@ export default function OrdersPage() {
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       {tab === 'planned' ? <PlannedOrders canEdit={finance} onConverted={text => { setMessage(text); setTab('orders'); refresh() }} /> : <>
-      <SummaryStrip tint={TINT.orders} title={tx('Toplam Sipariş Tutarları', 'Order Totals')}
-        primary={{ label: tx('Sipariş sayısı', 'Order count'), value: count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB'), hint: tx('Seçili filtreye göre', 'Based on current filters') }}
-        items={[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).map(t => ({
-          label: t.currency, value: money(t.total, t.currency),
-          hint: tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`),
-          tone: Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined,
-        }))} />
-      <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} /></div>
+        <SummaryStrip tint={TINT.orders} title={tx('Toplam Sipariş Tutarları', 'Order Totals')}
+          primary={{ label: tx('Sipariş sayısı', 'Order count'), value: count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB'), hint: tx('Seçili filtreye göre', 'Based on current filters') }}
+          items={[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).map(t => ({
+            label: t.currency, value: money(t.total, t.currency),
+            hint: tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`),
+            tone: Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined,
+          }))} />
+        <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} /></div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
-        <div className="relative flex-1 min-w-52">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
+        <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
+          <div className="relative flex-1 min-w-52">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
+          </div>
+          <select value={status} onChange={e => change(() => setStatus(e.target.value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
+            <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
+            <option value="open">{tx('Ödenmemiş', 'Unpaid')}</option>
+            <option value="overdue">{tx('Vadesi geçen', 'Overdue')}</option>
+            <option value="paid">{tx('Ödenmiş', 'Paid')}</option>
+          </select>
+          <select value={service} onChange={e => change(() => setService(e.target.value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
+            <option value="">{tx('Tüm hizmetler', 'All services')}</option>
+            {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
+            <option value="">{tx('Tüm şirketler', 'All companies')}</option>
+            {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
         </div>
-        <select value={status} onChange={e => change(() => setStatus(e.target.value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
-          <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
-          <option value="open">{tx('Ödenmemiş', 'Unpaid')}</option>
-          <option value="overdue">{tx('Vadesi geçen', 'Overdue')}</option>
-          <option value="paid">{tx('Ödenmiş', 'Paid')}</option>
-        </select>
-        <select value={service} onChange={e => change(() => setService(e.target.value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
-          <option value="">{tx('Tüm hizmetler', 'All services')}</option>
-          {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
-          <option value="">{tx('Tüm şirketler', 'All companies')}</option>
-          {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
-      </div>
 
-      <Card className="overflow-x-auto">
-        {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu filtrede sipariş yok.', 'No orders match this filter.')}</Empty> : (
-          <table className="w-full text-sm min-w-[980px]">
-            <THead tint={TINT.orders}>
-              <SortTh k="id" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Sipariş ID', 'Order ID')}</SortTh>
-              <SortTh k="date" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Tarih', 'Date')}</SortTh>
-              <SortTh k="customer" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
-              <SortTh k="service" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Verilen hizmet', 'Service')}</SortTh>
-              <SortTh k="person" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
-              <SortTh k="total" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('KDV’li fiyat', 'Price incl. VAT')}</SortTh>
-              <SortTh k="paid" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Ödenen tutar', 'Amount paid')}</SortTh>
-              <SortTh k="remaining" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Kalan tutar', 'Amount due')}</SortTh>
-              <SortTh k="status" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Durum', 'Status')}</SortTh>
-              {finance && <th className={th} scope="col"><span className="sr-only">{tx('Düzenle', 'Edit')}</span></th>}
-            </THead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.id} className="border-t border-hairline hover:bg-bg">
-                  <td className="px-3 py-2 align-top tabular">{r.id}</td>
-                  <td className="px-3 py-2 align-top whitespace-nowrap">
-                    <p className="font-semibold">{fmtDate(r.order_date, lang)}</p>
-                    <p className="flex items-baseline gap-1.5 text-xs text-gray-600">
-                      <span title={tx('Vade tarihi', 'Due date')}><span className="sr-only">{tx('Vade tarihi', 'Due date')} </span>{fmtDate(r.due_date, lang)}</span>
-                      <span className="text-muted" aria-hidden="true">|</span>
-                      <span title={tx('Tamamlanma tarihi', 'Completion date')} className={r.done ? 'text-green-700' : undefined}>
-                        <span className="sr-only">{tx('Tamamlanma tarihi', 'Completion date')} </span>
-                        {r.done && !r.completed_date ? '✓' : fmtDate(r.completed_date, lang)}
-                      </span>
-                    </p>
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    <Link href={`/musteriler/${r.company_id}`} className="font-semibold hover:text-brand">{r.company}</Link>
-                    {r.primary_contact && <p className="flex items-center gap-1.5 text-xs text-gray-600">
-                      <UserRound size={12} className="shrink-0 text-brand" aria-hidden="true" />{r.primary_contact}
-                    </p>}
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    <p className="font-semibold">{r.service}{r.project ? ` · ${r.project}` : ''}</p>
-                    {r.notes && <p className="text-xs text-gray-600">{r.notes}</p>}
-                  </td>
-                  <td className="px-3 py-2 align-top font-semibold">{r.responsible ?? '—'}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap">
-                    <p className="font-semibold">{money(r.total, r.currency)}</p>
-                    <p className="text-xs text-red-400">{Number(r.tax_rate) > 0
-                      ? tx('KDV:', 'VAT:') + ' ' + new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(Number(r.tax_rate) / 100) + ' · ' + money(r.tax, r.currency)
-                      : '—'}</p>
-                  </td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-700">{money(r.paid, r.currency)}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
-                    {Number(r.remaining) > 0.05 ? money(r.remaining, r.currency) : '—'}
-                  </td>
-                  <td className="px-3 py-2">{statusBadge(r)}</td>
-                  {finance && (
-                    <td className="px-2 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => { setMessage(''); setEditing(r) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
-                        className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
-                      {me?.role === 'admin' && <button type="button" onClick={() => { setMessage(''); setDeleting(r) }}
-                        aria-label={tx('Siparişi sil', 'Delete order')} title={tx('Siparişi sil', 'Delete order')}
-                        className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"><Trash2 size={15} /></button>}
+        <Card className="overflow-x-auto">
+          {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu filtrede sipariş yok.', 'No orders match this filter.')}</Empty> : (
+            <table className="w-full text-sm min-w-[980px]">
+              <THead tint={TINT.orders}>
+                <SortTh k="id" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('ID', 'ID')}</SortTh>
+                <SortTh k="date" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Tarih', 'Date')}</SortTh>
+                <SortTh k="customer" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
+                <SortTh k="service" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Verilen hizmet', 'Service')}</SortTh>
+                <SortTh k="person" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
+                <SortTh k="total" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('KDV’li fiyat', 'Price incl. VAT')}</SortTh>
+                <SortTh k="paid" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Ödenen tutar', 'Amount paid')}</SortTh>
+                <SortTh k="remaining" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Kalan tutar', 'Amount due')}</SortTh>
+                <SortTh k="status" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Durum', 'Status')}</SortTh>
+                {finance && <th className={th} scope="col"><span className="sr-only">{tx('Düzenle', 'Edit')}</span></th>}
+              </THead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.id} className="border-t border-hairline hover:bg-bg">
+                    <td className="px-3 py-2 align-middle text-xs tabular text-muted">{r.id}</td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap">
+                      <p className="text-gray-500">{fmtDate(r.order_date, lang)}</p>
+                      <p className="flex items-baseline gap-1.5 text-xs text-gray-400">
+                        <span title={tx('Vade tarihi', 'Due date')}><span className="sr-only">{tx('Vade tarihi', 'Due date')} </span>{fmtDate(r.due_date, lang)}</span>
+                        <span className="text-muted" aria-hidden="true">|</span>
+                        <span title={tx('Tamamlanma tarihi', 'Completion date')} className={r.done ? 'text-muted' : undefined}>
+                          <span className="sr-only">{tx('Tamamlanma tarihi', 'Completion date')} </span>
+                          {r.done && !r.completed_date ? '✓' : fmtDate(r.completed_date, lang)}
+                        </span>
+                      </p>
                     </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {!loading && <Pager page={page} size={DEFAULT_PAGE_SIZE} total={count} onPage={p => { setLoading(true); setPage(p) }} />}
-      </Card>
+                    <td className="px-3 py-2 align-top">
+                      <Link href={`/musteriler/${r.company_id}`} className="font-semibold hover:text-brand">{r.company}</Link>
+                      {r.primary_contact && <p className="flex items-center gap-1.5 text-xs text-muted">
+                        <UserRound size={12} className="shrink-0 text-brand" aria-hidden="true" />{r.primary_contact}
+                      </p>}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <p className="font-semibold">{r.service}{r.project ? ` · ${r.project}` : ''}</p>
+                      {r.notes && <p className="text-xs text-muted">{r.notes}</p>}
+                    </td>
+                    <td className="px-3 py-2 align-top">{r.responsible ?? '—'}</td>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap">
+                      <p className="font-semibold">{money(r.total, r.currency)}</p>
+                      <p className="text-xs text-muted">{Number(r.tax_rate) > 0
+                        ? tx('KDV:', 'VAT:') + ' ' + new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(Number(r.tax_rate) / 100) + ' · ' + money(r.tax, r.currency)
+                        : '—'}</p>
+                    </td>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-500">{money(r.paid, r.currency)}</td>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
+                      {Number(r.remaining) > 0.05 ? money(r.remaining, r.currency) : '—'}
+                    </td>
+                    <td className="px-3 py-2">{statusBadge(r)}</td>
+                    {finance && (
+                      <td className="px-2 py-2 text-right whitespace-nowrap">
+                        <button onClick={() => { setMessage(''); setEditing(r) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
+                          className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                        {me?.role === 'admin' && <button type="button" onClick={() => { setMessage(''); setDeleting(r) }}
+                          aria-label={tx('Siparişi sil', 'Delete order')} title={tx('Siparişi sil', 'Delete order')}
+                          className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"><Trash2 size={15} /></button>}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!loading && <Pager page={page} size={DEFAULT_PAGE_SIZE} total={count} onPage={p => { setLoading(true); setPage(p) }} />}
+        </Card>
 
       </>}
 
