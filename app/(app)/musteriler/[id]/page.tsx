@@ -5,7 +5,7 @@ import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText, Share2 } from 'lucide-react'
+import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, UserRound, MapPin, Globe, Tag, MessageCircle, FileText } from 'lucide-react'
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { CompanyAccounts } from '@/components/CompanyAccounts'
@@ -99,7 +99,6 @@ export default function CustomerCard() {
   const subs = showEnded ? data.subscriptions : data.subscriptions.filter(s => s.status !== 'ended')
   const open = data.balances.filter(b => Number(b.remaining ?? 0) > 0.05)
   const overdue = data.balances.filter(b => Number(b.overdue ?? 0) > 0.05)
-  const openCount = data.orders.filter(o => Number(o.remaining) > 0.05).length
   const overdueCount = data.orders.filter(o => Number(o.remaining) > 0.05 && o.due_date < today()).length
   const saved = (text: string) => { setEditCompany(false); setContactForm(null); setSubForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }
 
@@ -128,27 +127,45 @@ export default function CustomerCard() {
               {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
               {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
               {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {c.sector}</span>}
-              {c.source && <span className="inline-flex items-center gap-1 text-muted" title={tx('Müşteri kaynağı', 'Customer source')}><Share2 size={12} /> {c.source}</span>}
+              {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
+                <span key={b.currency} className="font-semibold text-green-700">{tx('Avans', 'Advance')} {money(b.advance, b.currency)}</span>
+              ))}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="ml-auto flex max-w-full flex-col items-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
             <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Müşteri Kartı', 'Customer Card')}</Link>
             {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
             {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
             {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
+            </div>
+            <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#FFF4E5] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
+                <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
+                <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
+                  {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : data.orders.length ? tx('Borcu yok', 'Nothing due') : '—'}
+                </p>
+              {overdue.length > 0 && (
+                <p className="mt-1 text-[11px] text-gray-600">
+                  {tx('Geciken', 'Overdue')}: {overdue.map(b => money(b.overdue, b.currency)).join(' · ')} ({tx(`${overdueCount} sipariş`, `${overdueCount} ${overdueCount === 1 ? 'order' : 'orders'}`)})
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-line border-t border-line">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] gap-x-6 gap-y-2 border-t border-line px-4 py-2">
           {[
             [tx('Vergi no', 'Tax number'), c.tax_number],
             [tx('Vergi dairesi', 'Tax office'), c.tax_office],
-            [tx('Müşteri olduğu tarih', 'Customer since'), c.since ? d(c.since) : c.first_order ? d(c.first_order) : null],
             [tx('Adres', 'Address'), c.address],
+            [tx('İlk sipariş', 'First order'), c.first_order ? d(c.first_order) : null],
+            [tx('Sipariş', 'Orders'), data.orders.length],
+            [tx('Tahsilat', 'Payments'), data.payments.length],
+            [tx('Kaynak', 'Source'), c.source],
           ].map(([label, value]) => (
-            <div key={label} className="bg-white px-4 py-2.5">
+            <div key={label} className="min-w-0">
               <p className="text-[11px] text-muted">{label}</p>
-              <p className={`text-sm ${label === tx('Adres', 'Address') ? 'text-xs leading-snug' : 'font-semibold tabular'}`}>{value || <span className="text-muted font-normal">—</span>}</p>
+              <p className="text-xs font-semibold tabular wrap-break-word">{value ?? <span className="text-muted font-normal">—</span>}</p>
             </div>
           ))}
         </div>
@@ -158,27 +175,6 @@ export default function CustomerCard() {
           </div>
         )}
 
-      </div>
-
-      {/* Financial summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3">
-        <div className="col-span-2 lg:col-span-1 rounded-2xl p-4 border" style={{ background: open.length ? '#fff7ed' : '#ecfdf5', borderColor: open.length ? '#fed7aa' : '#bbf7d0' }}>
-          <p className="text-xs font-semibold" style={{ color: open.length ? '#C2410C' : '#16A34A' }}>{tx('Anlık borç', 'Current balance due')}</p>
-          {open.length === 0
-            ? <p className="text-3xl font-bold mt-1" style={{ color: '#16A34A' }}>{data.orders.length ? tx('Borcu yok ✓', 'Nothing due ✓') : '—'}</p>
-            : open.map(b => <p key={b.currency} className="text-3xl font-bold tabular mt-1" style={{ color: '#C2410C' }}>{money(b.remaining, b.currency)}</p>)}
-          {data.balances.filter(b => Number(b.advance) > 0.05).map(b => (
-            <p key={b.currency} className="text-xs font-semibold mt-1" style={{ color: '#16A34A' }}>{tx('Avans', 'Advance')} {money(b.advance, b.currency)}</p>
-          ))}
-        </div>
-        <SummaryTile label={tx('Geciken ödeme', 'Overdue')} tone={overdue.length ? 'red' : undefined}
-          value={overdue.length ? overdue.map(b => <span key={b.currency} className="block">{money(b.overdue, b.currency)}</span>) : '—'}
-          hint={overdueCount ? tx(`${overdueCount} sipariş`, `${overdueCount} orders`) : undefined} />
-        <SummaryTile label={tx('Sipariş sayısı', 'Orders')} value={data.orders.length}
-          hint={openCount ? tx(`${openCount} açık`, `${openCount} open`) : undefined} />
-        <SummaryTile label={tx('Tahsilat sayısı', 'Payments')} value={data.payments.length}
-          hint={data.payments[0] ? tx(`son: ${d(data.payments[0].payment_date)}`, `last: ${d(data.payments[0].payment_date)}`) : undefined} />
-        <SummaryTile label={tx('Aktif abonelik', 'Active subscriptions')} value={data.subscriptions.filter(s => s.status === 'active').length} />
       </div>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -217,8 +213,7 @@ export default function CustomerCard() {
         </Notice>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="space-y-4">
+      <div className="grid lg:grid-cols-3 items-start gap-4">
         <Card title={tx('Kişiler', 'Contacts')} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
           action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
@@ -234,10 +229,7 @@ export default function CustomerCard() {
             ))}
           </div>
         </Card>
-        <CompanyAccounts companyId={c.id} canEdit={finance} />
-        </div>
-
-        <Card className="lg:col-span-2 self-start overflow-x-auto" title={tx('Abonelikler', 'Subscriptions')} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
+        <Card className="min-w-0" title={<span className="inline-flex items-center gap-2">{tx('Abonelikler', 'Subscriptions')} <Badge>{subs.length}</Badge></span>} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
           action={<div className="flex items-center gap-3">
             {ended.length > 0 && <label className="flex items-center gap-1.5 text-xs font-normal"><input type="checkbox" checked={showEnded} onChange={e => setShowEnded(e.target.checked)} /> {tx(`Bitenler (${ended.length})`, `Ended (${ended.length})`)}</label>}
             {finance && <button onClick={() => { setSubForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Abonelik ekle', 'Add subscription')}</button>}
@@ -251,13 +243,10 @@ export default function CustomerCard() {
                     <td className="px-4 py-2">
                       <p className="font-semibold">{s.service}</p>
                       <p className="text-xs text-muted">{s.responsible ?? tx('Sorumlu yok', 'No one assigned')} · {tx(`${d(s.start_date)}’den beri`, `since ${d(s.start_date)}`)}</p>
-                    </td>
-                    <td className="px-3 py-2 text-xs whitespace-nowrap">
-                      {s.kind === 'ads'
+                      <p className="mt-0.5 text-xs">{s.kind === 'ads'
                         ? s.ads_pricing === 'fixed_fee' ? `${tx('Sabit', 'Fixed')} ${money(s.unit_price, s.currency, false)}` : `%${num(Number(s.ratio) * 100).replace(/,00$/, '')}${s.min_fee ? ` · ${tx('en az', 'min.')} ${money(s.min_fee, s.currency, false)}` : ''}`
-                        : `${money(s.unit_price, s.currency)} / ${tx('ay', 'month')}`}
+                        : `${money(s.unit_price, s.currency)} / ${tx('ay', 'month')}`} · {invoiceLabel(s.invoice_type, lang)}</p>
                     </td>
-                    <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(s.invoice_type, lang)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
                       : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
                       : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
@@ -268,6 +257,7 @@ export default function CustomerCard() {
             </table>
           )}
         </Card>
+        <CompanyAccounts companyId={c.id} canEdit={finance} />
       </div>
 
       <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="#E8673A" />}
@@ -469,12 +459,3 @@ function PaymentForm({ tx, companyId, currencies, selection, onCancel, onSaved }
   )
 }
 
-function SummaryTile({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: string; tone?: 'red' }) {
-  return (
-    <div className="bg-white rounded-2xl p-4 border border-line">
-      <p className="text-xs font-semibold text-muted">{label}</p>
-      <p className="text-xl font-bold tabular mt-1" style={{ color: tone === 'red' ? '#EF4444' : undefined }}>{value}</p>
-      {hint && <p className="text-[11px] text-muted mt-0.5">{hint}</p>}
-    </div>
-  )
-}
