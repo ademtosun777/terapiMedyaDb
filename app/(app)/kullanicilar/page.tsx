@@ -78,7 +78,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title={tx('Kullanıcılar', 'Users')}
+      <PageHeader title={tx('Roller', 'Roles')}
         subtitle={tx('Giriş hesapları, roller ve reklamcıların hangi ekip üyesi olduğu.', 'Logins, roles and which team member each ads specialist is.')}>
         <Button onClick={() => { setMessage(''); setAdding(true) }} disabled={keyMissing}>
           <span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Kullanıcı ekle', 'Add user')}</span></Button>

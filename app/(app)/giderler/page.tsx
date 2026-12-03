@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money } from '@/lib/format'
-import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Notice, PageHeader, SummaryStrip, THead, field, th } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
@@ -88,24 +88,21 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title={tx('Giderler', 'Expenses')}
-       >
+      >
         {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Gider ekle', 'Add expense')}</span></Button>}
       </PageHeader>
 
+      {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
+      {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
+
+      <SummaryStrip tint={TINT.expenses} title={tx('Gider Türlerine Göre', 'By Expense Type')}
+        primary={{ label: tx('Toplam gider (TL)', 'Total expenses (TRY)'), value: money(totalTry, 'TRY', false), hint: tx(`${rows.length} kayıt`, `${rows.length} records`) }}
+        items={byType.slice(0, 4).map(([label, value]) => ({ label, value: money(value, 'TRY', false) }))} />
       <div className="mb-3"><DateRangeFilter value={range} onChange={r => {
         const next = rangeDates(r)
         if (from !== next.from || to !== next.to) setLoading(true)
         setRange(r)
       }} /></div>
-
-      {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
-      {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
-
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
-        <Stat label={tx('Toplam gider (TL)', 'Total expenses (TRY)')} value={money(totalTry, 'TRY', false)} tone="orange"
-          hint={tx(`${rows.length} kayıt`, `${rows.length} records`)} tint={TINT.expenses} />
-        {byType.slice(0, 4).map(([t, v]) => <Stat key={t} label={t} value={money(v, 'TRY', false)} />)}
-      </div>
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
         <div className="relative flex-1 min-w-52">

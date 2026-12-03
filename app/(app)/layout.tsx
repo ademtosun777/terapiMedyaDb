@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown, ListChecks, Wallet } from 'lucide-react'
+import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown, ListChecks, Settings, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -29,9 +29,9 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
     { href: '/borclandir', label: ['Aylık Borçlandır', 'Monthly Billing'], icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
   ] },
   { title: ['Ayarlar', 'Settings'], items: [
-    { href: '/tanimlar', label: ['Tanımlar', 'Definitions'], icon: ListChecks, tint: TINT.definitions, roles: ['admin'] },
-    { href: '/kullanicilar', label: ['Kullanıcılar', 'Users'], icon: UsersRound, tint: TINT.users, roles: ['admin'] },
     { href: '/ekip', label: ['Terapi Team', 'Terapi Team'], icon: UsersRound, tint: TINT.team, roles: ['admin'] },
+    { href: '/kullanicilar', label: ['Roller', 'Roles'], icon: ListChecks, tint: TINT.users, roles: ['admin'] },
+    { href: '/tanimlar', label: ['Admin', 'Admin'], icon: Settings, tint: TINT.definitions, roles: ['admin'] },
   ] },
 ]
 const ALL = MENU.flatMap(g => g.items)

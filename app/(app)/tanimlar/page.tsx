@@ -104,7 +104,7 @@ export default function DefinitionsPage() {
 
   return (
     <>
-      <PageHeader title={tx('Tanımlar', 'Definitions')}
+      <PageHeader title="Admin"
         subtitle={tx('Uygulamadaki seçim listeleri. Kullanılan bir değer silinemez; pasif yapılırsa formlarda görünmez, eski kayıtlarda kalır.',
           'The pick-lists of the app. A value in use cannot be deleted; made passive it is hidden in forms but stays on old records.')}>
         <Link href="/kullanicilar" className="px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><UsersRound size={15} /> {tx('Kullanıcılar ve roller', 'Users and roles')}</Link>

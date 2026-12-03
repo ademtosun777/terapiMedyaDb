@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { TINT, money } from '@/lib/format'
-import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { Badge, Button, Card, Empty, Notice, PageHeader, SummaryStrip, THead, field, th } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates, type Range } from '@/components/DateRange'
 import { PlannedOrders } from '@/components/PlannedOrders'
 import { OrderForm, type OrderRow } from '@/components/OrderForm'
@@ -112,16 +112,14 @@ export default function OrdersPage() {
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       {tab === 'planned' ? <PlannedOrders canEdit={finance} onConverted={text => { setMessage(text); setTab('orders'); refresh() }} /> : <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-        <Stat label={tx('Sipariş sayısı', 'Orders')} value={count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')} tint={TINT.orders}
-          hint={tx('seçili filtre ve tarih aralığı', 'selected filter and dates')} />
-        {[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).slice(0, 3).map(t => (
-          <Stat key={t.currency} label={tx(`Toplam (${t.currency})`, `Total (${t.currency})`)} value={money(t.total, t.currency)}
-            hint={tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`)}
-            tone={Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined} />
-        ))}
-      </div>
-      <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} allLabel={['Son kayıtlar', 'Latest']} /></div>
+      <SummaryStrip tint={TINT.orders} title={tx('Toplam Sipariş Tutarları', 'Order Totals')}
+        primary={{ label: tx('Sipariş sayısı', 'Order count'), value: count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB'), hint: tx('Seçili filtreye göre', 'Based on current filters') }}
+        items={[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).map(t => ({
+          label: t.currency, value: money(t.total, t.currency),
+          hint: tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`),
+          tone: Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined,
+        }))} />
+      <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} /></div>
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
         <div className="relative flex-1 min-w-52">

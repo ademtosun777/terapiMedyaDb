@@ -9,9 +9,9 @@ import { useLang } from '@/lib/i18n'
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+    <div className="mb-3 flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div>
-        <h1 className="text-xl font-bold text-ink">{title}</h1>
+        <h1 className="text-xl leading-tight font-bold text-ink">{title}</h1>
         {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -70,6 +70,31 @@ export function Stat({ label, value, hint, tone, tint }: {
       {hint && <p className="text-[11px] text-muted mt-1">{hint}</p>}
     </div>
   )
+}
+
+type SummaryItem = { label: string; value: React.ReactNode; hint?: string; tone?: 'green' | 'orange' | 'red' }
+
+export function SummaryStrip({ primary, title, items, tint, empty = '—' }: {
+  primary: SummaryItem; title: string; items: SummaryItem[]; tint: string; empty?: string
+}) {
+  const tones = { green: 'text-green-700', orange: 'text-orange-800', red: 'text-red-700' }
+  return <Card className="mb-3 grid overflow-hidden sm:grid-cols-[minmax(9rem,auto)_1fr]">
+    <div className="border-b border-line px-4 py-3 sm:border-r sm:border-b-0" style={{ background: tint }}>
+      <p className="text-xs font-semibold text-gray-600">{primary.label}</p>
+      <p className="mt-1 text-xl font-bold tabular">{primary.value}</p>
+      {primary.hint && <p className="mt-0.5 text-[11px] text-gray-600">{primary.hint}</p>}
+    </div>
+    <div className="min-w-0 px-4 py-3">
+      <h2 className="text-xs font-semibold text-gray-600">{title}</h2>
+      {items.length ? <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+        {items.map(item => <div key={item.label} className="border-l border-line pl-4 first:border-l-0 first:pl-0">
+          <dt className="text-[11px] text-gray-600">{item.label}</dt>
+          <dd className={`text-xl font-bold tabular ${item.tone ? tones[item.tone] : 'text-ink'}`}>{item.value}</dd>
+          {item.hint && <dd className="text-[11px] text-gray-600">{item.hint}</dd>}
+        </div>)}
+      </dl> : <p className="mt-1 text-sm text-muted">{empty}</p>}
+    </div>
+  </Card>
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }
