@@ -7,6 +7,7 @@ import { ArrowLeft, Phone, Mail, Wallet, ReceiptText, Repeat, Plus, Pencil, User
 import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { CustomerForm, ContactForm, type CompanyRow, type ContactRow } from '@/components/CustomerForms'
 import { CompanyAccounts } from '@/components/CompanyAccounts'
+import { PaymentEdit } from '@/components/PaymentEdit'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
@@ -52,6 +53,7 @@ export default function CustomerCard() {
   const [contactForm, setContactForm] = useState<ContactRow | 'new' | null>(null)
   const [subForm, setSubForm] = useState<SubscriptionRow | 'new' | null>(null)
   const [showEnded, setShowEnded] = useState(false)
+  const [payEdit, setPayEdit] = useState<number | null>(null)
   const [message, setMessage] = useState<{ tone: 'green' | 'red' | 'amber'; text: string } | null>(null)
 
   useEffect(() => {
@@ -183,6 +185,8 @@ export default function CustomerCard() {
           onSaved={text => { setOrderForm(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
       )}
 
+      {payEdit && <PaymentEdit id={payEdit} canDelete={finance} onClose={() => setPayEdit(null)}
+        onSaved={text => { setPayEdit(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />}
       {editCompany && <CustomerForm company={c} onClose={() => setEditCompany(false)} onSaved={(_, text) => saved(text)} />}
       {contactForm && <ContactForm companyId={c.id} contact={contactForm === 'new' ? null : contactForm}
         hasPrimary={data.contacts.some(k => k.is_primary)} onClose={() => setContactForm(null)} onSaved={saved} />}
@@ -293,7 +297,7 @@ export default function CustomerCard() {
           <table className="w-full text-sm min-w-[640px]">
             <THead tint="#f0fbf5" color="#166534">
               <th className={th}>{tx('Tarih', 'Date')}</th><th className={th}>{tx('Hesap', 'Account')}</th><th className={`${th} text-right`}>{tx('Tutar', 'Amount')}</th>
-              <th className={`${th} text-right`}>{tx('Siparişlere dağıtılan', 'Applied to orders')}</th><th className={th}>{tx('Not', 'Note')}</th>
+              <th className={`${th} text-right`}>{tx('Siparişlere dağıtılan', 'Applied to orders')}</th><th className={th}>{tx('Not', 'Note')}</th>{finance && <th className={th} />}
             </THead>
             <tbody>
               {data.payments.map(p => (
@@ -308,6 +312,8 @@ export default function CustomerCard() {
                         : money(p.allocated, p.currency)}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted">{p.notes}</td>
+                  {finance && <td className="px-2 py-2 text-right"><button onClick={() => { setMessage(null); setPayEdit(p.id) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle / sil', 'Edit / delete')}
+                    className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={14} /></button></td>}
                 </tr>
               ))}
             </tbody>
