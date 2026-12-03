@@ -102,7 +102,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title={tx('Aylık Borçlandır', 'Monthly Billing')} subtitle={tx('Seçilen ayın aboneliklerinden sipariş oluşturur. Hiçbir şey otomatik borçlandırılmaz.', 'Creates orders from the subscriptions of the chosen month. Nothing is billed automatically.')}>
+      <PageHeader title={tx('Aylık Borçlandır', 'Monthly Billing')} subtitle={tx('Seçilen ayın aboneliklerinden sipariş oluşturur. Vade ayın 20’si (siparişten değiştirilebilir). Hiçbir şey otomatik borçlandırılmaz.', 'Creates orders from the subscriptions of the chosen month, due on the 20th (editable on the order). Nothing is billed automatically.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setMessage(null); setPeriod(p) }} />
       </PageHeader>
 

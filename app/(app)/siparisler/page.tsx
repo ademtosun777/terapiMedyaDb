@@ -6,17 +6,18 @@ import { Plus, Search, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { TINT, invoiceLabel, money, periodOf, shiftPeriod } from '@/lib/format'
-import { Badge, Button, Card, Empty, Notice, PageHeader, PeriodPicker, THead, field, th } from '@/components/ui'
+import { TINT, invoiceLabel, money } from '@/lib/format'
+import { Badge, Button, Card, Empty, Notice, PageHeader, Stat, THead, field, th } from '@/components/ui'
+import { DateRangeFilter, defaultRange, rangeDates, type Range } from '@/components/DateRange'
+import { PlannedOrders } from '@/components/PlannedOrders'
 import { OrderForm, type OrderRow } from '@/components/OrderForm'
 import { Pager } from '@/components/Pager'
 
 type Row = OrderRow & { service: string; responsible: string | null; remaining: number; subscription_id: number | null }
 type Status = '' | 'open' | 'overdue' | 'paid'
-// latest = newest records first (no date limit); month = one chosen month; 3m / 6m = the last 3 / 6 months.
-type Range = 'latest' | 'month' | '3m' | '6m'
 type Totals = { currency: string; subtotal: number; total: number; remaining: number | null; n: number }
 const PAGE = 100
+const CUR_ORDER = (c: string) => { const i = ['TRY', 'USD', 'EUR', 'GBP'].indexOf(c); return i < 0 ? 9 : i }
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 
@@ -26,8 +27,8 @@ export default function OrdersPage() {
   const finance = canFinance(me?.role)
   const { lang, tx } = useLang()
 
-  const [range, setRange] = useState<Range>('latest')
-  const [month, setMonth] = useState(periodOf())
+  const [tab, setTab] = useState<'orders' | 'planned'>('orders')
+  const [range, setRange] = useState<Range>(defaultRange('all'))
   const [page, setPage] = useState(0)
   const [count, setCount] = useState(0)
   const [totals, setTotals] = useState<Totals[]>([])
@@ -58,10 +59,7 @@ export default function OrdersPage() {
 
   useEffect(() => {
     let live = true
-    const end = (p: string) => { const d = new Date(shiftPeriod(p, 1)); d.setDate(d.getDate() - 1); return d.toLocaleDateString('sv-SE') }
-    const now = periodOf()
-    const [from, to] = range === 'month' ? [month, end(month)]
-      : range === '3m' ? [shiftPeriod(now, -2), null] : range === '6m' ? [shiftPeriod(now, -5), null] : [null, null]
+    const { from, to } = rangeDates(range)
     const filter = {
       p_from: from, p_to: to, p_entity: entity ? Number(entity) : null, p_service: service ? Number(service) : null,
       p_status: status || null, p_q: query || null,
@@ -80,7 +78,7 @@ export default function OrdersPage() {
       setTotals((sums.data as Totals[]) ?? [])
     })
     return () => { live = false }
-  }, [supabase, range, month, page, entity, service, status, query, reload])
+  }, [supabase, range, page, entity, service, status, query, reload])
 
   const refresh = () => { setLoading(true); setReload(r => r + 1) }
   // Any filter change goes back to the first page.
@@ -94,19 +92,30 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader title={tx('Siparişler', 'Orders')}
-        subtitle={tx('En yeni siparişler üstte. Aylık abonelikler Aylık Borçlandır’dan gelir.', 'Newest orders first. Monthly subscriptions come from Monthly Billing.')}>
+        subtitle={tx('En yeni siparişler üstte, sayfada 100 kayıt. Aylık abonelikler Aylık Borçlandır’dan gelir.', 'Newest orders first, 100 per page. Monthly subscriptions come from Monthly Billing.')}>
         <div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
-          {([['latest', 'Son kayıtlar', 'Latest'], ['month', 'Ay', 'Month'], ['3m', 'Son 3 ay', 'Last 3 months'], ['6m', 'Son 6 ay', 'Last 6 months']] as const).map(([k, tr, en]) => (
-            <button key={k} onClick={() => change(() => setRange(k))} className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={range === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
+          {([['orders', 'Siparişler', 'Orders'], ['planned', 'Planlanan', 'Planned']] as const).map(([k, tr, en]) => (
+            <button key={k} onClick={() => setTab(k)} className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={tab === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
           ))}
         </div>
-        {range === 'month' && <PeriodPicker value={month} onChange={m => change(() => setMonth(m))} />}
-        {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
+        {finance && tab === 'orders' && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
       </PageHeader>
 
       {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
+
+      {tab === 'planned' ? <PlannedOrders canEdit={finance} onConverted={text => { setMessage(text); setTab('orders'); refresh() }} /> : <>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+        <Stat label={tx('Sipariş sayısı', 'Orders')} value={count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')} tint={TINT.orders}
+          hint={tx('seçili filtre ve tarih aralığı', 'selected filter and dates')} />
+        {[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).slice(0, 3).map(t => (
+          <Stat key={t.currency} label={tx(`Toplam (${t.currency})`, `Total (${t.currency})`)} value={money(t.total, t.currency)}
+            hint={tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`)}
+            tone={Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined} />
+        ))}
+      </div>
+      <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} allLabel={['Son kayıtlar', 'Latest']} /></div>
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
         <div className="relative flex-1 min-w-52">
@@ -174,21 +183,12 @@ export default function OrdersPage() {
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              {totals.map(t => (
-                <tr key={t.currency} className="border-t border-line font-semibold">
-                  <td className="px-3 py-2.5" colSpan={4}>{tx(`${Number(t.n).toLocaleString('tr-TR')} sipariş`, `${Number(t.n).toLocaleString('en-GB')} orders`)} · {t.currency}</td>
-                  <td className="px-3 py-2.5 text-right tabular">{money(t.subtotal, t.currency)}</td>
-                  <td className="px-3 py-2.5 text-right tabular">{money(t.total, t.currency)}</td>
-                  <td className="px-3 py-2.5 text-right tabular" style={{ color: '#C2410C' }}>{money(t.remaining ?? 0, t.currency)}</td>
-                  <td colSpan={finance ? 2 : 1} />
-                </tr>
-              ))}
-            </tfoot>
           </table>
         )}
         {!loading && <Pager page={page} size={PAGE} total={count} onPage={p => { setLoading(true); setPage(p) }} />}
       </Card>
+
+      </>}
 
       {editing && (
         <OrderForm order={editing === 'new' ? null : editing} onClose={() => setEditing(null)}

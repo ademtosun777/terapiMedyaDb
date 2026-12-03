@@ -56,7 +56,7 @@ export function OrderForm({ order, companyId, onClose, onSaved }: {
   const [service, setService] = useState<number | null>(order?.service_id ?? null)
   const [entity, setEntity] = useState<number>(order?.entity_id ?? 1)
   const [orderDate, setOrderDate] = useState(order?.order_date ?? today())
-  const [dueDate, setDueDate] = useState(order?.due_date && order.due_date !== order.order_date ? order.due_date : '')
+  const [dueDate, setDueDate] = useState(order?.due_date ?? '')
   const [period, setPeriod] = useState(order?.period ? order.period.slice(0, 7) : '')
   const [currency, setCurrency] = useState(order?.currency ?? 'TRY')
   const [quantity, setQuantity] = useState(order ? num(order.quantity) : '1')
@@ -194,7 +194,7 @@ export function OrderForm({ order, companyId, onClose, onSaved }: {
               </select>
             </label>
           </div>
-          {!dueDate && <p className="text-[11px] text-muted -mt-2">{tx('Vade boşsa sipariş tarihi vade sayılır.', 'If empty, the order date is the due date.')}</p>}
+          {!dueDate && <p className="text-[11px] text-muted -mt-2">{tx('Vade boş bırakılırsa sipariş tarihinden 15 gün sonrası olur.', 'If left empty, the due date is 15 days after the order date.')}</p>}
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <label className={label}>{tx('Para birimi', 'Currency')}
@@ -271,7 +271,7 @@ export function OrderForm({ order, companyId, onClose, onSaved }: {
 }
 
 /** Type to find a customer among ~400. */
-function CompanyPicker({ options, value, onChange, placeholder }: {
+export function CompanyPicker({ options, value, onChange, placeholder }: {
   options: Opt[]; value: number | null; onChange: (id: number | null) => void; placeholder: string
 }) {
   const selected = options.find(o => o.id === value)
