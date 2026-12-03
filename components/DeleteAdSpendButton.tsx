@@ -13,7 +13,7 @@ export function DeleteAdSpendButton({ subscriptionId, period, label, onDeleted }
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const title = tx('Yönetilen bütçeyi sil', 'Delete managed budget')
+  const title = tx('Reklam bütçesini sil', 'Delete ad budget')
 
   return <>
     <button type="button" title={title} aria-label={title} onClick={() => { setOpen(true); setError('') }}

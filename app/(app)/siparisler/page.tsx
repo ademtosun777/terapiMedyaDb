@@ -2,8 +2,9 @@
 
 import { SortTh, useSort } from '@/components/SortTh'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Plus, Search, Pencil, Trash2, UserRound } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
@@ -12,7 +13,7 @@ import { TINT, money } from '@/lib/format'
 import { Badge, Button, Card, Empty, Notice, PageHeader, SummaryStrip, THead, field, th } from '@/components/ui'
 import { DateRangeFilter, defaultRange, rangeDates, type Range } from '@/components/DateRange'
 import { PlannedOrders } from '@/components/PlannedOrders'
-import { OrderForm, type OrderRow } from '@/components/OrderForm'
+import { OrderForm, loadOrder, type OrderRow } from '@/components/OrderForm'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 
 type Row = OrderRow & {
@@ -26,7 +27,13 @@ const CUR_ORDER = (c: string) => { const i = ['TRY', 'USD', 'EUR', 'GBP'].indexO
 const today = () => new Date().toLocaleDateString('sv-SE')
 
 export default function OrdersPage() {
+  return <Suspense><OrdersList /></Suspense>
+}
+
+function OrdersList() {
   const supabase = useMemo(() => createClient(), [])
+  const router = useRouter()
+  const requestedOrder = useSearchParams().get('duzenle')
   const { me } = useMe()
   const finance = canFinance(me?.role)
   const { lang, tx } = useLang()
@@ -49,10 +56,22 @@ export default function OrdersPage() {
   const [error, setError] = useState('')
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
   const [services, setServices] = useState<{ id: number; name: string }[]>([])
-  const [editing, setEditing] = useState<Row | 'new' | null>(null)
+  const [editing, setEditing] = useState<OrderRow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const [message, setMessage] = useState('')
   const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    if (!finance || !requestedOrder || !/^\d+$/.test(requestedOrder)) return
+    let live = true
+    loadOrder(supabase, Number(requestedOrder)).then(order => {
+      if (!live) return
+      if (order) setEditing(order)
+      else setMessage(tx('Sipariş bulunamadı.', 'Order not found.'))
+      router.replace('/siparisler', { scroll: false })
+    })
+    return () => { live = false }
+  }, [finance, requestedOrder, router, supabase, tx])
 
   useEffect(() => {
     supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))

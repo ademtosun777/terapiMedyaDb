@@ -21,7 +21,7 @@ export function AssignedAdSpendForm() {
   const [period, setPeriod] = useState(() => periodOf(new Date(), -1))
 
   return <>
-    <PageHeader title={tx('Reklamcı Paneli', 'Ad Budget Panel')}>
+    <PageHeader title={tx('Reklam Yönetim', 'Ad Management')}>
       <Link href="/reklam-gecmisi" className={field}>{tx('Bütçe Geçmişim', 'My Budget History')}</Link>
       <PeriodPicker value={period} onChange={setPeriod} />
     </PageHeader>
@@ -34,7 +34,13 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
   const [rows, setRows] = useState<Assignment[] | null>(null)
   const [reload, setReload] = useState(0)
   const [error, setError] = useState('')
-  const { sort, toggle } = useSort<'company' | 'service' | 'spend'>({ key: 'company', dir: 'asc' })
+  const [adType, setAdType] = useState('')
+  const [search, setSearch] = useState('')
+  const { sort, toggle } = useSort<'company' | 'service' | 'spend' | 'currency'>({ key: 'company', dir: 'asc' })
+  const adTypes = [...new Set(rows?.map(row => row.service))].sort((a, b) => a.localeCompare(b))
+  const searchTerms = search.toLocaleLowerCase('tr').trim().split(/\s+/).filter(Boolean)
+  const visible = rows?.filter(row => (!adType || row.service === adType)
+    && searchTerms.every(term => `${row.company} ${row.service}`.toLocaleLowerCase('tr').includes(term))) ?? []
 
   useEffect(() => {
     const controller = new AbortController()
@@ -53,21 +59,30 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
   return <>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted">{tx('Yeni klinik atandıysa listeyi yenile. Klinik hâlâ görünmüyorsa yöneticinden atama iste.', 'Refresh after a new clinic is assigned. If it is still missing, ask your admin to assign it.')}</p>
-      <Button variant="ghost" type="button" onClick={() => setReload(value => value + 1)}>
+      <div className="flex flex-wrap gap-2">
+      <input type="search" className={field} value={search} onChange={event => setSearch(event.target.value)}
+        aria-label={tx('Klinik veya hizmet ara', 'Search clinic or service')} placeholder={tx('Klinik veya hizmet ara', 'Search clinic or service')} />
+      <select className={field} value={adType} onChange={event => setAdType(event.target.value)} aria-label={tx('Reklam türü', 'Ad type')}>
+        <option value="">{tx('Tüm reklam türleri', 'All ad types')}</option>
+        {adTypes.map(name => <option key={name} value={name}>{name}</option>)}
+      </select>
+      <Button variant="ghost" type="button" onClick={() => { setAdType(''); setReload(value => value + 1) }}>
         <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Atamaları yenile', 'Refresh assignments')}</span>
       </Button>
+      </div>
     </div>
     {error && <Notice tone="red">{error}</Notice>}
     <Card className="overflow-x-auto">
       {!rows ? !error && <Empty>{tx('Atamalar yükleniyor…', 'Loading assignments…')}</Empty>
-        : rows.length === 0 ? <Empty>{tx('Bu dönem için atanmış reklam hizmetin yok.', 'You have no assigned ad services for this period.')}</Empty>
+        : visible.length === 0 ? <Empty>{adType || searchTerms.length ? tx('Bu filtreye uygun satır yok.', 'No rows match these filters.') : tx('Bu dönem için atanmış reklam hizmetin yok.', 'You have no assigned ad services for this period.')}</Empty>
         : <table className="w-full min-w-[540px] text-sm">
           <THead tint={TINT.ads}>
             <SortTh k="company" sort={sort} onSort={toggle} firstDir="asc">{tx('Klinik', 'Clinic')}</SortTh>
             <SortTh k="service" sort={sort} onSort={toggle} firstDir="asc">{tx('Reklam hizmeti', 'Ad service')}</SortTh>
-            <SortTh k="spend" sort={sort} onSort={toggle}>{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
+            <SortTh k="spend" sort={sort} onSort={toggle}>{tx('Reklam bütçesi', 'Ad budget')}</SortTh>
+            <SortTh k="currency" sort={sort} onSort={toggle} firstDir="asc">{tx('Para birimi', 'Currency')}</SortTh>
           </THead>
-          <tbody>{sortRows(rows, sort, (row, key) => row[key]).map(row => (
+          <tbody>{sortRows(visible, sort, (row, key) => row[key]).map(row => (
             <SpendRow key={row.subscription_id} row={row} period={period}
               onSaved={spend => updateSpend(row.subscription_id, spend)} supabase={supabase} />
           ))}</tbody>
@@ -106,9 +121,8 @@ function SpendRow({ row, period, onSaved, supabase }: {
         onSaved(value)
         setDraft(null)
       }}>
-        <input className={`${field} w-28 text-right`} inputMode="decimal" aria-label={`${label} · ${tx('Yönetilen bütçe', 'Managed budget')}`}
+        <input className={`${field} w-28 text-right`} inputMode="decimal" aria-label={`${label} · ${tx('Reklam bütçesi', 'Ad budget')}`}
           placeholder="—" value={amount} disabled={busy || row.locked} onChange={event => setDraft(event.target.value)} />
-        <span className="text-xs text-muted">{row.currency}</span>
         {row.locked ? <span title={tx('Borçlandırıldı', 'Billed')}><Lock size={15} /></span> :
           <button type="submit" disabled={!valid || busy || draft === null} className="rounded-lg p-2 text-brand hover:bg-orange-50 disabled:opacity-25"
             title={tx('Bütçeyi kaydet', 'Save budget')} aria-label={`${label} · ${tx('Bütçeyi kaydet', 'Save budget')}`}><Check size={16} /></button>}
@@ -118,5 +132,6 @@ function SpendRow({ row, period, onSaved, supabase }: {
       </div>
       {error && <p role="alert" className="mt-1 text-xs text-red-700">{error}</p>}
     </td>
+    <td className="px-4 py-2 text-xs text-muted">{row.currency}</td>
   </tr>
 }

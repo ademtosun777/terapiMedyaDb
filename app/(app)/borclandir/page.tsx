@@ -140,7 +140,7 @@ export default function BillingPage() {
     setConfirming(false)
     if (error) { setMessage({ tone: 'red', text: error.message }); return }
     setLoading(true)
-    setMessage({ tone: 'green', text: tx(`${data} sipariş oluşturuldu. Yönetilen reklam bütçeleri kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.`, `${data} orders created. Ad budgets are locked and customer advances were applied to the new orders.`) })
+    setMessage({ tone: 'green', text: tx(`${data} sipariş oluşturuldu. Reklam bütçeleri kilitlendi, müşteri avansları yeni siparişlere dağıtıldı.`, `${data} orders created. Ad budgets are locked and customer advances were applied to the new orders.`) })
     setReload(r => r + 1)
   }
 
@@ -186,7 +186,7 @@ export default function BillingPage() {
                 <SortTh k="customer" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Klinik / Hizmet', 'Clinic / Service')}</SortTh>
                 <SortTh k="person" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
                 <SortTh k="invoice" sort={billingSort} onSort={billingToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
-                <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Yönetilen bütçe', 'Managed budget')}</SortTh>
+                <SortTh k="spend" sort={billingSort} onSort={billingToggle} align="right">{tx('Reklam bütçesi', 'Ad budget')}</SortTh>
                 <th className="px-3 text-left text-xs">{tx('Durum', 'Status')}</th>
                 <SortTh k="amount" sort={billingSort} onSort={billingToggle} align="right">{tx('Tutar (KDV hariç)', 'Amount (excl. VAT)')}</SortTh>
               </THead>

@@ -69,6 +69,9 @@ export default function CustomerCard() {
   const [editCompany, setEditCompany] = useState(false)
   const [contactForm, setContactForm] = useState<ContactRow | 'new' | null>(null)
   const [subForm, setSubForm] = useState<SubscriptionRow | 'new' | null>(null)
+  const [subDelete, setSubDelete] = useState<SubscriptionRow | null>(null)
+  const [deletingSub, setDeletingSub] = useState(false)
+  const [subDeleteError, setSubDeleteError] = useState('')
   const [showEnded, setShowEnded] = useState(false)
   const [payEdit, setPayEdit] = useState<number | null>(null)
   const [payDelete, setPayDelete] = useState<number | null>(null)
@@ -180,12 +183,12 @@ export default function CustomerCard() {
               <p className="mt-1 font-bold tabular">{data.orders.length
                 ? data.balances.filter(b => Number(b.billed) !== 0).map(b => money(b.billed, b.currency)).join(' · ') || '—'
                 : '—'}</p>
-              <Link className="mt-1 block text-xs font-semibold text-brand hover:underline" href={`/reklam-gecmisi?musteri=${c.id}`}>{tx('Yönetilen reklam bütçeleri', 'Managed Ad Budget History')}</Link>
+              <Link className="mt-1 block text-xs font-semibold text-brand hover:underline" href={`/reklam-gecmisi?musteri=${c.id}`}>{tx('Reklam bütçeleri', 'Ad Budgets')}</Link>
             </div>
             <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
               <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
               <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
-                {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : data.orders.length ? tx('Borcu yok', 'Nothing due') : '—'}
+                {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : '0'}
               </p>
               {overdue.length > 0 && (
                 <p className="mt-1 text-[11px] text-gray-600">
@@ -247,6 +250,29 @@ export default function CustomerCard() {
       {contactForm && <ContactForm companyId={c.id} contact={contactForm === 'new' ? null : contactForm}
         hasPrimary={data.contacts.some(k => k.is_primary)} onClose={() => setContactForm(null)} onSaved={saved} />}
       {subForm && <SubscriptionForm companyId={c.id} sub={subForm === 'new' ? null : subForm} onClose={() => setSubForm(null)} onSaved={saved} />}
+      {finance && subDelete && <Modal title={tx('Aboneliği sil', 'Delete subscription')}
+        onClose={() => { if (!deletingSub) setSubDelete(null) }}
+        footer={<>
+          <Button variant="ghost" disabled={deletingSub} onClick={() => setSubDelete(null)}>{tx('Vazgeç', 'Cancel')}</Button>
+          <Button variant="danger" disabled={deletingSub} onClick={async () => {
+            setDeletingSub(true)
+            setSubDeleteError('')
+            const { error } = await supabase.from('subscriptions').delete()
+              .eq('id', subDelete.id).eq('company_id', c.id).select('id').single()
+            setDeletingSub(false)
+            if (error) {
+              setSubDeleteError(error.code === '23503'
+                ? tx('Bu aboneliğe bağlı sipariş veya reklam bütçesi var. Geçmişi korumak için aboneliği düzenleyip Bitir’i seçebilirsin.', 'This subscription has linked orders or ad budgets. To keep its history, edit it and choose End.')
+                : error.message)
+              return
+            }
+            setSubDelete(null)
+            saved(tx('Abonelik silindi.', 'Subscription deleted.'))
+          }}>{tx('Sil', 'Delete')}</Button>
+        </>}>
+        <p className="text-sm">{tx(`${subDelete.service} aboneliği silinsin mi?`, `Delete the ${subDelete.service} subscription?`)}</p>
+        {subDeleteError && <Notice tone="red">{subDeleteError}</Notice>}
+      </Modal>}
 
       {finance && hasAdvance && (
         <Notice tone="green">
@@ -291,7 +317,19 @@ export default function CustomerCard() {
                   <td className="px-3 py-2 text-right whitespace-nowrap">{s.status === 'active' ? <Badge tone="green">{tx('Aktif', 'Active')}</Badge>
                     : s.status === 'paused' ? <Badge tone="amber">{tx('Durduruldu', 'Paused')}</Badge>
                       : <Badge tone="gray">{tx('Bitti', 'Ended')} {d(s.end_date)}</Badge>}
-                    {finance && <Pencil size={13} className="inline ml-2 text-muted" />}</td>
+                    {finance && <span className="ml-1 inline-flex items-center gap-0.5 align-middle">
+                      <button type="button" aria-label={tx('Aboneliği düzenle', 'Edit subscription')} title={tx('Aboneliği düzenle', 'Edit subscription')}
+                        className="rounded-lg p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
+                        onClick={event => { event.stopPropagation(); setSubForm(s); setMessage(null) }}><Pencil size={13} /></button>
+                      <button type="button" aria-label={tx('Aboneliği sil', 'Delete subscription')} title={tx('Aboneliği sil', 'Delete subscription')}
+                        className="rounded-lg p-1.5 text-muted hover:bg-red-50 hover:text-red-700"
+                        onClick={event => {
+                          event.stopPropagation()
+                          setSubDeleteError('')
+                          setMessage(null)
+                          setSubDelete(s)
+                        }}><Trash2 size={13} /></button>
+                    </span>}</td>
                 </tr>
               )} />
             </table>
