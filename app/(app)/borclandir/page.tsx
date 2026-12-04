@@ -37,7 +37,7 @@ const GROUPS: { status: Line['status']; title: T; help: T; tone: 'green' | 'red'
     help: ['Tutarı 1’den az olanlar varsayılan olarak seçili değil.', 'Lines under 1 are not selected by default.'] },
   { status: 'missing_spend', tone: 'red',
     title: ['Bütçesi girilmemiş reklam hizmetleri', 'Ad services without a budget'],
-    help: ['Reklamcı bütçeyi girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', 'They become ready once the ads specialist enters the budget. You can also type an amount and bill now.'] },
+    help: ['Reklam yöneticisi bütçeyi girince burada hazır olur. İsterseniz tutar yazıp şimdi borçlandırabilirsiniz.', 'They become ready once the ad manager enters the budget. You can also type an amount and bill now.'] },
   { status: 'legacy_billed', tone: 'amber',
     title: ["Sheets'ten zaten borçlandırılmış", 'Already billed in Sheets'],
     help: ['Bu müşteri + hizmet + ay için eski sistemden gelen bir sipariş var. Tekrar borçlandırmak için seçin.', 'An order for this customer + service + month came from the old sheet. Select it to bill again.'] },

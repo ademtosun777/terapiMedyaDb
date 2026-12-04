@@ -62,7 +62,7 @@ const INVOICE: Record<string, [string, string]> = {
 export const invoiceLabel = (type: string, lang: Lang) => INVOICE[type]?.[lang === 'en' ? 1 : 0] ?? type
 
 const ROLES: Record<string, [string, string]> = {
-  admin: ['Admin', 'Admin'], muhasebe: ['Muhasebe', 'Accounting'], reklamci: ['Reklamcı', 'Ads specialist'], user: ['Kullanıcı', 'User'],
+  admin: ['Admin', 'Admin'], muhasebe: ['Muhasebe', 'Accounting'], reklamci: ['Reklam Yöneticisi', 'Ad manager'], user: ['Kullanıcı', 'User'],
 }
 export const ROLE_KEYS = Object.keys(ROLES)
 export const roleLabel = (role: string, lang: Lang) => ROLES[role]?.[lang === 'en' ? 1 : 0] ?? role

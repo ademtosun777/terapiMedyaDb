@@ -79,7 +79,7 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader title={tx('Roller', 'Roles')}
-        subtitle={tx('Giriş hesapları, roller ve reklamcıların hangi ekip üyesi olduğu.', 'Logins, roles and which team member each ads specialist is.')}>
+        subtitle={tx('Giriş hesapları, roller ve reklam yöneticilerinin hangi ekip üyesi olduğu.', 'Logins, roles and which team member each ad manager is.')}>
         <Button onClick={() => { setMessage(''); setAdding(true) }} disabled={keyMissing}>
           <span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Kullanıcı ekle', 'Add user')}</span></Button>
       </PageHeader>
@@ -109,59 +109,59 @@ export default function UsersPage() {
               </tr>
             </thead>
             <PagedRows columns={5} rows={sortRows(profiles, userSort, (p, key) => ({
-                name: p.full_name || p.email,
-                role: roleLabel(p.role, lang),
-                member: members.find(m => m.id === p.team_member_id)?.full_name,
-                signIn: auth[p.id]?.last_sign_in_at,
-              })[key])} render={p => {
-                const a = auth[p.id]
-                const self = p.id === me?.id
-                return (
-                  <tr key={p.id} className={`border-t border-hairline ${a?.blocked ? 'opacity-60' : ''}`}>
-                    <td className="px-4 py-2">
-                      <input defaultValue={p.full_name ?? ''} aria-label={tx('Ad soyad', 'Full name')}
-                        onBlur={e => e.target.value !== (p.full_name ?? '') && update(p, { full_name: e.target.value })}
-                        className="font-medium px-2 py-1 -ml-2 rounded-lg border border-transparent hover:border-line focus:border-brand outline-none" />
-                      <p className="text-xs text-muted">{p.email} {a?.blocked && <Badge tone="red">{tx('erişim kapalı', 'blocked')}</Badge>}</p>
-                    </td>
-                    <td className="px-3 py-2">
-                      <select value={p.role} disabled={self} aria-label={tx('Rol', 'Role')}
-                        title={self ? tx('Kendi rolünüzü değiştiremezsiniz', 'You cannot change your own role') : undefined}
-                        onChange={e => update(p, { role: e.target.value })} className={select}>
-                        {ROLE_KEYS.map(v => <option key={v} value={v}>{roleLabel(v, lang)}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-3 py-2">
-                      <select value={p.team_member_id ?? ''} aria-label={tx('Ekip üyesi', 'Team member')}
-                        onChange={e => update(p, { team_member_id: e.target.value ? Number(e.target.value) : null })} className={`${select} max-w-56`}>
-                        <option value="">—</option>
-                        {members.map(m => <option key={m.id} value={m.id}>{m.full_name}{m.active ? '' : tx(' (pasif)', ' (inactive)')}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted whitespace-nowrap">
-                      {a ? (a.last_sign_in_at ? fmtDate(a.last_sign_in_at, lang) : tx('hiç girmedi', 'never')) : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      {savedId === p.id && <span className="text-xs text-emerald-700 mr-2">{tx('Kaydedildi', 'Saved')}</span>}
-                      {!keyMissing && (
-                        <>
-                          <button onClick={() => { setMessage(''); setPwFor(p) }} title={tx('Şifre belirle', 'Set password')}
-                            className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><KeyRound size={15} /></button>
-                          {!self && (a?.blocked
-                            ? <button onClick={() => setBlocked(p, false)} title={tx('Erişimi aç', 'Unblock')} className="p-1.5 rounded-lg text-green-600 hover:bg-green-50"><CheckCircle2 size={15} /></button>
-                            : <button onClick={() => setBlocked(p, true)} title={tx('Erişimi kapat', 'Block sign-in')} className="p-1.5 rounded-lg text-muted hover:text-red-500 hover:bg-red-50"><Ban size={15} /></button>)}
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                )
-              }} />
+              name: p.full_name || p.email,
+              role: roleLabel(p.role, lang),
+              member: members.find(m => m.id === p.team_member_id)?.full_name,
+              signIn: auth[p.id]?.last_sign_in_at,
+            })[key])} render={p => {
+              const a = auth[p.id]
+              const self = p.id === me?.id
+              return (
+                <tr key={p.id} className={`border-t border-hairline ${a?.blocked ? 'opacity-60' : ''}`}>
+                  <td className="px-4 py-2">
+                    <input defaultValue={p.full_name ?? ''} aria-label={tx('Ad soyad', 'Full name')}
+                      onBlur={e => e.target.value !== (p.full_name ?? '') && update(p, { full_name: e.target.value })}
+                      className="font-medium px-2 py-1 -ml-2 rounded-lg border border-transparent hover:border-line focus:border-brand outline-none" />
+                    <p className="text-xs text-muted">{p.email} {a?.blocked && <Badge tone="red">{tx('erişim kapalı', 'blocked')}</Badge>}</p>
+                  </td>
+                  <td className="px-3 py-2">
+                    <select value={p.role} disabled={self} aria-label={tx('Rol', 'Role')}
+                      title={self ? tx('Kendi rolünüzü değiştiremezsiniz', 'You cannot change your own role') : undefined}
+                      onChange={e => update(p, { role: e.target.value })} className={select}>
+                      {ROLE_KEYS.map(v => <option key={v} value={v}>{roleLabel(v, lang)}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2">
+                    <select value={p.team_member_id ?? ''} aria-label={tx('Ekip üyesi', 'Team member')}
+                      onChange={e => update(p, { team_member_id: e.target.value ? Number(e.target.value) : null })} className={`${select} max-w-56`}>
+                      <option value="">—</option>
+                      {members.map(m => <option key={m.id} value={m.id}>{m.full_name}{m.active ? '' : tx(' (pasif)', ' (inactive)')}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-muted whitespace-nowrap">
+                    {a ? (a.last_sign_in_at ? fmtDate(a.last_sign_in_at, lang) : tx('hiç girmedi', 'never')) : '—'}
+                  </td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                    {savedId === p.id && <span className="text-xs text-emerald-700 mr-2">{tx('Kaydedildi', 'Saved')}</span>}
+                    {!keyMissing && (
+                      <>
+                        <button onClick={() => { setMessage(''); setPwFor(p) }} title={tx('Şifre belirle', 'Set password')}
+                          className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><KeyRound size={15} /></button>
+                        {!self && (a?.blocked
+                          ? <button onClick={() => setBlocked(p, false)} title={tx('Erişimi aç', 'Unblock')} className="p-1.5 rounded-lg text-green-600 hover:bg-green-50"><CheckCircle2 size={15} /></button>
+                          : <button onClick={() => setBlocked(p, true)} title={tx('Erişimi kapat', 'Block sign-in')} className="p-1.5 rounded-lg text-muted hover:text-red-500 hover:bg-red-50"><Ban size={15} /></button>)}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              )
+            }} />
           </table>
         )}
       </Card>
       <p className="text-xs text-muted mt-3">
-        {tx('Reklamcıyı kendi ekip üyesine bağlayın ki Reklamcı Paneli’nde kendi müşterilerini görsün. Ayrılan biri için “Erişimi kapat” kullanın; kayıtları silinmez.',
-          'Link each ads specialist to their team member so they see their own customers in the Ad Spend Panel. Use “Block sign-in” for someone who leaves; their records stay.')}
+        {tx('Reklam yöneticisini kendi ekip üyesine bağlayın ki Reklam Yönetim ekranında kendi müşterilerini görsün. Ayrılan biri için “Erişimi kapat” kullanın; kayıtları silinmez.',
+          'Link each ad manager to their team member so they see their own customers in the Ad Management. Use “Block sign-in” for someone who leaves; their records stay.')}
       </p>
 
       {adding && <AddUser members={members} onClose={() => setAdding(false)}
@@ -237,7 +237,7 @@ function AddUser({ members, onClose, onSaved }: { members: Member[]; onClose: ()
       </label>
       <p className="text-[11px] text-muted">{tx('Şifreyi kopyalayıp kişiye güvenli bir yoldan iletin. Kişi ilk girişten sonra Profilim’den değiştirebilir.',
         'Copy the password and send it to the person safely. They can change it in My profile after signing in.')}</p>
-      {role === 'reklamci' && !member && <Notice>{tx('Reklamcıyı bir ekip üyesine bağlayın, yoksa müşterilerini göremez.', 'Link the ads specialist to a team member, or they will not see their customers.')}</Notice>}
+      {role === 'reklamci' && !member && <Notice>{tx('Reklam yöneticisini bir ekip üyesine bağlayın, yoksa müşterilerini göremez.', 'Link the ad manager to a team member, or they will not see their customers.')}</Notice>}
       {error && <Notice tone="red">{error}</Notice>}
     </Modal>
   )

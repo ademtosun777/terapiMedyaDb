@@ -196,7 +196,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
         </label>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        <label className={label}>{ads ? tx('Reklamcı (harcamayı girer)', 'Ads specialist (enters the spend)') : tx('Sorumlu', 'Responsible')}
+        <label className={label}>{ads ? tx('Reklam Yöneticisi', 'Ad manager') : tx('Sorumlu', 'Responsible')}
           <select value={responsible ?? ''} onChange={e => setResponsible(e.target.value ? Number(e.target.value) : null)} className={input}>
             <option value="">—</option>
             {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}

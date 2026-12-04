@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
+import { PayrollMonthGrid } from '@/components/PayrollMonthGrid'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Button, Card, Empty, Modal, Notice, PageHeader, SummaryStrip, THead, field } from '@/components/ui'
 import { money, monthLabel, num, parseAmount, periodOf, TINT } from '@/lib/format'
@@ -19,6 +20,26 @@ const yearNow = Number(periodOf().slice(0, 4))
 const years = Array.from({ length: Math.max(1, yearNow - 2022 + 1) }, (_, index) => yearNow - index)
 
 export default function PayrollPage() {
+  const { tx } = useLang()
+  const [archive, setArchive] = useState(false)
+
+  return <>
+    <PageHeader title={tx('Maaşlar', 'Payroll')}>
+      <div className="flex gap-1 rounded-xl border border-line bg-white p-1">
+        {([
+          [false, tx('Aylık Giriş', 'Monthly Entry')],
+          [true, tx('Maaş Arşivi', 'Payroll Archive')],
+        ] as const).map(([value, label]) => <button key={label} type="button" aria-pressed={archive === value}
+          className={`rounded-lg px-3 py-1.5 text-xs ${archive === value ? 'bg-brand text-white' : 'text-ink'}`}
+          onClick={() => setArchive(value)}>{label}</button>)}
+      </div>
+    </PageHeader>
+    <div hidden={archive}><PayrollMonthGrid /></div>
+    {archive && <PayrollArchive />}
+  </>
+}
+
+function PayrollArchive() {
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
   const [year, setYear] = useState(yearNow)
@@ -32,8 +53,8 @@ export default function PayrollPage() {
   const { sort, toggle } = useSort<'period' | 'employee_name' | 'currency' | 'amount'>({ key: 'period', dir: 'desc' })
 
   useEffect(() => {
-    supabase.from('team_members').select('id, full_name').order('full_name').then(result => {
-      if (result.data) setMembers(result.data)
+    supabase.from('team_members').select('id, full_name, payroll_name').eq('payroll_enabled', true).is('payroll_alias_of', null).order('full_name').then(result => {
+      if (result.data) setMembers(result.data.map(row => ({ id: row.id, full_name: row.payroll_name ?? row.full_name })))
     })
   }, [supabase])
 
@@ -58,15 +79,14 @@ export default function PayrollPage() {
   }, [year, reload, supabase])
 
   const needle = query.toLocaleLowerCase('tr').trim()
+  const memberNames = new Map(members.map(member => [member.id, member.full_name]))
+  const displayName = (row: Payroll) => memberNames.get(row.team_member_id ?? 0) ?? row.employee_name
   const visible = (rows ?? []).filter(row => (!month || row.period.slice(5, 7) === month)
-    && (!needle || `${row.employee_name} ${row.position ?? ''}`.toLocaleLowerCase('tr').includes(needle)))
+    && (!needle || `${displayName(row)} ${row.position ?? ''}`.toLocaleLowerCase('tr').includes(needle)))
   const totals = new Map<string, number>()
   for (const row of visible) totals.set(row.currency, (totals.get(row.currency) ?? 0) + Number(row.amount))
 
   return <>
-    <PageHeader title={tx('Maaşlar', 'Payroll')}>
-      <Button onClick={() => setEditing('new')}><span className="inline-flex items-center gap-1.5"><Plus size={14} />{tx('Maaş Ekle', 'Add Salary')}</span></Button>
-    </PageHeader>
     <SummaryStrip tint={TINT.team} title={tx('Maaş toplamı', 'Salary total')}
       primary={{ label: tx('Kayıt sayısı', 'Records'), value: rows ? visible.length : '—' }}
       items={[...totals].map(([currency, amount]) => ({ label: currency, value: money(amount, currency) }))} />
@@ -84,6 +104,7 @@ export default function PayrollPage() {
         <input type="search" className={`${field} pl-9`} value={query} onChange={event => setQuery(event.target.value)}
           aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
       </div>
+      <Button onClick={() => setEditing('new')}><span className="inline-flex items-center gap-1.5"><Plus size={14} />{tx('Maaş Ekle', 'Add Salary')}</span></Button>
     </div>
     {error && <Notice tone="red">{error}</Notice>}
     <Card className="overflow-x-auto">
@@ -93,20 +114,20 @@ export default function PayrollPage() {
           <THead tint={TINT.team}>
             <SortTh k="period" sort={sort} onSort={toggle}>{tx('Dönem', 'Period')}</SortTh>
             <SortTh k="employee_name" sort={sort} onSort={toggle} firstDir="asc">{tx('Personel', 'Employee')}</SortTh>
-            <th className="px-3 py-2 text-left text-xs">{tx('SGK', 'Insurance')}</th>
+            <th className="px-3 py-2 text-center text-xs">{tx('SGK', 'Insurance')}</th>
             <SortTh k="currency" sort={sort} onSort={toggle} firstDir="asc">{tx('Para birimi', 'Currency')}</SortTh>
             <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Maaş toplamı', 'Salary total')}</SortTh>
-            <th className="px-3 py-2 text-right text-xs">{tx('Banka / Elden / Prim', 'Bank / Cash / Bonus')}</th>
+            <th className="px-3 py-2 text-right text-xs">{tx('Banka / Elden', 'Bank / Cash')}</th>
             <th className="w-12" />
           </THead>
-          <PagedRows columns={7} key={JSON.stringify([year, month, needle, sort])} rows={sortRows(visible, sort, (row, key) => row[key])} render={row => (
+          <PagedRows columns={7} key={JSON.stringify([year, month, needle, sort])} rows={sortRows(visible, sort, (row, key) => key === 'employee_name' ? displayName(row) : row[key])} render={row => (
             <tr key={row.id} className="border-t border-hairline">
               <td className="whitespace-nowrap px-3 py-2">{monthLabel(row.period, lang)}</td>
-              <td className="px-3 py-2">{row.employee_name}<p className="text-xs text-gray-600">{row.position}</p></td>
+              <td className="px-3 py-2">{displayName(row)}<p className="text-xs text-gray-600">{row.position}</p></td>
               <td className="px-3 py-2">{row.insured === null ? '—' : row.insured ? tx('Var', 'Yes') : tx('Yok', 'No')}</td>
               <td className="px-3 py-2">{row.currency}</td>
               <td className="whitespace-nowrap px-3 py-2 text-right tabular">{money(row.amount, row.currency)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular text-gray-600">{[row.bank_amount, row.cash_amount, row.bonus_amount].map(value => value == null ? '—' : money(value, row.currency)).join(' / ')}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular text-gray-600">{[row.bank_amount, row.cash_amount].map(value => value == null ? '—' : money(value, row.currency)).join(' / ')}</td>
               <td className="px-3 py-2"><button type="button" className="rounded-lg p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
                 title={tx('Düzenle', 'Edit')} aria-label={tx('Maaşı düzenle', 'Edit salary')} onClick={() => setEditing(row)}><Pencil size={14} /></button></td>
             </tr>
@@ -128,7 +149,7 @@ function PayrollEditor({ record, members, onClose, onSaved }: {
   const [period, setPeriod] = useState((record?.period ?? periodOf()).slice(0, 7))
   const [currency, setCurrency] = useState(record?.currency ?? 'TRY')
   const [insured, setInsured] = useState(record?.insured == null ? '' : String(record.insured))
-  const [values, setValues] = useState({ amount: display(record?.amount), bank: display(record?.bank_amount), cash: display(record?.cash_amount), bonus: display(record?.bonus_amount) })
+  const [values, setValues] = useState({ amount: display(record?.amount), bank: display(record?.bank_amount), cash: display(record?.cash_amount) })
   const [notes, setNotes] = useState(record?.notes ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -140,17 +161,19 @@ function PayrollEditor({ record, members, onClose, onSaved }: {
       event.preventDefault()
       if (busy) return
       const amount = parseAmount(values.amount)
-      const portionInputs = [values.bank, values.cash, values.bonus]
+      const portionInputs = [values.bank, values.cash]
       const portions = portionInputs.map(value => value.trim() ? parseAmount(value) : null)
-      const [bank, cash, bonus] = portions
+      const [bank, cash] = portions
       if (!amount || !Number.isFinite(amount) || amount <= 0 || portions.some((value, index) =>
         portionInputs[index].trim() && (value === null || !Number.isFinite(value) || value < 0))
-        || Math.round(((bank ?? 0) + (cash ?? 0)) * 100) > Math.round(amount * 100) || (bonus ?? 0) > amount) {
+        || Math.round(((bank ?? 0) + (cash ?? 0)) * 100) > Math.round(amount * 100)) {
         return setError(tx('Tutarları kontrol et. Banka ve elden toplamı maaşı aşamaz.', 'Check the amounts. Bank and cash combined cannot exceed the salary.'))
       }
-      const row = { team_member_id: selected?.id ?? null, employee_name: name.trim(),
+      const row = {
+        team_member_id: selected?.id ?? null, employee_name: name.trim(),
         period: `${period}-01`, currency, amount, insured: insured ? insured === 'true' : null,
-        bank_amount: bank, cash_amount: cash, bonus_amount: bonus, notes: notes.trim() || null }
+        bank_amount: bank, cash_amount: cash, notes: notes.trim() || null
+      }
       if (!row.employee_name || !/^\d{4}-\d{2}-01$/.test(row.period)) {
         return setError(tx('Personel ve dönem girin.', 'Enter an employee and period.'))
       }
@@ -190,7 +213,7 @@ function PayrollEditor({ record, members, onClose, onSaved }: {
         </label>
         {([
           ['amount', tx('Toplam maaş', 'Total salary')], ['bank', tx('Banka', 'Bank')],
-          ['cash', tx('Elden', 'Cash')], ['bonus', tx('Toplama dahil prim', 'Bonus included in total')],
+          ['cash', tx('Elden', 'Cash')],
         ] as const).map(([key, label]) => <label className="grid gap-1 text-sm" key={key}>{label}
           <input className={field} inputMode="decimal" value={values[key]} required={key === 'amount'} disabled={busy}
             onChange={event => setValues(previous => ({ ...previous, [key]: event.target.value }))} />

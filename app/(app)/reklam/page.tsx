@@ -226,7 +226,7 @@ function StaffAdSpendPanel() {
       <PageHeader title={tx('Reklam Yönetim', 'Ad Management')} subtitle={tx('Her reklam hizmeti için seçili dönemde reklam bütçesini girin. Ücret otomatik hesaplanır.', 'Enter the ad budget for each service in the selected period. The fee is calculated automatically.')}>
         <PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />
         {admin && <Button variant="ghost" onClick={() => { setAssignmentMessage(''); setAssigning(true) }}>
-          {tx('Reklamcı Ata', 'Assign Ad Specialist')}
+          {tx('Reklam Yöneticisi Ata', 'Assign Ad Manager')}
         </Button>}
         {canEdit && <Button type="button" className="!px-3 !py-1.5 !text-xs" disabled={loading || !!error} onClick={() => setEntry({ id: '', amount: '' })}>
           <span className="inline-flex items-center gap-1.5"><Plus size={14} />{tx('Bütçe Ekle', 'Add Budget')}</span>
@@ -286,12 +286,12 @@ function StaffAdSpendPanel() {
         <div className="relative min-w-56">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" className={`${field} w-full pl-9`} value={search} onChange={event => setSearch(event.target.value)}
-            aria-label={tx('Müşteri, hizmet veya reklamcı ara', 'Search customer, service or specialist')}
-            placeholder={tx('Müşteri, hizmet veya reklamcı ara', 'Search customer, service or specialist')} />
+            aria-label={tx('Müşteri, hizmet veya reklam yöneticisi ara', 'Search customer, service or ad manager')}
+            placeholder={tx('Müşteri, hizmet veya reklam yöneticisi ara', 'Search customer, service or ad manager')} />
         </div>
         {finance && people.length > 1 && (
-          <select value={who} onChange={e => setWho(e.target.value)} className={field} aria-label={tx('Reklamcı', 'Ads specialist')}>
-            <option value="">{tx('Tüm reklamcılar', 'All ads specialists')}</option>
+          <select value={who} onChange={e => setWho(e.target.value)} className={field} aria-label={tx('Reklam Yöneticisi', 'Ad manager')}>
+            <option value="">{tx('Tüm reklam yöneticileri', 'All ad managers')}</option>
             {people.map(([n, c]) => <option key={n} value={n}>{n === NONE ? tx('Sorumlu yok', 'No one assigned') : n} ({c})</option>)}
           </select>
         )}
@@ -328,7 +328,7 @@ function StaffAdSpendPanel() {
               <tr>
                 <SortTh k="customer" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
                 <SortTh k="type" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklam türü', 'Ad type')}</SortTh>
-                {finance && <SortTh k="person" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklamcı', 'Ads specialist')}</SortTh>}
+                {finance && <SortTh k="person" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklam Yöneticisi', 'Ad manager')}</SortTh>}
                 <SortTh k="rate" sort={adSort} onSort={adToggle}>{tx('Oran', 'Rate')}</SortTh>
                 <SortTh k="minFee" sort={adSort} onSort={adToggle}>{tx('Min. / sabit ücret', 'Min. / fixed fee')}</SortTh>
                 <SortTh k="spend" sort={adSort} onSort={adToggle}>{tx('Reklam bütçesi', 'Ad budget')}</SortTh>

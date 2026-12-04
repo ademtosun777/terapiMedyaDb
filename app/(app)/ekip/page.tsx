@@ -1,7 +1,7 @@
 ﻿'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2, UserCheck, UsersRound, UserMinus } from 'lucide-react'
+import { DollarSign, Pencil, Plus, Search, Trash2, UserCheck, UsersRound, UserMinus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT } from '@/lib/format'
 import { useMe } from '@/lib/me'
@@ -22,6 +22,9 @@ type Member = {
   start_date: string | null
   end_date: string | null
   active: boolean
+  payroll_enabled: boolean
+  payroll_name: string | null
+  payroll_alias_of: number | null
   notes: string | null
 }
 type Department = { id: number; name: string }
@@ -32,9 +35,9 @@ const textFields = [
 ] as const
 const emptyMember: Member = {
   id: 0, full_name: '', firm: null, phone: null, email: null, address: null,
-  department_id: null, start_date: null, end_date: null, active: true, notes: null,
+  department_id: null, start_date: null, end_date: null, active: true, payroll_enabled: true, payroll_name: null, payroll_alias_of: null, notes: null,
 }
-const columns = 'id,full_name,firm,phone,email,address,department_id,start_date,end_date,active,notes'
+const columns = 'id,full_name,firm,phone,email,address,department_id,start_date,end_date,active,payroll_enabled,payroll_name,payroll_alias_of,notes'
 
 export default function TeamPage() {
   const { me } = useMe()
@@ -45,8 +48,9 @@ export default function TeamPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Member | null>(null)
+  const [payrollSettings, setPayrollSettings] = useState<Member | null>(null)
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('active')
+  const [status, setStatus] = useState('')
   const [firm, setFirm] = useState('')
   const [deleting, setDeleting] = useState<Member | null>(null)
   const [removing, setRemoving] = useState(false)
@@ -140,6 +144,11 @@ export default function TeamPage() {
         <option value="">{tx('Tüm firmalar', 'All companies')}</option>
         {firms.map(name => <option key={name}>{name}</option>)}
       </select>
+      <select className={field} value={status} onChange={event => chooseStatus(event.target.value)} aria-label={tx('Üye durumu', 'Member status')}>
+        <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
+        <option value="active">{tx('Aktif', 'Active')}</option>
+        <option value="inactive">{tx('Pasif', 'Inactive')}</option>
+      </select>
     </Card>
     <Card className="overflow-x-auto">
       {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : sorted.length === 0 ? <Empty>{tx('Ekip üyesi bulunamadı.', 'No team members found.')}</Empty> :
@@ -165,16 +174,25 @@ export default function TeamPage() {
               <td className="px-3 py-2 tabular whitespace-nowrap">{fmtDate(m.start_date, lang)}</td>
               <td className="px-3 py-2 tabular whitespace-nowrap">{fmtDate(m.end_date, lang)}</td>
               <td className="px-3 py-2"><Badge tone={m.active ? 'green' : 'gray'}>{m.active ? tx('Aktif', 'Active') : tx('Pasif', 'Inactive')}</Badge></td>
-              <td className="px-3 py-2 text-right whitespace-nowrap"><button type="button" className="p-1.5 rounded-lg text-muted hover:bg-brand-soft hover:text-brand"
+              <td className="px-3 py-2 text-right whitespace-nowrap">
+                <div className="inline-flex items-center gap-0.5">
+                {m.payroll_alias_of == null && <button type="button"
+                  className={`grid size-7 place-items-center rounded-lg hover:bg-emerald-50 ${m.payroll_enabled ? 'text-emerald-700' : 'text-muted'}`}
+                  onClick={() => setPayrollSettings(m)} title={tx('Maaş ayarlarını düzenle', 'Edit payroll settings')}
+                  aria-label={`${m.full_name} · ${tx('Maaş ayarlarını düzenle', 'Edit payroll settings')}`}>
+                  <DollarSign size={13} strokeWidth={1.5} aria-hidden="true" />
+                </button>}
+                <button type="button" className="p-1.5 rounded-lg text-muted hover:bg-brand-soft hover:text-brand"
                 onClick={() => setEditing(m)} aria-label={tx('Düzenle', 'Edit') + ' ' + m.full_name}><Pencil size={15} /></button>
                 <button type="button" className="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-700"
                   onClick={() => { setMessage(''); setDeleteError(''); setDeleting(m) }} aria-label={tx('Sil', 'Delete') + ' ' + m.full_name}><Trash2 size={15} /></button>
+                </div>
               </td>
             </tr>
           ))}</tbody>
         </table>}
-      <Pager page={page} size={DEFAULT_PAGE_SIZE} total={sorted.length} onPage={setPage} />
     </Card>
+    <Pager page={page} size={DEFAULT_PAGE_SIZE} total={sorted.length} onPage={setPage} />
     {deleting && <Modal title={tx('Ekip üyesini sil', 'Delete team member')} tint={TINT.team}
       onClose={() => { if (!removing) setDeleting(null) }} footer={<div className="ml-auto flex gap-2">
         <Button variant="ghost" disabled={removing} onClick={() => setDeleting(null)}>{tx('Vazgeç', 'Cancel')}</Button>
@@ -188,7 +206,47 @@ export default function TeamPage() {
       setPage(0)
       setEditing(null)
     }} />}
+    {payrollSettings && <MemberPayrollForm member={payrollSettings} onClose={() => setPayrollSettings(null)} onSaved={member => {
+      setMembers(rows => rows.map(row => row.id === member.id ? member : row))
+      setPayrollSettings(null)
+      setMessage(tx('Maaş ayarları kaydedildi.', 'Payroll settings saved.'))
+    }} />}
   </>
+}
+
+function MemberPayrollForm({ member, onClose, onSaved }: { member: Member; onClose: () => void; onSaved: (member: Member) => void }) {
+  const { tx } = useLang()
+  const [name, setName] = useState(member.payroll_name ?? '')
+  const [enabled, setEnabled] = useState(member.payroll_enabled)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  return <Modal title={`${member.full_name} · ${tx('Maaş ayarları', 'Payroll settings')}`} onClose={() => { if (!busy) onClose() }}>
+    <form className="space-y-3" onSubmit={async event => {
+      event.preventDefault()
+      if (busy) return
+      setBusy(true); setError('')
+      const result = await createClient().from('team_members')
+        .update({ payroll_name: name.trim() || null, payroll_enabled: enabled })
+        .eq('id', member.id).is('payroll_alias_of', null).select(columns).single()
+      setBusy(false)
+      if (result.error) { setError(result.error.message); return }
+      onSaved(result.data)
+    }}>
+      <label className="grid gap-1 text-sm">{tx('Maaş listesinde görünen ad', 'Payroll display name')}
+        <input className={field} placeholder={member.full_name} maxLength={160} value={name} disabled={busy} onChange={event => setName(event.target.value)} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="accent-brand" checked={enabled} disabled={busy} onChange={event => setEnabled(event.target.checked)} />
+        {tx('Maaş listesine dahil et', 'Include in payroll')}
+      </label>
+      {error && <Notice tone="red">{error}</Notice>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
+        <Button type="submit" disabled={busy}>{tx('Kaydet', 'Save')}</Button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function MemberForm({ member, departments, onClose, onSaved }: {
@@ -205,7 +263,8 @@ function MemberForm({ member, departments, onClose, onSaved }: {
     if (saving || !form.full_name.trim()) return
     setSaving(true)
     setError('')
-    const { id, ...values } = form
+    const { id, payroll_alias_of, ...values } = form
+    void payroll_alias_of
     values.full_name = values.full_name.trim()
     const table = createClient().from('team_members')
     const mutation = id ? table.update(values).eq('id', id) : table.insert(values)
@@ -240,6 +299,11 @@ function MemberForm({ member, departments, onClose, onSaved }: {
         <select className={field} value={String(form.active)} onChange={e => change('active', e.target.value === 'true')}>
           <option value="true">{tx('Aktif', 'Active')}</option><option value="false">{tx('Pasif', 'Inactive')}</option>
         </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" className="accent-brand" checked={form.payroll_enabled}
+          onChange={e => change('payroll_enabled', e.target.checked)} />
+        {tx('Maaş listesine dahil et', 'Include in payroll')}
       </label>
       {([['address', 'Adres', 'Address'], ['notes', 'Notlar', 'Notes']] as const).map(([key, tr, en]) => (
         <label key={key} className="sm:col-span-2 grid gap-1 text-sm">{tx(tr, en)}

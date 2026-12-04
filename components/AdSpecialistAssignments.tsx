@@ -54,7 +54,7 @@ export function AdSpecialistAssignments({ period, onClose, onSaved }: {
   if (creating && company) return <SubscriptionForm companyId={Number(company)} adsOnly
     defaultStart={period} onClose={() => setCreating(false)} onSaved={onSaved} />
 
-  return <Modal title={tx('Reklamcı Ata', 'Assign Ad Specialist')} onClose={() => { if (!busy) onClose() }}
+  return <Modal title={tx('Reklam Yöneticisi Ata', 'Assign Ad Manager')} onClose={() => { if (!busy) onClose() }}
     footer={<>
       <Button variant="ghost" disabled={busy} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
       <Button disabled={!canSave} onClick={async () => {
@@ -66,7 +66,7 @@ export function AdSpecialistAssignments({ period, onClose, onSaved }: {
         })
         setBusy(false)
         if (result.error) { setError(result.error.message); return }
-        onSaved(tx('Reklamcı yetkisi ve klinik ataması kaydedildi.', 'Ad specialist access and clinic assignment saved.'))
+        onSaved(tx('Reklam yöneticisi yetkisi ve klinik ataması kaydedildi.', 'Ad manager access and clinic assignment saved.'))
       }}>{tx('Yetki Ver ve Ata', 'Grant Access and Assign')}</Button>
     </>}>
     {error && <Notice tone="red">{error}</Notice>}
