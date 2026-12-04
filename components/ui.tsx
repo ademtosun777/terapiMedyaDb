@@ -59,15 +59,15 @@ export function AccordionCard({ title, count, icon, action, tint, children }: {
   </details>
 }
 
-export function Stat({ label, value, hint, tone, tint }: {
-  label: string; value: React.ReactNode; hint?: string; tone?: 'red' | 'green' | 'orange'; tint?: string
+export function Stat({ label, value, hint, tone, tint, textColor }: {
+  label: string; value: React.ReactNode; hint?: string; tone?: 'red' | 'green' | 'orange'; tint?: string; textColor?: string
 }) {
   const color = tone === 'red' ? '#EF4444' : tone === 'green' ? '#16A34A' : tone === 'orange' ? '#E8673A' : undefined
   return (
     <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: tint }}>
-      <p className="text-xs font-semibold text-muted">{label}</p>
-      <p className="text-xl font-bold mt-1 tabular text-ink" style={{ color }}>{value}</p>
-      {hint && <p className="text-[11px] text-muted mt-1">{hint}</p>}
+      <p className="text-xs font-semibold text-muted" style={{ color: textColor }}>{label}</p>
+      <p className="text-xl font-bold mt-1 tabular text-ink" style={{ color: textColor ?? color }}>{value}</p>
+      {hint && <p className="text-[11px] text-muted mt-1" style={{ color: textColor }}>{hint}</p>}
     </div>
   )
 }

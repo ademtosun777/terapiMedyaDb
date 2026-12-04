@@ -64,8 +64,9 @@ export function convertAccountBalance(lines: { currency: string; balance: number
   return total
 }
 
-export function AccountBalanceTotal({ balances, compact = false, currency: selectedCurrency, onCurrency, exchange }: {
+export function AccountBalanceTotal({ balances, compact = false, showDetails = true, currency: selectedCurrency, onCurrency, exchange }: {
   balances?: Balance[] | null; compact?: boolean; currency?: string; onCurrency?: (code: string) => void
+  showDetails?: boolean
   exchange?: ReturnType<typeof useAccountRates>
 }) {
   const supabase = useMemo(() => createClient(), [])
@@ -115,12 +116,17 @@ export function AccountBalanceTotal({ balances, compact = false, currency: selec
       {currencies.map(code => <option key={code}>{code}</option>)}
     </select>}>
     <p className={`mt-1 font-bold tabular ${compact ? 'text-xl' : 'text-3xl'}`}>{failed || pending || total === null ? '—' : total.toLocaleString(locale(lang), { maximumFractionDigits: 0 }) + ' ' + currency}</p>
-    <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-gray-600">
+    {!showDetails && !failed && !pending && total !== null && (
+      <p className="mt-2 max-w-[32ch] border-t border-line pt-2 text-xs leading-relaxed text-gray-600">
+        {tx('Aktif kasa, banka, online ve şahsi hesapların net toplamı.', 'Net total across active cash, bank, online and personal accounts.')}
+      </p>
+    )}
+    {(showDetails || failed || pending || missing.length > 0) && <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-gray-600">
       <p>{failed ? tx('Bakiye veya kurlar yüklenemedi.', 'Could not load balances or rates.')
         : pending ? tx('Hesaplanıyor…', 'Calculating…')
         : missing.length ? tx('Kur bulunamadı: ', 'Rates unavailable: ') + missing.join(', ')
         : tx('Aktif hesapların yaklaşık toplamı', 'Approximate total for active accounts')}</p>
-      {rates && !failed && !pending && !missing.length && rateKeys.size > 0 && (
+      {showDetails && rates && !failed && !pending && !missing.length && rateKeys.size > 0 && (
         <details className="group relative ml-auto">
           <summary className="cursor-pointer whitespace-nowrap font-semibold text-brand">{tx('Döviz kurları', 'Exchange rates')}</summary>
           <ul className="absolute right-0 z-10 mt-2 w-max max-w-[min(17rem,80vw)] space-y-1 rounded-xl border border-line bg-white p-3 shadow-sm">
@@ -128,6 +134,6 @@ export function AccountBalanceTotal({ balances, compact = false, currency: selec
           </ul>
         </details>
       )}
-    </div>
+    </div>}
   </AccountSummaryCard>
 }

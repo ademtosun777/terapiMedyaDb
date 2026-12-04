@@ -1,132 +1,231 @@
 'use client'
 
-import { SortTh, sortRows, useSort } from '@/components/SortTh'
-
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { useMe } from '@/lib/me'
-import { fmtDate, useLang } from '@/lib/i18n'
-import { TINT, money } from '@/lib/format'
-import { Card, Empty, PageHeader, Stat, field } from '@/components/ui'
+import { Activity, AlertTriangle, BarChart3, ChartPie, Trophy } from 'lucide-react'
+import { AccountBalanceTotal, useAccountRates } from '@/components/AccountBalanceTotal'
+import { DashboardArea, DashboardPie } from '@/components/DashboardCharts'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { RatesCard } from '@/components/RatesCard'
-import { AccountBalanceTotal } from '@/components/AccountBalanceTotal'
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+import { Card, Empty, Notice, PageHeader, Stat, THead, field } from '@/components/ui'
+import { money, shiftPeriod, TINT } from '@/lib/format'
+import { fmtDate, useLang } from '@/lib/i18n'
+import { useMe } from '@/lib/me'
+import { createClient } from '@/lib/supabase/client'
 
+type Metric = 'revenue' | 'cost' | 'expense' | 'salary' | 'collected' | 'ad_budget'
+  | 'invoiced' | 'non_invoiced' | 'paid' | 'unpaid' | 'receivable' | 'overdue'
+type MetricRow = { period: string; currency: string; metric: Metric; amount: number; amount_try: number }
+type Ranking = { id: number; name: string; revenue: number; profit: number; orders: number }
+type Debtor = { id: number; name: string; amount: number; oldest_due: string; orders: number }
 type Summary = {
-  billed: number; billed_net: number; cost: number; collected: number; expense: number; order_count: number
-  overdue_try: number
-  active_team: number; customer_count: number; subscriber_count: number; unpaid_count: number; debtor_count: number
-  receivable: { currency: string; amount: number; amount_try: number; companies: number }[]
-  debtors: { id: number; name: string; currency: string; amount: number; oldest_due: string; orders: number }[]
+  active_team: number; customer_count: number; subscriber_count: number; order_count: number
+  unpaid_count: number; debtor_count: number; monthly: MetricRow[]
+  customers_profit: Ranking[]; services: Ranking[]; debtors: Debtor[]
 }
 
+const currencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
+const orange = '#E8673A'
+const blue = '#608DC5'
+const green = '#43977B'
+const purple = '#9479C2'
+
 export default function Dashboard() {
-  const { sort, toggle } = useSort<'customer' | 'amount' | 'default'>({ key: 'default', dir: 'desc' })
   const { me } = useMe()
   const { lang, tx } = useLang()
   const router = useRouter()
-  const [range, setRange] = useState(() => defaultRange('month'))
+  const supabase = useMemo(() => createClient(), [])
+  const [range, setRange] = useState(() => defaultRange('all'))
   const { from, to } = rangeDates(range)
-  const [entity, setEntity] = useState<string>('')
+  const [entity, setEntity] = useState('')
+  const [reportCurrency, setReportCurrency] = useState('TRY')
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
-  const [data, setData] = useState<Summary | null>(null)
-  const [error, setError] = useState('')
+  const [result, setResult] = useState<{ key: string; data: Summary | null; error: string } | null>(null)
+  const exchange = useAccountRates(me?.role !== 'reklamci')
+  const reportRate = exchange.rates?.find(rate => rate.currency === reportCurrency)
+  const divisor = reportCurrency === 'TRY' ? 1 : Number(reportRate?.rate_try) || null
+  const key = JSON.stringify([from, to, entity])
+  const data = result?.key === key ? result.data : null
+  const error = result?.key === key ? result.error : ''
 
-  // Reklamcılar doğrudan kendi panellerine gider.
   useEffect(() => { if (me?.role === 'reklamci') router.replace('/reklam') }, [me, router])
 
   useEffect(() => {
-    createClient().from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
-  }, [])
+    supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
+  }, [supabase])
 
   useEffect(() => {
-    let live = true
-    createClient()
-      .rpc('dashboard_summary_range', { p_from: from, p_to: to, p_entity: entity ? Number(entity) : null })
-      .then(({ data, error }) => {
-        if (!live) return
-        if (error) setError(error.message)
-        else { setError(''); setData(data as Summary) }
+    if (!me?.role || me.role === 'reklamci') return
+    const controller = new AbortController()
+    supabase.rpc('dashboard_insights', { p_from: from, p_to: to, p_entity: entity ? Number(entity) : null })
+      .abortSignal(controller.signal).then(({ data, error }) => {
+        if (!controller.signal.aborted) setResult({ key, data: data as Summary | null, error: error?.message ?? '' })
       })
-    return () => { live = false }
-  }, [from, to, entity])
+    return () => controller.abort()
+  }, [entity, from, to, key, me, supabase])
 
-  const receivableTry = data?.receivable.reduce((s, r) => s + Number(r.amount_try), 0) ?? 0
-  const profit = data ? Number(data.billed_net) - Number(data.cost) - Number(data.expense) : 0
-  const m = (v: number) => money(v, 'TRY', false)
+  const totals = new Map<Metric, number>()
+  const chartTotals = new Map<Metric, number>()
+  const native = new Map<Metric, Map<string, number>>()
+  const monthly = new Map<string, Map<Metric, number>>()
+  const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7) + '-01'
+  const lastCompletedMonth = shiftPeriod(currentMonth, -1)
+  for (const row of data?.monthly ?? []) {
+    const value = Number(row.amount_try) / (divisor ?? 1)
+    totals.set(row.metric, (totals.get(row.metric) ?? 0) + value)
+    if (row.period <= lastCompletedMonth) {
+      chartTotals.set(row.metric, (chartTotals.get(row.metric) ?? 0) + value)
+      const bucket = monthly.get(row.period) ?? new Map<Metric, number>()
+      bucket.set(row.metric, (bucket.get(row.metric) ?? 0) + value)
+      monthly.set(row.period, bucket)
+    }
+    const own = native.get(row.metric) ?? new Map<string, number>()
+    own.set(row.currency, (own.get(row.currency) ?? 0) + Number(row.amount))
+    native.set(row.metric, own)
+  }
 
-  return (
-    <>
-      <PageHeader title={tx('Genel Bakış', 'Dashboard')}
-        subtitle={tx("Tutarlar TL'ye her kaydın kendi kuruyla çevrilir", 'Amounts are converted to TRY at each record’s own rate')}>
-        <select value={entity} onChange={e => setEntity(e.target.value)} className={field} aria-label={tx('Şirket', 'Company')}>
-          <option value="">{tx('Tüm şirketler', 'All companies')}</option>
-          {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+  const value = (metric: Metric) => totals.get(metric) ?? 0
+  const format = (amount: number) => divisor ? money(amount, reportCurrency) : '—'
+  const nativeHint = (metric: Metric) => [...(native.get(metric) ?? [])]
+    .sort(([a], [b]) => a.localeCompare(b)).map(([code, amount]) => money(amount, code)).join(' · ')
+  const profit = value('revenue') - value('cost') - value('expense')
+  const chartValue = (metric: Metric) => chartTotals.get(metric) ?? 0
+  const chartProfit = chartValue('revenue') - chartValue('cost') - chartValue('expense')
+  const observed = [...monthly.keys()].sort()
+  const start = from ? from.slice(0, 7) + '-01' : observed[0]
+  const filterEnd = to ? to.slice(0, 7) + '-01' : lastCompletedMonth
+  const end = filterEnd < lastCompletedMonth ? filterEnd : lastCompletedMonth
+  const periods: string[] = []
+  if (start && end) {
+    for (let period = start; period <= end && periods.length < 240; period = shiftPeriod(period, 1)) periods.push(period)
+  }
+  const trend = (metric: 'profit' | 'salary' | 'expense' | 'ad_budget') => periods.map(period => {
+    const bucket = monthly.get(period)
+    const amount = (name: Metric) => bucket?.get(name) ?? 0
+    return { period, value: metric === 'profit' ? amount('revenue') - amount('cost') - amount('expense') : amount(metric) }
+  })
+  const counts = (count: number) => count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')
+  const showBalance = me?.role === 'admin' || me?.role === 'user'
+
+  return <>
+    <PageHeader title={tx('Genel Bakış', 'Dashboard')}>
+      <DateRangeFilter value={range} onChange={setRange} />
+      <select value={entity} onChange={event => setEntity(event.target.value)} className={field} aria-label={tx('Şirket', 'Company')}>
+        <option value="">{tx('Tüm şirketler', 'All companies')}</option>
+        {entities.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select>
+    </PageHeader>
+    {error && <Notice tone="red">{error}</Notice>}
+    <div className={`mb-4 grid gap-3 md:grid-cols-2 ${showBalance ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>
+      {showBalance && <AccountBalanceTotal compact showDetails={false} currency={reportCurrency} exchange={exchange}
+        onCurrency={setReportCurrency} />}
+      <RatesCard compact currencyControl={me?.role === 'muhasebe' && (
+        <select value={reportCurrency} onChange={event => setReportCurrency(event.target.value)} className={field}
+          aria-label={tx('Rapor para birimi', 'Report currency')}>
+          {currencies.map(code => <option key={code}>{code}</option>)}
         </select>
-
-      </PageHeader>
-
-      <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} /></div>
-
-      {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
-      {(me?.role === 'admin' || me?.role === 'user') && <AccountBalanceTotal />}
-
-      {data && (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-4">
-            <Stat label={tx('Aktif Terapi Team üyesi', 'Active Terapi Team members')} value={String(data.active_team)} />
-            <Stat label={tx('Toplam müşteri', 'Total customers')} value={String(data.customer_count)} />
-            <Stat label={tx('Aktif abone müşteri', 'Active subscriber customers')} value={String(data.subscriber_count)} />
-            <Stat label={tx('Ödenmeyen kalem', 'Unpaid items')} value={String(data.unpaid_count)} />
-            <Stat label={tx('Borçlu müşteri', 'Customers with open balances')} value={String(data.debtor_count)} />
+      )} />
+      <Card className={`grid min-w-0 grid-cols-3 gap-px overflow-hidden !bg-line ${showBalance ? 'md:col-span-2 lg:col-span-1' : ''}`}>
+        {([
+          [tx('Aktif Terapi Team', 'Active Terapi Team'), data?.active_team],
+          [tx('Toplam müşteri', 'Total customers'), data?.customer_count],
+          [tx('Aktif abone', 'Active subscribers'), data?.subscriber_count],
+          [tx('Toplam sipariş', 'Total orders'), data?.order_count],
+          [tx('Ödenmeyen kalem', 'Unpaid items'), data?.unpaid_count, true],
+          [tx('Borçlu müşteri', 'Customers with open balances'), data?.debtor_count, true],
+        ] as const).map(([label, count, emphasized]) => (
+          <div key={label} className="bg-white px-3 py-2">
+            <p className="text-xs text-gray-600">{label}</p>
+            <p className={`mt-0.5 text-lg font-bold tabular ${emphasized ? 'text-[#ad575e]' : ''}`}>{count == null ? '—' : counts(count)}</p>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-            <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={m(data.billed_net)}
-              hint={tx(`${data.order_count} sipariş · KDV dahil ${m(data.billed)}`, `${data.order_count} orders · incl. VAT ${m(data.billed)}`)} />
-            <Stat label={tx('Tahsilat', 'Collected')} value={m(data.collected)} tone="green" />
-            <Stat label={tx('Gider', 'Expenses')} value={m(data.expense)} hint={tx(`Dış maliyet ${m(data.cost)}`, `Outsourcing cost ${m(data.cost)}`)} />
-            <Stat label={tx('Net kâr (tahmini)', 'Net profit (estimate)')} value={m(profit)} tone={profit < 0 ? 'red' : 'green'}
-              hint={tx('Ciro − maliyet − gider', 'Revenue − cost − expenses')} />
-            <Stat label={tx('Açık alacak', 'Receivables')} value={m(receivableTry)} tone="red"
-              hint={tx(`Vadesi geçen ${m(data.overdue_try)}`, `Overdue ${m(data.overdue_try)}`)} />
-          </div>
+        ))}
+      </Card>
+    </div>
+    {!data && !error && <Empty>{tx('Genel bakış yükleniyor…', 'Loading dashboard…')}</Empty>}
+    {data && <>
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={format(value('revenue'))} hint={nativeHint('revenue')} />
+        <Stat label={tx('Net kâr (tahmini)', 'Net profit (estimate)')} value={format(profit)}
+          tint={profit < 0 ? '#fbebe7' : '#e4f3ea'} textColor={profit < 0 ? '#863c34' : '#235744'}
+          hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
+        <Stat label={tx('Toplam gider', 'Total expenses')} value={format(value('expense'))} hint={nativeHint('expense')} />
+        <Stat label={tx('Maaş ödemeleri', 'Salary payments')} value={format(value('salary'))} hint={tx('Giderlerdeki Maaş kayıtları', 'Salary records in expenses')} />
+        <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
+        <Stat label={tx('Yönetilen Reklam Bütçesi', 'Managed Ad Budget')} value={format(value('ad_budget'))} hint={nativeHint('ad_budget')} />
+        <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="#fcf1e7" textColor="#80513b" hint={nativeHint('receivable')} />
+        <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="#fbecee" textColor="#8d4650" hint={nativeHint('overdue')} />
+      </div>
+      {divisor && <>
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><ChartPie size={15} className="text-brand" />{tx('Finansal dağılım', 'Financial breakdown')}</h2>
+        <div className="mb-5 grid gap-3 lg:grid-cols-3">
+          <DashboardPie title={tx('Kâr / Gider', 'Profit / Expenses')} currency={reportCurrency}
+            message={chartProfit < 0 ? tx('Net zarar, pasta dilimi olarak gösterilmez.', 'A net loss is excluded from the chart slices.') : undefined}
+            slices={[{ label: chartProfit < 0 ? tx('Net zarar', 'Net loss') : tx('Net kâr', 'Net profit'), value: chartProfit, color: green },
+              { label: tx('Gider', 'Expenses'), value: chartValue('expense'), color: orange }]} />
+          <DashboardPie title={tx('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} currency={reportCurrency}
+            slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: '#245B78' },
+              { label: tx('Faturasız', 'Non-invoiced'), value: chartValue('non_invoiced'), color: '#F29B49' }]} />
+          <DashboardPie title={tx('Ödenen / Ödenmeyen', 'Paid / Unpaid')} currency={reportCurrency}
+            slices={[{ label: tx('Ödenen', 'Paid'), value: chartValue('paid'), color: green },
+              { label: tx('Ödenmeyen', 'Unpaid'), value: chartValue('unpaid'), color: orange }]} />
+        </div>
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><Activity size={15} className="text-brand" />{tx('Aylık performans', 'Monthly performance')}</h2>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <DashboardArea title={tx('Net kâr', 'Net profit')} color={green} points={trend('profit')} currency={reportCurrency} />
+          <DashboardArea title={tx('Maaş ödemeleri', 'Salary payments')} color={purple} points={trend('salary')} currency={reportCurrency} />
+          <DashboardArea title={tx('Giderler', 'Expenses')} color={orange} points={trend('expense')} currency={reportCurrency} />
+          <DashboardArea title={tx('Yönetilen Reklam Bütçesi', 'Managed Ad Budget')} color={blue} points={trend('ad_budget')} currency={reportCurrency} />
+        </div>
+      </>}
+      <div className="mb-5 grid gap-3 xl:grid-cols-3">
+        <Card title={tx('En iyi 15 müşteri', 'Top 15 customers')} icon={<Trophy size={16} className="text-brand" />} tint={TINT.dashboard}>
+          <RankingTable rows={data.customers_profit} metric="profit" customer format={amount => format(amount / (divisor ?? 1))} />
+        </Card>
+        <Card title={tx('En kârlı 15 hizmet', 'Top 15 services by profit')} icon={<BarChart3 size={16} className="text-brand" />} tint={TINT.dashboard}>
+          <RankingTable rows={data.services} metric="profit" format={amount => format(amount / (divisor ?? 1))} />
+        </Card>
+        <Card title={tx('En yüksek açık alacaklar', 'Largest open receivables')} icon={<AlertTriangle size={16} className="text-brand" />} tint={TINT.dashboard}>
+          <DebtorTable rows={data.debtors} format={amount => format(amount / (divisor ?? 1))} />
+        </Card>
+      </div>
+    </>}
+  </>
+}
 
-          <div className="max-w-3xl mb-4"><RatesCard /></div>
+function RankingTable({ rows, metric, customer, format }: {
+  rows: Ranking[]; metric: 'revenue' | 'profit'; customer?: boolean; format: (amount: number) => string
+}) {
+  const { tx } = useLang()
+  const { sort, toggle } = useSort<'name' | 'amount'>({ key: 'amount', dir: 'desc' })
+  if (!rows.length) return <Empty>{tx('Bu dönemde sipariş yok.', 'No orders in this period.')}</Empty>
+  return <table className="w-full text-sm">
+    <THead tint={TINT.dashboard}>
+      <SortTh k="name" sort={sort} onSort={toggle} firstDir="asc">{customer ? tx('Müşteri', 'Customer') : tx('Hizmet', 'Service')}</SortTh>
+      <SortTh k="amount" sort={sort} onSort={toggle} align="right">{metric === 'revenue' ? tx('Ciro', 'Revenue') : tx('Brüt kâr', 'Gross profit')}</SortTh>
+    </THead>
+    <tbody>{sortRows(rows, sort, (row, key) => key === 'name' ? row.name : Number(row[metric])).map(row => <tr key={row.id} className="border-t border-hairline">
+      <td className="px-3 py-2">{customer ? <Link href={`/musteriler/${row.id}`} className="hover:text-brand hover:underline">{row.name}</Link> : row.name}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular">{format(row[metric])}</td>
+    </tr>)}</tbody>
+  </table>
+}
 
-          <Card title={tx('En yüksek açık alacaklar', 'Largest open receivables')} tint={TINT.dashboard}
-            icon={<AlertTriangle size={16} color="#E8673A" />} className="max-w-3xl">
-            {data.debtors.length === 0 ? <Empty>{tx('Açık alacak yok.', 'No open receivables.')}</Empty> : (
-              <table className="w-full text-sm">
-                <thead><tr>
-                  <SortTh k="customer" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
-                  <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Açık alacak', 'Receivable')}</SortTh>
-                </tr></thead>
-                <tbody>
-                  {sortRows(data.debtors, sort, (d, key) => key === 'customer' ? d.name : key === 'amount' ? Number(d.amount) : null).map(d => (
-                    <tr key={`${d.id}-${d.currency}`} className="border-t border-hairline first:border-t-0">
-                      <td className="px-4 py-2">
-                        <Link href={`/musteriler/${d.id}`} className="font-semibold hover:text-brand">{d.name}</Link>
-                        <p className="text-xs text-muted">
-                          {tx(`${d.orders} sipariş · en eski vade ${fmtDate(d.oldest_due, lang)}`, `${d.orders} orders · oldest due ${fmtDate(d.oldest_due, lang)}`)}
-                        </p>
-                      </td>
-                      <td className="px-4 py-2 text-right tabular font-semibold" style={{ color: '#C2410C' }}>{money(d.amount, d.currency)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {data.receivable.length > 1 && (
-              <p className="px-4 py-3 border-t border-hairline text-xs text-muted">
-                {tx('Para birimine göre', 'By currency')}: {data.receivable.map(r => money(r.amount, r.currency)).join(' · ')}
-              </p>
-            )}
-          </Card>
-        </>
-      )}
-    </>
-  )
+function DebtorTable({ rows, format }: { rows: Debtor[]; format: (amount: number) => string }) {
+  const { lang, tx } = useLang()
+  const { sort, toggle } = useSort<'name' | 'amount'>({ key: 'amount', dir: 'desc' })
+  if (!rows.length) return <Empty>{tx('Açık alacak yok.', 'No open receivables.')}</Empty>
+  return <table className="w-full text-sm">
+    <THead tint={TINT.dashboard}>
+      <SortTh k="name" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
+      <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Açık alacak', 'Receivable')}</SortTh>
+    </THead>
+    <tbody>{sortRows(rows, sort, (row, key) => key === 'name' ? row.name : Number(row.amount)).map(row => <tr key={row.id} className="border-t border-hairline">
+      <td className="px-3 py-2"><Link href={`/musteriler/${row.id}`} className="hover:text-brand hover:underline">{row.name}</Link>
+        <p className="text-xs text-gray-600">{row.orders} {tx('sipariş', 'orders')} · {fmtDate(row.oldest_due, lang)}</p>
+      </td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular text-brand">{format(row.amount)}</td>
+    </tr>)}</tbody>
+  </table>
 }

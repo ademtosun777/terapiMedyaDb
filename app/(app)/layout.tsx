@@ -24,6 +24,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
     { href: '/siparisler', label: ['Siparişler', 'Orders'], icon: ClipboardList, tint: TINT.orders, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/tahsilatlar', label: ['Tahsilatlar', 'Payments'], icon: Wallet, tint: TINT.payments, roles: ['admin', 'muhasebe', 'user'] },
     { href: '/giderler', label: ['Giderler', 'Expenses'], icon: TrendingDown, tint: TINT.expenses, roles: ['admin', 'muhasebe', 'user'] },
+    { href: '/maaslar', label: ['Maaşlar', 'Payroll'], icon: UsersRound, tint: TINT.team, roles: ['admin', 'muhasebe'] },
     { href: '/hesaplar', label: ['Kasa & Hesaplar', 'Cash & Accounts'], icon: Landmark, tint: TINT.accounts, roles: ['admin', 'user'] },
   ] },
   { title: ['Otomasyon', 'Automation'], items: [
