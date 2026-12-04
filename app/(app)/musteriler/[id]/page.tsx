@@ -168,21 +168,19 @@ export default function CustomerCard() {
               {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı Ekle', 'Add Collection Plan')}</button>}
             </div>
             <div className="flex max-w-full flex-wrap justify-end gap-2">
-              <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm">
-                <details className="relative">
-                  <summary className="cursor-pointer">{tx('Aldığı Hizmetler', 'Service totals')}</summary>
-                  <div className="absolute right-0 z-20 mt-2 max-h-64 w-72 max-w-[80vw] overflow-auto rounded-xl border border-line bg-white p-3 shadow-lg">
-                    {[...serviceTotals.values()].sort((a, b) => a.service.localeCompare(b.service, lang)).map(row => (
-                      <div key={JSON.stringify([row.service, row.currency])} className="flex justify-between gap-2 border-b border-line py-1.5 last:border-0">
-                        <span>{row.service}</span><strong className="whitespace-nowrap">{money(row.total, row.currency)}</strong>
-                      </div>
+              <div className="w-fit max-w-full px-2 py-2 text-right text-xs sm:max-w-lg">
+                <p className="text-gray-600">{tx('Aldığı Hizmetler', 'Service totals')}</p>
+                {serviceTotals.size ? (
+                  <ul className="mt-1 flex flex-wrap justify-end gap-x-2 gap-y-1">
+                    {[...serviceTotals.values()].sort((a, b) => a.service.localeCompare(b.service, lang)).map((row, index) => (
+                      <li key={JSON.stringify([row.service, row.currency])} className="flex max-w-full items-baseline gap-2">
+                        {index > 0 && <span className="text-gray-400" aria-hidden="true">|</span>}
+                        <span className="text-gray-600">{row.service}</span>
+                        <span className="whitespace-nowrap tabular">{money(row.total, row.currency)}</span>
+                      </li>
                     ))}
-                    {!serviceTotals.size && <p>{tx('Henüz sipariş yok.', 'No orders yet.')}</p>}
-                  </div>
-                </details>
-                <p className="mt-1 font-bold tabular">{data.orders.length
-                  ? data.balances.filter(b => Number(b.billed) !== 0).map(b => money(b.billed, b.currency)).join(' · ') || '—'
-                  : '—'}</p>
+                  </ul>
+                ) : <p className="mt-1 text-gray-600">{tx('Henüz sipariş yok.', 'No orders yet.')}</p>}
               </div>
               <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
                 <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>

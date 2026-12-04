@@ -34,6 +34,7 @@ type Movement = {
 type Tx = (tr: string, en: string) => string
 
 const ICON: Record<Kind, typeof Wallet> = { cash: Wallet, bank: Landmark, personal: UserRound, online: Globe }
+const TERAPI_CASH_GROUP = 'Terapi Cash'
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
 // Banknotes in use, largest first (TRY also has the 1 lira coin for small change).
 const NOTES: Record<string, number[]> = {
@@ -104,7 +105,7 @@ export default function AccountsPage() {
   const acc = visible.find(a => a.id === selected) ?? visible[0]
   const activeLines = accounts.filter(a => a.active).flatMap(a => a.lines)
   const expected = activeLines.reduce<Record<string, number>>((t, l) => { if (l.expected) t[l.currency] = (t[l.currency] ?? 0) + l.expected; return t }, {})
-  const cash = accounts.filter(a => a.active && a.group_name === 'Terapi Cash').flatMap(a => a.lines)
+  const cash = accounts.filter(a => a.active && a.group_name === TERAPI_CASH_GROUP).flatMap(a => a.lines)
     .reduce<Record<string, number>>((t, l) => { t[l.currency] = (t[l.currency] ?? 0) + l.balance; return t }, {})
   const kindLabel = (k: Kind) => ({ cash: tx('Kasa', 'Cash'), bank: tx('Banka', 'Bank'), personal: tx('Şahsi', 'Personal'), online: tx('Online', 'Online') })[k]
   const choose = (id: number) => { setSelected(id); setTab('moves') }
@@ -547,7 +548,11 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
             <label className={label}>SWIFT / BIC<input value={v.swift} onChange={set('swift')} className={input} /></label>
             <label className={label}>{tx('Gönderim yöntemi', 'Transfer method')}<input value={v.transfer_method} onChange={set('transfer_method')} className={input} placeholder="SEPA" /></label>
             <label className={`${label} sm:col-span-2`}>{tx('Banka adresi', 'Bank address')}<input value={v.bank_address} onChange={set('bank_address')} className={input} /></label>
-            <label className={label}>{tx('Grup (ör. Terapi Cash)', 'Group (e.g. Terapi Cash)')}<input value={v.group_name} onChange={set('group_name')} className={input} /></label>
+            <label className={label}>{tx('Hesap grubu', 'Account group')}
+              <input value={v.group_name} onChange={set('group_name')} className={input} list="account-group-options" />
+              <datalist id="account-group-options"><option value={TERAPI_CASH_GROUP} /></datalist>
+              <span className="mt-1 block text-xs font-normal text-gray-600">{tx('Toplam kartına dahil etmek için Terapi Cash seçin.', 'Choose Terapi Cash to include this account in its summary.')}</span>
+            </label>
             <label className={`${label} sm:col-span-2`}>{tx('Not', 'Note')}<input value={v.notes} onChange={set('notes')} className={input} /></label>
           </div>
         </details>

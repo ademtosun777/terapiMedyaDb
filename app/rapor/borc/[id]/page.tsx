@@ -4,10 +4,10 @@ import { DateInput } from '@/components/DateInput'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Printer } from 'lucide-react'
+import { ArrowLeft, Download, Printer } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { money, num } from '@/lib/format'
@@ -46,6 +46,9 @@ export default function DebtStatement() {
   const [data, setData] = useState<Statement | null>(null)
   const [error, setError] = useState('')
   const [payAccounts, setPayAccounts] = useState<PayAccount[]>([])
+  const sheet = useRef<HTMLDivElement>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   useEffect(() => {
     let live = true
@@ -87,6 +90,55 @@ export default function DebtStatement() {
     if (c) document.title = `${tx('Bakiye Kartı', 'Balance Statement')} · ${c.name} · ${fmtDate(today, lang)}`
   }, [c, lang, today, tx])
 
+  async function downloadJpg() {
+    if (!sheet.current || !c || exporting) return
+    setExporting(true)
+    setExportError('')
+    const frame = document.createElement('div')
+    Object.assign(frame.style, { position: 'absolute', left: '-1200px', top: '0', width: '1120px' })
+    frame.setAttribute('aria-hidden', 'true')
+    const card = sheet.current.cloneNode(true) as HTMLDivElement
+    card.style.margin = '0'
+    card.style.fontFamily = getComputedStyle(sheet.current).fontFamily
+    frame.append(card)
+    document.body.append(frame)
+    try {
+      await document.fonts.ready
+      const { getFontEmbedCSS, toCanvas } = await import('html-to-image')
+      const fontEmbedCSS = await getFontEmbedCSS(card)
+      if (!fontEmbedCSS.includes('data:')) throw new Error('Report font could not be embedded')
+      const capture = await toCanvas(card, {
+        pixelRatio: 2,
+        fontEmbedCSS,
+      })
+      const padding = Math.round(capture.width / 1120 * 24)
+      const canvas = document.createElement('canvas')
+      canvas.width = capture.width + padding * 2
+      canvas.height = capture.height + padding * 2
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('JPEG canvas unavailable')
+      context.fillStyle = '#F7F6FB'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.drawImage(capture, padding, padding)
+      const jpg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95))
+      if (!jpg || jpg.type !== 'image/jpeg') throw new Error('JPEG export failed')
+      const link = document.createElement('a')
+      const name = c.name.replace(/[<>:"/\\|?*]/g, '-').trim()
+      link.href = URL.createObjectURL(jpg)
+      link.download = `${tx('Bakiye Kartı', 'Balance Statement')} - ${name} - ${today}.jpg`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      const url = link.href
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    } catch {
+      setExportError(tx('JPG oluşturulamadı. Tekrar deneyebilirsin.', 'Could not create the JPG. Please try again.'))
+    } finally {
+      frame.remove()
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-bg print:bg-white">
       {/* Screen-only toolbar */}
@@ -101,12 +153,13 @@ export default function DebtStatement() {
                 style={all === v ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
             ))}
           </div>
-          <label className="text-xs text-muted flex items-center gap-1.5">{tx('Tarih', 'From')}
-            <DateInput value={from} onChange={e => setFrom(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
-          </label>
-          <label className="text-xs text-muted flex items-center gap-1.5">–
-            <DateInput value={to} onChange={e => setTo(e.target.value)} className="px-2 py-1 rounded-lg border border-line text-xs" />
-          </label>
+          <div className="flex items-center gap-1 text-xs">
+            <DateInput aria-label={tx('Başlangıç tarihi', 'Start date')} value={from} onChange={e => setFrom(e.target.value)}
+              className="w-28 rounded-lg border border-line px-1.5 py-1" />
+            <span className="text-muted" aria-hidden="true">–</span>
+            <DateInput aria-label={tx('Bitiş tarihi', 'End date')} value={to} onChange={e => setTo(e.target.value)}
+              className="w-28 rounded-lg border border-line px-1.5 py-1" />
+          </div>
           <span className="flex-1" />
           <div className="flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
             {(['tr', 'en'] as const).map(l => (
@@ -114,17 +167,22 @@ export default function DebtStatement() {
                 style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>{l.toUpperCase()}</button>
             ))}
           </div>
+          <button type="button" disabled={!c || exporting} onClick={downloadJpg}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold hover:text-brand disabled:opacity-50">
+            <Download size={15} /> {exporting ? tx('JPG hazırlanıyor…', 'Preparing JPG…') : tx('JPG İndir', 'Download JPG')}
+          </button>
           <button onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5">
             <Printer size={15} /> {tx('Yazdır / PDF', 'Print / PDF')}
           </button>
         </div>
       </div>
 
+      {exportError && <p role="alert" className="mx-auto max-w-[1120px] p-4 text-sm text-red-700 print:hidden">{exportError}</p>}
       {error && <p className="max-w-[1120px] mx-auto p-4 text-sm text-red-500">{error}</p>}
       {!data ? <p className="max-w-[1120px] mx-auto p-6 text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p> : !c ? (
         <p className="max-w-[1120px] mx-auto p-6 text-sm text-red-500">{tx('Müşteri bulunamadı.', 'Customer not found.')}</p>
       ) : (
-        <div className="sheet max-w-[1120px] mx-auto my-6 print:my-0 bg-white rounded-2xl print:rounded-none shadow-sm print:shadow-none border border-line print:border-0 px-10 py-9 print:p-0" style={{ color: INK }}>
+        <div ref={sheet} className="sheet max-w-[1120px] mx-auto my-6 print:my-0 bg-white rounded-2xl print:rounded-none shadow-sm print:shadow-none border border-line print:border-0 px-10 py-9 print:p-0" style={{ color: INK }}>
           {/* Header */}
           <div className="flex items-start gap-6">
             <div className="flex-1">
