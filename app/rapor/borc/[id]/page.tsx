@@ -13,7 +13,7 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { money, num } from '@/lib/format'
 import type { PayAccount } from '@/components/CompanyAccounts'
 
-// Müşteri Kartı: a printable statement of account for one customer, in Terapi's colours.
+// Bakiye Kartı: a printable statement of account for one customer, in Terapi's colours.
 // Print → "Save as PDF" in the browser gives the PDF to send.
 
 const ORANGE = '#F39200'      // logo orange
@@ -73,11 +73,13 @@ export default function DebtStatement() {
   const assigned = payAccounts.filter(a => a.currency === null || curs.has(a.currency))
   const banks = assigned.length || payAccounts.length
     ? (assigned.length ? assigned : payAccounts).map(a => ({ id: a.account_id, name: a.holder ?? a.entity, legal_name: a.holder, bank_name: a.bank_name,
-        iban: a.iban, account_no: null as string | null, swift: a.swift, currency: a.currency, kind: a.kind, account: a.name }))
-    : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null }))
+        iban: a.iban, account_no: null as string | null, swift: a.swift, currency: a.currency, kind: a.kind, account: a.name,
+        bank_address: a.bank_address, transfer_method: a.transfer_method }))
+    : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null,
+        bank_address: null, transfer_method: null }))
 
   useEffect(() => {
-    if (c) document.title = `${tx('Müşteri Kartı', 'Customer Card')} · ${c.name} · ${fmtDate(today, lang)}`
+    if (c) document.title = `${tx('Bakiye Kartı', 'Balance Statement')} · ${c.name} · ${fmtDate(today, lang)}`
   }, [c, lang, today, tx])
 
   return (
@@ -123,7 +125,7 @@ export default function DebtStatement() {
             <div className="flex-1">
               <p className="text-xs" style={{ color: '#8A8A8A' }}>{banks[0]?.legal_name ?? 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'}</p>
               <h1 className="text-3xl font-bold mt-1 leading-tight">
-                <span style={{ color: ORANGE }}>{tx('Müşteri Kartı', 'Customer Card')}</span>{' '}
+                <span style={{ color: ORANGE }}>{tx('Bakiye Kartı', 'Balance Statement')}</span>{' '}
                 <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Account Details')}</span>
               </h1>
               <div className="h-[3px] w-24 mt-3 rounded-full" style={{ background: ORANGE }} />
@@ -141,10 +143,13 @@ export default function DebtStatement() {
               <h2 className="text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b" style={{ color: ORANGE, borderColor: '#EFE6DA' }}>{tx('Müşteri', 'Customer')}</h2>
               <p className="text-lg font-bold">{c.name}</p>
               {c.legal_name && <p className="text-sm mt-0.5">{c.legal_name}</p>}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs mt-3">
+              <div className="mt-3 space-y-1 text-left text-xs">
                 {c.contact && <p><span style={{ color: '#8A8A8A' }}>{tx('Yetkili', 'Contact')}:</span> {c.contact}</p>}
-                {c.tax_number && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi no', 'Tax no')}:</span> {c.tax_number}</p>}
-                {c.tax_office && <p><span style={{ color: '#8A8A8A' }}>{tx('Vergi dairesi', 'Tax office')}:</span> {c.tax_office}</p>}
+                {(c.tax_number || c.tax_office) && <p>
+                  {c.tax_number && <span><span style={{ color: '#8A8A8A' }}>{tx('Vergi numarası', 'Tax number')}:</span> {c.tax_number}</span>}
+                  {c.tax_number && c.tax_office && <span className="mx-2 text-muted" aria-hidden="true">|</span>}
+                  {c.tax_office && <span><span style={{ color: '#8A8A8A' }}>{tx('Vergi dairesi', 'Tax office')}:</span> {c.tax_office}</span>}
+                </p>}
               </div>
               {c.address && <p className="text-xs mt-1.5"><span style={{ color: '#8A8A8A' }}>{tx('Adres', 'Address')}:</span> {c.address}</p>}
             </div>
@@ -246,6 +251,8 @@ export default function DebtStatement() {
                   {b.bank_name && <p><span style={{ color: '#8A8A8A' }}>{tx('Banka', 'Bank')}:</span> {b.bank_name}</p>}
                   {b.iban && <p><span style={{ color: '#8A8A8A' }}>IBAN:</span> <b className="tabular tracking-wide">{b.iban}</b></p>}
                   {b.swift && <p><span style={{ color: '#8A8A8A' }}>SWIFT/BIC:</span> {b.swift}</p>}
+                  {b.bank_address && <p><span style={{ color: '#8A8A8A' }}>{tx('Banka adresi', 'Bank address')}:</span> {b.bank_address}</p>}
+                  {b.transfer_method && <p><span style={{ color: '#8A8A8A' }}>{tx('Gönderim yöntemi', 'Transfer method')}:</span> {b.transfer_method}</p>}
                   {b.account_no && <p><span style={{ color: '#8A8A8A' }}>{tx('Hesap no', 'Account no')}:</span> {b.account_no}</p>}
                 </div>
               ))}

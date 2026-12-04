@@ -21,6 +21,7 @@ type BalanceRow = {
   id: number; name: string; kind: Kind; currency: string; main_currency: string; entity_id: number; entity: string
   active: boolean; group_name: string | null; bank_name: string | null; holder: string | null; iban: string | null
   swift: string | null; notes: string | null; sort_order: number; opening_amount: number; opening_date: string | null
+  bank_address: string | null; transfer_method: string | null
   total_in: number; total_out: number; balance: number; expected: number; expected_overdue: number; last_movement: string | null
 }
 type Account = Omit<BalanceRow, 'currency' | 'opening_amount' | 'opening_date' | 'total_in' | 'total_out' | 'balance' | 'expected' | 'expected_overdue' | 'last_movement'> & {
@@ -197,6 +198,8 @@ export default function AccountsPage() {
                 [tx('Banka', 'Bank'), acc.bank_name],
                 ['IBAN', acc.iban],
                 ['SWIFT / BIC', acc.swift],
+                [tx('Banka adresi', 'Bank address'), acc.bank_address],
+                [tx('Gönderim yöntemi', 'Transfer method'), acc.transfer_method],
                 [tx('Grup', 'Group'), acc.group_name],
                 [tx('Not', 'Note'), acc.notes],
                 ...acc.lines.filter(line => line.opening_date).map(line => [
@@ -483,6 +486,7 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
   const [v, setV] = useState({
     name: acc?.name ?? '', kind: acc?.kind ?? 'bank', bank_name: acc?.bank_name ?? '', holder: acc?.holder ?? '',
     iban: acc?.iban ?? '', swift: acc?.swift ?? '', currency: acc?.main_currency ?? 'TRY', entity_id: acc?.entity_id ?? 1,
+    bank_address: acc?.bank_address ?? '', transfer_method: acc?.transfer_method ?? '',
     group_name: acc?.group_name ?? '', notes: acc?.notes ?? '', active: acc?.active ?? true,
   })
   const [openings, setOpenings] = useState(acc?.lines.filter(l => l.opening_date).map(l => ({ currency: l.currency, amount: num(l.opening_amount), date: l.opening_date! })) ?? [])
@@ -499,7 +503,8 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
     setSaving(true); setError('')
     const row = {
       ...v, name: v.name.trim(), entity_id: Number(v.entity_id), group_name: v.group_name.trim() || null,
-      bank_name: v.bank_name.trim() || null, holder: v.holder.trim() || null, iban: v.iban.trim() || null, swift: v.swift.trim() || null, notes: v.notes.trim() || null
+      bank_name: v.bank_name.trim() || null, holder: v.holder.trim() || null, iban: v.iban.trim() || null, swift: v.swift.trim() || null,
+      notes: v.notes.trim() || null, bank_address: v.bank_address.trim() || null, transfer_method: v.transfer_method.trim() || null,
     }
     const res = acc ? await supabase.from('accounts').update(row).eq('id', acc.id).select('id').single()
       : await supabase.from('accounts').insert(row).select('id').single()
@@ -540,6 +545,8 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
             <label className={label}>{tx('Hesap sahibi', 'Holder')}<input value={v.holder} onChange={set('holder')} className={input} /></label>
             <label className={`${label} sm:col-span-2`}>IBAN<input value={v.iban} onChange={set('iban')} className={`${input} tabular`} placeholder="TR00 0000 0000 0000 0000 0000 00" /></label>
             <label className={label}>SWIFT / BIC<input value={v.swift} onChange={set('swift')} className={input} /></label>
+            <label className={label}>{tx('Gönderim yöntemi', 'Transfer method')}<input value={v.transfer_method} onChange={set('transfer_method')} className={input} placeholder="SEPA" /></label>
+            <label className={`${label} sm:col-span-2`}>{tx('Banka adresi', 'Bank address')}<input value={v.bank_address} onChange={set('bank_address')} className={input} /></label>
             <label className={label}>{tx('Grup (ör. Terapi Cash)', 'Group (e.g. Terapi Cash)')}<input value={v.group_name} onChange={set('group_name')} className={input} /></label>
             <label className={`${label} sm:col-span-2`}>{tx('Not', 'Note')}<input value={v.notes} onChange={set('notes')} className={input} /></label>
           </div>

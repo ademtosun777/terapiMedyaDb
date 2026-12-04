@@ -13,6 +13,7 @@ import { AccordionCard, Button, Notice, field } from '@/components/ui'
 export type PayAccount = {
   account_id: number; name: string; kind: string; currency: string | null; main_currency: string
   holder: string | null; bank_name: string | null; iban: string | null; swift: string | null; entity: string
+  bank_address: string | null; transfer_method: string | null
 }
 
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP', 'AED']
@@ -61,13 +62,15 @@ export function CompanyAccounts({ companyId, canEdit }: { companyId: number; can
       {!edit ? (
         <div className="divide-y divide-line text-sm">
           {rows === null ? <p className="px-4 py-2.5 text-xs text-muted">…</p>
-            : rows.length === 0 ? <p className="px-4 py-2.5 text-xs text-muted">{tx('Hesap atanmadı. Müşteri Kartında şirketin genel banka bilgisi görünür.', 'No account assigned; the statement shows the company’s general bank details.')}</p>
+            : rows.length === 0 ? <p className="px-4 py-2.5 text-xs text-muted">{tx('Hesap atanmadı. Bakiye Kartı’nda şirketin genel banka bilgisi görünür.', 'No account assigned. The balance statement shows the company’s general bank details.')}</p>
             : rows.map(r => (
               <div key={r.account_id} className="px-4 py-2.5">
                 <p className="font-semibold flex items-center gap-2">{r.name}
                   <span className="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-bg">{r.currency ?? tx('Varsayılan', 'Default')}</span></p>
                 {(r.bank_name || r.holder) && <p className="text-xs text-muted">{[r.bank_name, r.holder].filter(Boolean).join(' · ')}</p>}
                 {r.iban && <p className="text-xs tabular">{r.iban}</p>}
+                {r.bank_address && <p className="text-xs text-gray-600">{tx('Banka adresi', 'Bank address')} · {r.bank_address}</p>}
+                {r.transfer_method && <p className="text-xs text-gray-600">{tx('Gönderim yöntemi', 'Transfer method')} · {r.transfer_method}</p>}
               </div>
             ))}
         </div>
