@@ -43,7 +43,7 @@ export default function LoginPage() {
         {/* The file is 554 × 400 with white space around the logo; 360 × 260 keeps it sharp and fits the card. */}
         <div className="flex justify-center mt-2 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" style={{ margin: '7px' }} />
+          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" />
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block">
