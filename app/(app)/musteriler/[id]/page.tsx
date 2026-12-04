@@ -165,17 +165,17 @@ export default function CustomerCard() {
               {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
               {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
               {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
-              {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı Ekle', 'Add Collection Plan')}</button>}
+              {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı', 'Add Collection Plan')}</button>}
             </div>
             <div className="flex max-w-full flex-wrap justify-end gap-2">
               <div className="w-fit max-w-full px-2 py-2 text-right text-xs sm:max-w-lg">
-                <p className="text-gray-600">{tx('Aldığı Hizmetler', 'Service totals')}</p>
+                <p className="text-orange-700 font-semibold">{tx('Aldığı Hizmetler', 'Service totals')}</p>
                 {serviceTotals.size ? (
                   <ul className="mt-1 flex flex-wrap justify-end gap-x-2 gap-y-1">
                     {[...serviceTotals.values()].sort((a, b) => a.service.localeCompare(b.service, lang)).map((row, index) => (
                       <li key={JSON.stringify([row.service, row.currency])} className="flex max-w-full items-baseline gap-2">
-                        {index > 0 && <span className="text-gray-400" aria-hidden="true">|</span>}
-                        <span className="text-gray-600">{row.service}</span>
+                        {index > 0 && <span className="text-orange-500" aria-hidden="true">|</span>}
+                        <span className="text-gray-600">{row.service}:</span>
                         <span className="whitespace-nowrap tabular">{money(row.total, row.currency)}</span>
                       </li>
                     ))}
