@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
 import { PayrollMonthGrid } from '@/components/PayrollMonthGrid'
+import { PayrollStatements } from '@/components/PayrollStatements'
+import { DashboardArea } from '@/components/DashboardCharts'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
-import { Button, Card, Empty, Modal, Notice, PageHeader, SummaryStrip, THead, field } from '@/components/ui'
+import { Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field } from '@/components/ui'
 import { money, monthLabel, num, parseAmount, periodOf, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
+import { PAYROLL_HISTORY_START, payrollChartPoints } from '@/lib/payroll'
 import { createClient } from '@/lib/supabase/client'
 
 type Payroll = {
@@ -21,36 +24,41 @@ const years = Array.from({ length: Math.max(1, yearNow - 2022 + 1) }, (_, index)
 
 export default function PayrollPage() {
   const { tx } = useLang()
-  const [archive, setArchive] = useState(false)
+  const [tab, setTab] = useState<'entry' | 'archive' | 'matrix' | 'statements'>('entry')
 
   return <>
     <PageHeader title={tx('Maaşlar', 'Payroll')}>
-      <div className="flex gap-1 rounded-xl border border-line bg-white p-1">
+      <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {([
-          [false, tx('Aylık Giriş', 'Monthly Entry')],
-          [true, tx('Maaş Arşivi', 'Payroll Archive')],
-        ] as const).map(([value, label]) => <button key={label} type="button" aria-pressed={archive === value}
-          className={`rounded-lg px-3 py-1.5 text-xs ${archive === value ? 'bg-brand text-white' : 'text-ink'}`}
-          onClick={() => setArchive(value)}>{label}</button>)}
+          ['entry', tx('Aylık Giriş', 'Monthly Entry')],
+          ['archive', tx('Maaş Arşivi', 'Payroll Archive')],
+          ['matrix', tx('Maaş Matrisi', 'Payroll Matrix')],
+          ['statements', tx('Maaş Bordroları', 'Payroll Statements')],
+        ] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value}
+          className={`rounded-lg px-3 py-1.5 text-xs ${tab === value ? 'bg-brand text-white' : 'text-ink'}`}
+          onClick={() => setTab(value)}>{label}</button>)}
       </div>
     </PageHeader>
-    <div hidden={archive}><PayrollMonthGrid /></div>
-    {archive && <PayrollArchive />}
+    <div hidden={tab !== 'entry'}><PayrollMonthGrid /></div>
+    {tab === 'archive' && <PayrollArchive key="archive" />}
+    {tab === 'matrix' && <PayrollArchive key="matrix" matrix />}
+    {tab === 'statements' && <PayrollStatements />}
   </>
 }
 
-function PayrollArchive() {
+function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
-  const [year, setYear] = useState(yearNow)
+  const [year, setYear] = useState(matrix ? String(yearNow) : '')
   const [month, setMonth] = useState('')
   const [query, setQuery] = useState('')
+  const [chartCurrency, setChartCurrency] = useState('TRY')
   const [rows, setRows] = useState<Payroll[] | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [editing, setEditing] = useState<Payroll | 'new' | null>(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const { sort, toggle } = useSort<'period' | 'employee_name' | 'currency' | 'amount'>({ key: 'period', dir: 'desc' })
+  const { sort, toggle } = useSort<'period' | 'employee_name' | 'insured' | 'amount' | 'bank_amount' | 'cash_amount'>({ key: 'period', dir: 'desc' })
 
   useEffect(() => {
     supabase.from('team_members').select('id, full_name, payroll_name').eq('payroll_enabled', true).is('payroll_alias_of', null).order('full_name').then(result => {
@@ -64,8 +72,10 @@ function PayrollArchive() {
       const records: Payroll[] = []
       const batch = 500
       for (let offset = 0; !controller.signal.aborted; offset += batch) {
-        const result = await supabase.from('payroll_records').select('*')
-          .gte('period', `${year}-01-01`).lte('period', `${year}-12-01`)
+        const request = supabase.from('payroll_records').select('*')
+          .gte('period', !year || year === '2022' ? PAYROLL_HISTORY_START : `${year}-01-01`)
+        if (year) request.lte('period', `${year}-12-01`)
+        const result = await request
           .order('period', { ascending: false }).order('id', { ascending: false })
           .range(offset, offset + batch - 1).abortSignal(controller.signal)
         if (controller.signal.aborted) return
@@ -85,26 +95,55 @@ function PayrollArchive() {
     && (!needle || `${displayName(row)} ${row.position ?? ''}`.toLocaleLowerCase('tr').includes(needle)))
   const totals = new Map<string, number>()
   for (const row of visible) totals.set(row.currency, (totals.get(row.currency) ?? 0) + Number(row.amount))
+  const displayedCurrency = totals.has(chartCurrency) ? chartCurrency : totals.keys().next().value ?? 'TRY'
+  const monthly = new Map<string, number>()
+  for (const row of visible) {
+    if (row.currency === displayedCurrency) monthly.set(row.period, (monthly.get(row.period) ?? 0) + Number(row.amount))
+  }
+  const personnel = new Set(visible.map(row => row.team_member_id ?? row.employee_name)).size
+  const insured = new Set(visible.filter(row => row.insured).map(row => row.team_member_id ?? row.employee_name)).size
+  const chartStart = year && month ? `${year}-${month}-01`
+    : !year || year === '2022' ? PAYROLL_HISTORY_START : `${year}-01-01`
+  const chartEnd = year && month ? chartStart : year && year !== String(yearNow)
+    ? `${year}-12-01` : [periodOf(), ...monthly.keys()].sort().at(-1) ?? periodOf()
 
   return <>
-    <SummaryStrip tint={TINT.team} title={tx('Maaş toplamı', 'Salary total')}
-      primary={{ label: tx('Kayıt sayısı', 'Records'), value: rows ? visible.length : '—' }}
-      items={[...totals].map(([currency, amount]) => ({ label: currency, value: money(amount, currency) }))} />
     <div className="mb-3 flex flex-wrap gap-2">
       <select className={field} value={year} aria-label={tx('Yıl', 'Year')} onChange={event => {
-        setRows(null); setError(''); setYear(Number(event.target.value))
-      }}>{years.map(value => <option key={value}>{value}</option>)}</select>
-      <select className={field} value={month} aria-label={tx('Ay', 'Month')} onChange={event => setMonth(event.target.value)}>
+        setRows(null); setError(''); setYear(event.target.value); setMonth('')
+      }}>{!matrix && <option value="">{tx('Tüm Zamanlar', 'All Time')}</option>}{years.map(value => <option key={value}>{value}</option>)}</select>
+      {!matrix && year && <select className={field} value={month} aria-label={tx('Ay', 'Month')} onChange={event => setMonth(event.target.value)}>
         <option value="">{tx('Tüm aylar', 'All months')}</option>
-        {Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0')).map(value =>
+        {Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0')).filter(value => year !== '2022' || value >= '06').map(value =>
           <option key={value} value={value}>{monthLabel(`${year}-${value}-01`, lang)}</option>)}
-      </select>
+      </select>}
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input type="search" className={`${field} pl-9`} value={query} onChange={event => setQuery(event.target.value)}
           aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
       </div>
-      <Button onClick={() => setEditing('new')}><span className="inline-flex items-center gap-1.5"><Plus size={14} />{tx('Maaş Ekle', 'Add Salary')}</span></Button>
+      {!matrix && <Button onClick={() => setEditing('new')}><span className="inline-flex items-center gap-1.5"><Plus size={14} />{tx('Maaş Ekle', 'Add Salary')}</span></Button>}
+    </div>
+    {matrix ? <>
+      {error && <Notice tone="red">{error}</Notice>}
+      {!error && (rows ? <PayrollMatrix rows={visible} year={year} displayName={displayName} query={needle} />
+        : <Card><Empty>{tx('Yükleniyor…', 'Loading…')}</Empty></Card>)}
+    </> : <>
+    <div className="mb-4 space-y-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Stat label={tx('Maaş toplamı', 'Salary total')} value={[...totals].map(([currency, amount]) => <span key={currency} className="block">{money(amount, currency)}</span>)} tint="#f3effa" />
+        <Stat label={tx('Personel sayısı', 'Employees')} value={rows ? personnel : '—'} tint="#eef5fa" />
+        <Stat label={tx('SGK’lı personel', 'Insured employees')} value={rows ? insured : '—'} tint="#eef6ee" />
+        <Stat label={tx('Kayıt sayısı', 'Records')} value={rows ? visible.length : '—'} tint="#fdf1ec" />
+      </div>
+      <div className="relative">
+        {totals.size > 1 && <select className={`mb-1 ${field}`} value={displayedCurrency}
+          aria-label={tx('Grafik para birimi', 'Chart currency')} onChange={event => setChartCurrency(event.target.value)}>
+          {[...totals.keys()].map(code => <option key={code}>{code}</option>)}
+        </select>}
+        <DashboardArea compact title={tx('Aylık maaş toplamları', 'Monthly salary totals')} color="#9479C2" currency={displayedCurrency}
+          points={monthly.size ? payrollChartPoints(chartStart, chartEnd, monthly) : []} />
+      </div>
     </div>
     {error && <Notice tone="red">{error}</Notice>}
     <Card className="overflow-x-auto">
@@ -114,20 +153,27 @@ function PayrollArchive() {
           <THead tint={TINT.team}>
             <SortTh k="period" sort={sort} onSort={toggle}>{tx('Dönem', 'Period')}</SortTh>
             <SortTh k="employee_name" sort={sort} onSort={toggle} firstDir="asc">{tx('Personel', 'Employee')}</SortTh>
-            <th className="px-3 py-2 text-center text-xs">{tx('SGK', 'Insurance')}</th>
-            <SortTh k="currency" sort={sort} onSort={toggle} firstDir="asc">{tx('Para birimi', 'Currency')}</SortTh>
+            <SortTh k="insured" sort={sort} onSort={toggle} align="center">{tx('SGK', 'Insurance')}</SortTh>
             <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Maaş toplamı', 'Salary total')}</SortTh>
-            <th className="px-3 py-2 text-right text-xs">{tx('Banka / Elden', 'Bank / Cash')}</th>
+            <SortTh k="bank_amount" sort={sort} onSort={toggle} align="right">{tx('Banka', 'Bank')}</SortTh>
+            <SortTh k="cash_amount" sort={sort} onSort={toggle} align="right">{tx('Elden', 'Cash')}</SortTh>
             <th className="w-12" />
           </THead>
           <PagedRows columns={7} key={JSON.stringify([year, month, needle, sort])} rows={sortRows(visible, sort, (row, key) => key === 'employee_name' ? displayName(row) : row[key])} render={row => (
             <tr key={row.id} className="border-t border-hairline">
               <td className="whitespace-nowrap px-3 py-2">{monthLabel(row.period, lang)}</td>
               <td className="px-3 py-2">{displayName(row)}<p className="text-xs text-gray-600">{row.position}</p></td>
-              <td className="px-3 py-2">{row.insured === null ? '—' : row.insured ? tx('Var', 'Yes') : tx('Yok', 'No')}</td>
-              <td className="px-3 py-2">{row.currency}</td>
+              <td className="px-3 py-2 text-center">
+                {row.insured === null ? <span className="text-xs text-muted">{tx('Belirtilmemiş', 'Unspecified')}</span> :
+                  <span className="inline-flex items-center gap-1.5 text-xs">
+                    <span aria-hidden="true" className={`size-2 rounded-full ${row.insured ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                    {row.insured ? tx('Var', 'Yes') : tx('Yok', 'No')}
+                  </span>}
+              </td>
               <td className="whitespace-nowrap px-3 py-2 text-right tabular">{money(row.amount, row.currency)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular text-gray-600">{[row.bank_amount, row.cash_amount].map(value => value == null ? '—' : money(value, row.currency)).join(' / ')}</td>
+              {(['bank_amount', 'cash_amount'] as const).map(key => <td key={key} className="whitespace-nowrap px-3 py-2 text-right tabular">
+                {row[key] == null ? <span className="text-muted">—</span> : money(row[key], row.currency)}
+              </td>)}
               <td className="px-3 py-2"><button type="button" className="rounded-lg p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
                 title={tx('Düzenle', 'Edit')} aria-label={tx('Maaşı düzenle', 'Edit salary')} onClick={() => setEditing(row)}><Pencil size={14} /></button></td>
             </tr>
@@ -135,8 +181,47 @@ function PayrollArchive() {
         </table>}
     </Card>
     {editing && <PayrollEditor record={editing === 'new' ? null : editing} members={members} onClose={() => setEditing(null)}
-      onSaved={period => { setEditing(null); setYear(Number(period.slice(0, 4))); setMonth(period.slice(5, 7)); setError(''); setReload(value => value + 1) }} />}
+      onSaved={() => { setEditing(null); setError(''); setReload(value => value + 1) }} />}
+    </>}
   </>
+}
+
+function PayrollMatrix({ rows, year, displayName, query }: {
+  rows: Payroll[]; year: string; displayName: (row: Payroll) => string; query: string
+}) {
+  const { lang, tx } = useLang()
+  const { sort, toggle } = useSort<'name'>({ key: 'name', dir: 'asc' })
+  const months = payrollChartPoints(year === '2022' ? PAYROLL_HISTORY_START : `${year}-01-01`, `${year}-12-01`, new Map())
+  const people = new Map<number | string, { id: number | string; name: string; periods: Map<string, Payroll[]> }>()
+  for (const row of rows) {
+    const id = row.team_member_id ?? row.employee_name
+    const person = people.get(id) ?? { id, name: displayName(row), periods: new Map<string, Payroll[]>() }
+    const records = person.periods.get(row.period) ?? []
+    records.push(row)
+    person.periods.set(row.period, records)
+    people.set(id, person)
+  }
+  if (!people.size) return <Card><Empty>{tx('Bu filtreye uygun maaş kaydı yok.', 'No payroll records match these filters.')}</Empty></Card>
+
+  return <Card className="overflow-x-auto">
+    <table className="w-full text-xs">
+      <THead tint={TINT.team}>
+        <SortTh k="name" sort={sort} onSort={toggle} className="sticky left-0 z-10 min-w-40 bg-[#fdf1ec] px-3 py-2 text-left">{tx('Personel', 'Employee')}</SortTh>
+        {months.map(({ period }) => <th key={period} className="min-w-32 whitespace-nowrap px-3 py-2 text-right">{monthLabel(period, lang)}</th>)}
+      </THead>
+      <PagedRows columns={months.length + 1} key={JSON.stringify([year, query, sort])}
+        rows={sortRows([...people.values()], sort, person => person.name)} render={person => <tr key={person.id} className="border-t border-hairline align-top">
+          <th scope="row" className="sticky left-0 bg-white px-3 py-2 text-left font-medium">{person.name}</th>
+          {months.map(({ period }) => <td key={period} className="border-l border-hairline px-3 py-2 text-right tabular">
+            {person.periods.get(period)?.map(record => <div key={record.id} className="whitespace-nowrap [&+&]:mt-2">
+              <p className="font-medium">{money(record.amount, record.currency)}</p>
+              {record.bank_amount != null && <p className="text-[#3e597e]">{tx('Banka', 'Bank')} · {money(record.bank_amount, record.currency)}</p>}
+              {record.cash_amount != null && <p className="text-[#854823]">{tx('Nakit', 'Cash')} · {money(record.cash_amount, record.currency)}</p>}
+            </div>) ?? <span className="text-muted">—</span>}
+          </td>)}
+        </tr>} />
+    </table>
+  </Card>
 }
 
 function PayrollEditor({ record, members, onClose, onSaved }: {

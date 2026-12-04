@@ -1,74 +1,165 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Card, Empty, Modal, Notice, THead, th } from '@/components/ui'
-import { money, monthLabel } from '@/lib/format'
+import { useState } from 'react'
+import Link from 'next/link'
+import { ArrowLeft, Printer } from 'lucide-react'
+import { DashboardArea } from '@/components/DashboardCharts'
+import { SortTh, sortRows, useSort } from '@/components/SortTh'
+import { Badge, Button, Empty, Stat, field } from '@/components/ui'
+import { money, monthLabel, periodOf } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { PAYROLL_PAYMENT_FIELDS, payrollComponents, payrollRemaining, type Payroll, type PayrollPayment } from '@/lib/payroll'
-import { createClient } from '@/lib/supabase/client'
+import { PAYROLL_HISTORY_START, payrollChartPoints, payrollComponents, payrollRemaining, roundMoney, type Payroll, type PayrollPayment } from '@/lib/payroll'
 
 type HistoryPayment = PayrollPayment & { payroll_id: number }
+type StatementColumn = 'period' | 'salary' | 'planChannel' | 'planAmount' | 'paidChannel' | 'paidAmount' | 'due'
 
-export function PayrollEmployeeCard({ name, member, onClose }: { name: string; member: number | null; onClose: () => void }) {
+export function PayrollEmployeeCard({ name, rows, payments, embedded }: {
+  name: string; rows: Payroll[]; payments: HistoryPayment[]; embedded?: boolean
+}) {
   const { lang, tx } = useLang()
-  const supabase = useMemo(() => createClient(), [])
-  const [data, setData] = useState<{ rows: Payroll[]; payments: HistoryPayment[] } | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      const query = supabase.from('payroll_records').select('*').order('period', { ascending: false })
-      if (member == null) query.is('team_member_id', null).eq('employee_name', name)
-      else query.eq('team_member_id', member)
-      const { data: rows, error } = await query.abortSignal(controller.signal)
-      if (controller.signal.aborted) return
-      if (error) { setError(error.message); return }
-      const ids = rows.map(row => row.id)
-      const { data: payments, error: paymentError } = ids.length
-        ? await supabase.from('payroll_payments').select('payroll_id,' + PAYROLL_PAYMENT_FIELDS).in('payroll_id', ids).abortSignal(controller.signal)
-        : { data: [], error: null }
-      if (controller.signal.aborted) return
-      if (paymentError) { setError(paymentError.message); return }
-      setData({ rows: rows as Payroll[], payments: payments as unknown as HistoryPayment[] })
-    }
-    void load()
-    return () => controller.abort()
-  }, [member, name, supabase])
-
+  const [year, setYear] = useState('')
+  const [currency, setCurrency] = useState('')
+  const { sort, toggle } = useSort<StatementColumn>({ key: 'period', dir: 'desc' })
+  const years = [...new Set(rows.map(row => row.period.slice(0, 4)))].sort().reverse()
+  const shown = rows.filter(row => !year || row.period.startsWith(year + '-'))
+    .sort((a, b) => b.period.localeCompare(a.period) || b.id - a.id)
+  const currencies = [...new Set(rows.map(row => row.currency))]
+  const chartCurrency = currencies.includes(currency) ? currency : currencies.includes('TRY') ? 'TRY' : currencies[0] ?? 'TRY'
+  const paidByRecord = new Map<number, HistoryPayment[]>()
+  for (const item of payments) {
+    const list = paidByRecord.get(item.payroll_id) ?? []
+    list.push(item)
+    paidByRecord.set(item.payroll_id, list)
+  }
+  const totals = new Map<string, number>()
   const due = new Map<string, number>()
-  const months = (data?.rows ?? []).map(row => {
-    const payments = data?.payments.filter(p => p.payroll_id === row.id) ?? []
-    const outstanding = row.payment_method ? payrollComponents
-      .filter(([component]) => component !== 'sgk')
-      .reduce((sum, [component]) => sum + payrollRemaining(row, component, payments), 0) : null
-    if (outstanding !== null) due.set(row.currency, (due.get(row.currency) ?? 0) + outstanding)
-    return { row, outstanding, payments }
+  const series = new Map<string, number>()
+  const latest = shown[0]
+  for (const row of rows) {
+    if (row.currency === chartCurrency) series.set(row.period, (series.get(row.period) ?? 0) + Number(row.amount))
+  }
+  const chartEnd = [periodOf(), ...series.keys()].sort().at(-1) ?? periodOf()
+  const items = shown.map(row => {
+    const paid = paidByRecord.get(row.id) ?? []
+    const outstanding = row.payment_method ? roundMoney(payrollComponents
+      .filter(([kind]) => kind !== 'sgk').reduce((sum, [kind]) => sum + payrollRemaining(row, kind, paid), 0)) : null
+    if (outstanding !== null) due.set(row.currency, roundMoney((due.get(row.currency) ?? 0) + outstanding))
+    totals.set(row.currency, (totals.get(row.currency) ?? 0) + Number(row.amount))
+    const plan = row.payment_method ? [
+      { name: tx('Şirket havalesi', 'Company transfer'), amount: Number(row.official_amount) },
+      { name: tx('Banka', 'Bank'), amount: Number(row.bank_amount) - Number(row.official_amount) },
+      { name: tx('Nakit', 'Cash'), amount: Number(row.cash_amount) },
+    ].filter(item => item.amount > 0) : []
+    return { row, paid: paid.filter(item => item.component !== 'sgk'), outstanding, plan }
   })
+  const formatTotals = (values: Map<string, number>) => [...values].map(([code, amount]) => money(amount, code)).join(' · ') || '—'
+  const position = rows.find(row => row.position)?.position
+  const paymentChannels = {
+    official: tx('Şirket havalesi', 'Company transfer'),
+    transfer: tx('Banka', 'Bank'),
+    cash: tx('Nakit', 'Cash'),
+    sgk: tx('SGK', 'Insurance'),
+  }
+  const sortedItems = sortRows(items, sort, ({ row, paid, outstanding, plan }, key) => {
+    switch (key) {
+      case 'period': return row.period
+      case 'salary': return Number(row.amount)
+      case 'planChannel': return plan.map(item => item.name).join(', ')
+      case 'planAmount': return plan.length ? plan.reduce((sum, item) => sum + item.amount, 0) : null
+      case 'paidChannel': return paid.map(item => paymentChannels[item.component]).join(', ')
+      case 'paidAmount': return paid.length ? paid.reduce((sum, item) => sum + Number(item.credited), 0) : null
+      case 'due': return outstanding
+    }
+  })
+  function print() {
+    const previous = document.title
+    document.title = `${tx('Maaş Bordrosu', 'Payroll Statement')} - ${name}`
+    window.print()
+    document.title = previous
+  }
 
-  return <Modal wide title={`${name} · ${tx('Maaş Kartı', 'Payroll Card')}`} onClose={onClose}>
-    <div className="rounded-xl bg-brand-soft p-3 text-sm">
-      <p className="text-xs text-gray-600">{tx('Personele kalan maaş borcu', 'Outstanding salary owed')}</p>
-      <p className="mt-1 font-bold">{due.size ? [...due].map(([code, amount]) => money(amount, code)).join(' · ') : '—'}</p>
+  return <main className={embedded ? 'p-1 print:p-0' : 'mx-auto max-w-[1120px] px-4 py-5 print:p-0'}>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+      {!embedded && <Link href="/maaslar" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-brand">
+        <ArrowLeft size={15} />{tx('Maaşlar', 'Payroll')}
+      </Link>}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <select className={field} value={year} aria-label={tx('Bordro yılı', 'Statement year')} onChange={event => setYear(event.target.value)}>
+          <option value="">{tx('Tüm dönemler', 'All periods')}</option>
+          {years.map(value => <option key={value}>{value}</option>)}
+        </select>
+        <Button onClick={print}><span className="inline-flex items-center gap-1.5"><Printer size={15} />{tx('Yazdır / PDF', 'Print / PDF')}</span></Button>
+      </div>
     </div>
-    {error && <Notice tone="red">{error}</Notice>}
-    {!data && !error && <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty>}
-    {data?.rows.length === 0 && <Empty>{tx('Maaş kaydı yok.', 'No salary records.')}</Empty>}
-    {months.length > 0 && <Card className="max-h-[55vh] overflow-auto">
-      <table className="w-full min-w-[480px] text-sm">
-        <THead tint="#fdf1ec">
-          <th className={th}>{tx('Dönem', 'Period')}</th><th className={th}>{tx('Maaş', 'Salary')}</th>
-          <th className={th}>{tx('Kalan', 'Outstanding')}</th><th className={th}>{tx('Ödeme hareketleri', 'Payment activity')}</th>
-        </THead>
-        <tbody>{months.map(({ row, payments, outstanding }) => <tr key={row.id} className="border-t border-hairline">
-          <td className="px-3 py-2">{monthLabel(row.period, lang)}</td>
-          <td className="whitespace-nowrap px-3 py-2 tabular">{money(row.amount, row.currency)}</td>
-          <td className="whitespace-nowrap px-3 py-2 tabular">{outstanding === null ? '—' : money(outstanding, row.currency)}</td>
-          <td className="px-3 py-2 text-xs">{payments.length ? payments.map(payment => (
-            <p key={payment.id}>{fmtDate(payment.expense.expense_date, lang)} · {payment.expense.account?.name ?? '—'} · {money(payment.expense.amount, payment.expense.currency)}</p>
-          )) : row.payment_method ? tx('Ödeme kaydı yok', 'No payment recorded') : tx('Arşiv · ödeme bilgisi yok', 'Archive · payment details unavailable')}</td>
-        </tr>)}</tbody>
-      </table>
-    </Card>}
-  </Modal>
+
+    <article className="sheet overflow-hidden rounded-2xl border border-line bg-white print:overflow-visible print:rounded-none print:border-0">
+      <header className="flex items-center justify-between gap-4 border-b border-hairline bg-[#fcf7f3] px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <p className="text-xs text-gray-600">Terapi Medya · {tx('Maaş Bordrosu', 'Payroll Statement')}</p>
+          <h1 className="mt-0.5 text-xl font-bold text-ink">{name}</h1>
+          {position && <p className="text-xs text-gray-600">{position}</p>}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/terapi-logo-reports.png" alt="Terapi Medya" width={58} height={58} className="size-[58px] shrink-0 object-contain" />
+      </header>
+      <div className="space-y-3 p-3 sm:p-4">
+        <section className="grid gap-2 sm:grid-cols-3">
+          <Stat label={tx('Bordro toplamı', 'Total salary')} value={formatTotals(totals)} tint="#f3effa" />
+          <Stat label={tx('Son kayıtlı maaş', 'Latest recorded salary')} value={latest ? money(latest.amount, latest.currency) : '—'}
+            hint={latest ? monthLabel(latest.period, lang) : undefined} tint="#eef5fa" />
+          <Stat label={tx('Kalan maaş borcu', 'Outstanding salary')} value={formatTotals(due)} tint="#fdf1ec" />
+        </section>
+
+        {series.size > 0 && <section className="print:break-inside-avoid">
+            {currencies.length > 1 && <select className={`mb-2 ${field} print:hidden`} value={chartCurrency}
+              aria-label={tx('Grafik para birimi', 'Chart currency')} onChange={event => setCurrency(event.target.value)}>
+              {currencies.map(code => <option key={code}>{code}</option>)}
+            </select>}
+            <DashboardArea compact title={tx('Maaş Geçmişi', 'Salary History')} currency={chartCurrency} color="#9479C2"
+              points={payrollChartPoints(PAYROLL_HISTORY_START, chartEnd, series)} />
+        </section>}
+
+        <section>
+          <h2 className="mb-2 text-sm font-medium">{tx('Dönem ve Ödeme Dökümü', 'Period and Payment Details')}</h2>
+          {items.length === 0 ? <Empty>{tx('Bu dönemde maaş kaydı yok.', 'There are no salary records in this period.')}</Empty> :
+            <div className="overflow-x-auto rounded-xl border border-line print:overflow-visible">
+              <table className="w-full min-w-[650px] text-left text-xs print:min-w-0">
+                <thead className="bg-[#fdf1ec] print:table-header-group"><tr>
+                  <SortTh k="period" sort={sort} onSort={toggle}>{tx('Dönem', 'Period')}</SortTh>
+                  <SortTh k="salary" sort={sort} onSort={toggle} align="right">{tx('Maaş', 'Salary')}</SortTh>
+                  <SortTh k="planChannel" sort={sort} onSort={toggle} firstDir="asc">{tx('Planlanan kanal', 'Planned channel')}</SortTh>
+                  <SortTh k="planAmount" sort={sort} onSort={toggle} align="right">{tx('Planlanan tutar', 'Planned amount')}</SortTh>
+                  <SortTh k="paidChannel" sort={sort} onSort={toggle} firstDir="asc">{tx('Ödeme kanalı', 'Payment channel')}</SortTh>
+                  <SortTh k="paidAmount" sort={sort} onSort={toggle} align="right">{tx('Ödenen tutar', 'Amount paid')}</SortTh>
+                  <SortTh k="due" sort={sort} onSort={toggle} align="right">{tx('Kalan', 'Outstanding')}</SortTh>
+                </tr></thead>
+                <tbody>{sortedItems.map(({ row, paid, outstanding, plan }) => <tr key={row.id} className="border-t border-hairline align-top">
+                  <td className="whitespace-nowrap px-3 py-2.5">{monthLabel(row.period, lang)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular">{money(row.amount, row.currency)}</td>
+                  <td className="px-3 py-2.5">
+                    {plan.length ? plan.map(item => <p key={item.name} className="whitespace-nowrap leading-5">{item.name}</p>) : '—'}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular">
+                    {plan.length ? plan.map(item => <p key={item.name} className="leading-5">{money(item.amount, row.currency)}</p>) : '—'}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {paid.map(item => <p key={item.id} className="whitespace-nowrap leading-5">
+                      {paymentChannels[item.component]}
+                      <span className="text-gray-600"> · {fmtDate(item.expense.expense_date, lang)}{item.expense.account?.name ? ` · ${item.expense.account.name}` : ''}</span>
+                    </p>)}
+                    {outstanding === 0 && <Badge tone="green">{tx('Ödendi', 'Paid')}</Badge>}
+                    {outstanding !== null && outstanding > 0 && <Badge tone="red">{outstanding < Number(row.amount) ? tx('Kısmi ödeme', 'Partly paid') : tx('Ödenmedi', 'Unpaid')}</Badge>}
+                    {outstanding === null && <span className="text-gray-600">{tx('Arşiv · ödeme ayrıntısı yok', 'Archive · no payment details')}</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular">
+                    {paid.length ? paid.map(item => <p key={item.id} className="leading-5">{money(item.expense.amount, item.expense.currency)}</p>) : '—'}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular">{outstanding === null ? '—' : money(outstanding, row.currency)}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
+        </section>
+      </div>
+    </article>
+  </main>
 }

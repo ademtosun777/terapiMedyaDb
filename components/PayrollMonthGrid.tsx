@@ -1,38 +1,42 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { PayrollEmployeeCard } from '@/components/PayrollEmployeeCard'
+import Link from 'next/link'
 import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { Badge, Button, Card, Empty, Modal, Notice, PeriodPicker, THead, field, th } from '@/components/ui'
 import { Trash2 } from 'lucide-react'
 import { money, monthLabel, num, parseAmount, periodOf, shiftPeriod, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
-import { PAYROLL_PAYMENT_FIELDS, payrollComponents, payrollRemaining, payrollTarget, roundMoney, type Component, type Payroll, type PayrollPayment } from '@/lib/payroll'
+import { PAYROLL_PAYMENT_FIELDS, payrollComponents, payrollPaymentColors, payrollRemaining, payrollTarget, roundMoney, type Component, type Payroll, type PayrollPayment } from '@/lib/payroll'
 import { createClient } from '@/lib/supabase/client'
 
-type Member = { id: number; full_name: string; payroll_name: string | null; active: boolean; start_date: string | null; end_date: string | null }
+type Member = { id: number; full_name: string; payroll_name: string | null; active: boolean; start_date: string | null; end_date: string | null; department: { name: string } | null }
 type Payment = PayrollPayment & { payroll_id: number }
-type Row = { key: string; name: string; member: number | null; current: Payroll | null; history: Payroll[]; preference?: Payroll; active: boolean }
+type Row = { key: string; name: string; member: number | null; current: Payroll | null; history: Payroll[]; preference?: Payroll; active: boolean; department: string }
 type Draft = { amount: string; currency: string; insured: string; method: string; official: string; cash: string; sgk: string }
 type SharedAmounts = { official_amount: number; sgk_cost: number }
+type PayrollDefaults = SharedAmounts & { apply?: Partial<Record<keyof SharedAmounts, boolean>> }
 type PaymentRequest = { row: Payroll; component: Component; label: string; remaining: number; previousAccount?: number }
 const amountText = (value: number | null | undefined) => value == null ? '' : num(Number(value))
 const cell = 'h-7 rounded-md border border-line bg-white px-1.5 text-xs focus:border-brand focus:outline-none'
 
-function initial(row: Row, previousMonth: string, defaults: SharedAmounts): Draft {
+function initial(row: Row, previousMonth: string, defaults: PayrollDefaults): Draft {
   const record = row.current ?? row.history.find(item => item.period === previousMonth)
-  const plan = row.current?.payment_method ? row.current : row.preference
+  const savedPlan = row.current?.payment_method ? row.current : null
+  const plan = savedPlan ?? row.preference
   const insured = row.current?.insured ?? plan?.insured ?? record?.insured
   const useDefault = row.active && (!row.current || row.current.currency === 'TRY')
+  const suggested = (key: keyof SharedAmounts) => savedPlan?.[key]
+    ?? (useDefault && defaults.apply?.[key] ? defaults[key] : undefined)
+    ?? plan?.[key]
+    ?? (useDefault && defaults[key] > 0 ? defaults[key] : null)
   return {
     currency: row.current?.currency ?? 'TRY', amount: record?.currency === 'TRY' || row.current ? amountText(record?.amount) : '',
     insured: String(insured === true), method: plan?.payment_method === 'mixed' && !insured ? '' : plan?.payment_method ?? '',
-    official: amountText(row.current?.payment_method ? row.current.official_amount
-      : useDefault && defaults.official_amount > 0 ? defaults.official_amount : plan?.official_amount),
+    official: amountText(suggested('official_amount')),
     cash: amountText(plan?.cash_amount),
-    sgk: amountText(row.current?.payment_method ? row.current.sgk_cost
-      : useDefault && defaults.sgk_cost > 0 ? defaults.sgk_cost : plan?.sgk_cost),
+    sgk: amountText(suggested('sgk_cost')),
   }
 }
 
@@ -60,6 +64,47 @@ function matchingHistory(item: Payroll, record: Payroll) {
     : item.team_member_id === null && item.employee_name === record.employee_name
 }
 
+function payrollOrder(row: Row) {
+  const name = row.name.toLocaleLowerCase('tr')
+  if (name === 'adem tosun') return -2
+  if (/^(?:r\.\s*)?tolga ince(?:koca)?$/.test(name)) return -1
+  const department = row.department.toLocaleLowerCase('tr')
+  if (/\bceo\b|\bfounder\b|\bkurucu\b/.test(department)) return 0
+  if (/\bmanager\b|genel müdür|proje yöneticisi/.test(department)) return 1
+  return department ? 2 : 3
+}
+
+function SalaryHistoryLine({ records, currency, period }: { records: Payroll[]; currency: string; period: string }) {
+  const { lang, tx } = useLang()
+  const history = new Map<string, number>()
+  for (const record of records) {
+    if (record.currency === currency) {
+      history.set(record.period, (history.get(record.period) ?? 0) + Number(record.amount))
+    }
+  }
+  const points = Array.from({ length: 12 }, (_, index) => {
+    const month = shiftPeriod(period, index - 11)
+    return { month, index, amount: history.get(month) }
+  }).filter((point): point is { month: string; index: number; amount: number } => point.amount !== undefined)
+  if (!points.length) return null
+  const amounts = points.map(point => point.amount)
+  const low = Math.min(...amounts)
+  const high = Math.max(...amounts)
+  const plot = points.map(({ amount, index }) => ({
+    x: 2 + index * 46 / 11,
+    y: high === low ? 9 : 15 - (amount - low) * 12 / (high - low),
+  }))
+  const last = plot[plot.length - 1]
+  const title = points.map(({ month, amount }) => `${monthLabel(month, lang)}: ${money(amount, currency)}`).join(' · ')
+  return <svg className="h-4 w-12 shrink-0 text-[#547c68]" viewBox="0 0 50 18" role="img"
+    aria-label={`${tx('Son 1 yıl maaş geçmişi', 'Salary history for the last year')} · ${title}`}>
+    <title>{title}</title>
+    <polyline points={plot.map(point => `${point.x},${point.y}`).join(' ')}
+      fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+    <circle cx={last.x} cy={last.y} r="1.75" fill="currentColor" />
+  </svg>
+}
+
 export function PayrollMonthGrid() {
   const { tx, lang } = useLang()
   const { me } = useMe()
@@ -72,10 +117,11 @@ export function PayrollMonthGrid() {
   const [reload, setReload] = useState(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [employee, setEmployee] = useState<Row | null>(null)
   const [payment, setPayment] = useState<PaymentRequest | null>(null)
   const [confirm, setConfirm] = useState<{ row: Payroll; reverse?: { component: Component; latest: number } } | null>(null)
   const [defaults, setDefaults] = useState<SharedAmounts>({ official_amount: 0, sgk_cost: 0 })
+  const [applied, setApplied] = useState<Partial<Record<keyof SharedAmounts, boolean>>>({})
+  const suggestions: PayrollDefaults = { ...defaults, apply: applied }
   const [officialInput, setOfficialInput] = useState('')
   const [sgkInput, setSgkInput] = useState('')
   const months = Array.from({ length: 3 }, (_, index) => shiftPeriod(period, index - 3))
@@ -100,10 +146,10 @@ export function PayrollMonthGrid() {
     const controller = new AbortController()
     async function load() {
       const [team, records, settings, preferences] = await Promise.all([
-        supabase.from('team_members').select('id,full_name,payroll_name,active,start_date,end_date')
+        supabase.from('team_members').select('id,full_name,payroll_name,active,start_date,end_date,department:lookups(name)')
           .eq('payroll_enabled', true).is('payroll_alias_of', null).abortSignal(controller.signal),
-        supabase.from('payroll_records').select('*').gte('period', shiftPeriod(period, -3)).lte('period', period)
-          .order('period', { ascending: false }).abortSignal(controller.signal),
+        supabase.rpc('payroll_recent_history', { p_period: period }).order('period', { ascending: false })
+          .order('id', { ascending: false }).range(0, 499).abortSignal(controller.signal),
         supabase.from('payroll_settings').select('official_amount,sgk_cost').eq('id', 1).abortSignal(controller.signal).single(),
         supabase.rpc('payroll_previous_preferences', { p_period: period }).abortSignal(controller.signal),
       ])
@@ -111,30 +157,50 @@ export function PayrollMonthGrid() {
       const failure = team.error ?? records.error ?? settings.error ?? preferences.error
       if (failure) { setError(failure.message); return }
       const entries = records.data as Payroll[]
+      const batchSize = 500
+      for (let offset = batchSize; entries.length === offset; offset += batchSize) {
+        const more = await supabase.rpc('payroll_recent_history', { p_period: period })
+          .order('period', { ascending: false }).order('id', { ascending: false })
+          .range(offset, offset + batchSize - 1).abortSignal(controller.signal)
+        if (controller.signal.aborted) return
+        if (more.error) { setError(more.error.message); return }
+        entries.push(...more.data as Payroll[])
+      }
       const current = entries.filter(record => record.period === period)
       const former = entries.filter(record => record.period < period)
       const linked = new Set(current.map(record => record.team_member_id))
       const nextPeriod = shiftPeriod(period, 1)
-      const displayNames = new Map((team.data as Member[]).map(member => [member.id, member.payroll_name ?? member.full_name]))
-      const activeTeam = new Set((team.data as Member[]).filter(member => member.active).map(member => member.id))
+      const members = team.data as unknown as Member[]
+      const teamById = new Map(members.map(member => [member.id, member]))
       const previousPlans = new Map((preferences.data as Payroll[]).map(record => [record.team_member_id, record]))
-      const next: Row[] = current.map(record => ({
-        key: 'record-' + record.id, name: displayNames.get(record.team_member_id ?? 0) ?? record.employee_name, member: record.team_member_id,
-        current: record, history: former.filter(item => matchingHistory(item, record)), active: activeTeam.has(record.team_member_id ?? 0),
-        preference: previousPlans.get(record.team_member_id),
-      }))
-      for (const member of team.data as Member[]) {
+      const next: Row[] = current.map(record => {
+        const member = teamById.get(record.team_member_id ?? 0)
+        return {
+          key: 'record-' + record.id, name: member?.payroll_name ?? member?.full_name ?? record.employee_name, member: record.team_member_id,
+          current: record, history: former.filter(item => matchingHistory(item, record)), active: !!member?.active,
+          preference: previousPlans.get(record.team_member_id), department: member?.department?.name ?? record.position ?? '',
+        }
+      })
+      for (const member of members) {
         if (linked.has(member.id) || (!member.active && !member.end_date) ||
           (member.start_date && member.start_date >= nextPeriod) || (member.end_date && member.end_date < period)) continue
+        const history = former.filter(item => item.team_member_id === member.id)
         next.push({ key: 'team-' + member.id, name: member.payroll_name ?? member.full_name, member: member.id, current: null,
-          history: former.filter(item => item.team_member_id === member.id), active: member.active, preference: previousPlans.get(member.id) })
+          history, active: member.active, preference: previousPlans.get(member.id),
+          department: member.department?.name ?? history.find(item => item.position)?.position ?? '' })
       }
-      const ids = [...new Set([...entries.filter(item => item.payment_method), ...previousPlans.values()].map(item => item.id))]
+      const ids = [...new Set([...entries.filter(item => item.payment_method && item.period >= shiftPeriod(period, -3)),
+        ...previousPlans.values()].map(item => item.id))]
       const payments = ids.length ? await supabase.from('payroll_payments').select('payroll_id,' + PAYROLL_PAYMENT_FIELDS)
         .in('payroll_id', ids).order('id', { ascending: false }).abortSignal(controller.signal) : { data: [], error: null }
       if (controller.signal.aborted) return
       if (payments.error) { setError(payments.error.message); return }
-      next.sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+      next.sort((a, b) => {
+        const order = payrollOrder(a)
+        return order - payrollOrder(b)
+          || (order > 0 ? a.department.localeCompare(b.department, 'tr') : 0)
+          || a.name.localeCompare(b.name, 'tr')
+      })
       setError('')
       const defaultOfficial = Number(settings.data?.official_amount ?? 0)
       const defaultSgk = Number(settings.data?.sgk_cost ?? 0)
@@ -150,7 +216,7 @@ export function PayrollMonthGrid() {
   function setCell(row: Row, key: keyof Draft, value: string) {
     setMessage('')
     setDrafts(current => {
-      const next = { ...(current[row.key] ?? initial(row, previousMonth, defaults)), [key]: value }
+      const next = { ...(current[row.key] ?? initial(row, previousMonth, suggestions)), [key]: value }
       if (key === 'insured' && value === 'false' && next.method === 'mixed') next.method = ''
       return { ...current, [row.key]: next }
     })
@@ -173,10 +239,11 @@ export function PayrollMonthGrid() {
     setBusy(false)
     if (result.error) { setError(result.error.message); return }
     setDefaults(current => ({ ...current, [key]: roundMoney(amount) }))
+    setApplied(current => ({ ...current, [key]: true }))
     setDrafts(current => {
       const next = { ...current }
       for (const row of rows ?? []) {
-        const draft = current[row.key] ?? initial(row, previousMonth, defaults)
+        const draft = current[row.key] ?? initial(row, previousMonth, suggestions)
         const component = official ? 'official' : 'sgk'
         const paid = loaded?.payments.some(item => item.payroll_id === row.current?.id && item.component === component)
         const field = official ? 'official' : 'sgk'
@@ -215,7 +282,7 @@ export function PayrollMonthGrid() {
     setMessage(tx(`${result.data} maaş planı kaydedildi.`, `${result.data} payroll plans saved.`))
   }
 
-  const proposals = visible.filter(row => !row.current && !drafts[row.key] && calculate(initial(row, previousMonth, defaults)).valid)
+  const proposals = visible.filter(row => !row.current && !drafts[row.key] && calculate(initial(row, previousMonth, suggestions)).valid)
   const columnLabels = [
     `${tx('Maaş', 'Salary')} - ${monthLabel(period, lang)}`, 'SGK', tx('Kalanın ödeme şekli', 'Remaining payment method'), tx('Şirket Havale', 'Company transfer'),
     tx('Elden', 'Cash'), tx('SGK masrafı', 'Social security cost'), tx('Ödeme planı', 'Payment plan'),
@@ -224,7 +291,7 @@ export function PayrollMonthGrid() {
   return <>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <fieldset disabled={busy || changed.length > 0} className="disabled:opacity-50">
-        <PeriodPicker value={period} onChange={value => { setPeriod(value); setError(''); setMessage('') }} />
+        <PeriodPicker value={period} onChange={value => { setPeriod(value); setApplied({}); setError(''); setMessage('') }} />
       </fieldset>
       <input type="search" className={field} value={query} onChange={event => setQuery(event.target.value)}
         aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
@@ -244,7 +311,7 @@ export function PayrollMonthGrid() {
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {proposals.length > 0 && <Button variant="ghost" disabled={busy} onClick={() => setDrafts(current =>
-          ({ ...current, ...Object.fromEntries(proposals.map(row => [row.key, initial(row, previousMonth, defaults)])) }))}>
+          ({ ...current, ...Object.fromEntries(proposals.map(row => [row.key, initial(row, previousMonth, suggestions)])) }))}>
           {tx(`Görünen önerileri kullan (${proposals.length})`, `Use visible suggestions (${proposals.length})`)}
         </Button>}
         {changed.length > 0 && <Button variant="ghost" disabled={busy}
@@ -272,7 +339,7 @@ export function PayrollMonthGrid() {
             {columnLabels.map(label => <th key={label} className={label === 'SGK' ? 'px-3 py-2.5 text-center text-xs' : th}>{label}</th>)}
           </THead>
           <tbody>{visible.map(row => {
-            const draft = drafts[row.key] ?? initial(row, previousMonth, defaults)
+            const draft = drafts[row.key] ?? initial(row, previousMonth, suggestions)
             const current = row.current
             const computed = calculate(draft)
             const insured = draft.insured === 'true'
@@ -282,7 +349,11 @@ export function PayrollMonthGrid() {
             const paidRow = !!current && fullyPaid(current, payments)
             return <tr key={row.key} className={`border-t border-hairline ${drafts[row.key] ? 'bg-brand-soft/50' : paidRow ? 'bg-emerald-50/60' : ''}`}>
               <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : paidRow ? 'bg-emerald-50' : 'bg-white'}`}>
-                <button type="button" className="text-left hover:text-brand hover:underline" onClick={() => setEmployee(row)}>{row.name}</button>
+                <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
+                  target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
+                  <span title={row.department || undefined}>{row.name}</span>
+                  <SalaryHistoryLine records={current ? [current, ...row.history] : row.history} currency={draft.currency} period={period} />
+                </Link>
                 {!current && draft.amount && <p className="text-[11px] text-gray-600">{tx('Geçen ayın önerisi', 'Prior month suggestion')}</p>}
               </td>
               {months.map(month => {
@@ -302,7 +373,7 @@ export function PayrollMonthGrid() {
               </div></td>
               <td className="px-2 py-1 text-center"><input type="checkbox" className="size-3.5 accent-brand" checked={insured} disabled={busy}
                 aria-label={`${row.name} · SGK`} onChange={event => setCell(row, 'insured', String(event.target.checked))} /></td>
-              <td className="px-2 py-1"><select className={`${cell} max-w-28`} value={draft.method} disabled={busy} aria-label={`${row.name} · ${tx('Ödeme şekli', 'Payment method')}`}
+              <td className="px-2 py-1"><select className={`${cell} w-28`} value={draft.method} disabled={busy} aria-label={`${row.name} · ${tx('Ödeme şekli', 'Payment method')}`}
                 onChange={event => setCell(row, 'method', event.target.value)}>
                 <option value="">—</option><option value="transfer">{tx('Havale', 'Transfer')}</option>
                 <option value="cash">{tx('Elden', 'Cash')}</option>{insured && <option value="mixed">{tx('Havale + Elden', 'Transfer + Cash')}</option>}
@@ -330,19 +401,19 @@ export function PayrollMonthGrid() {
                   const last = payments.find(item => item.component === component)
                   const prior = row.preference
                   const previousAccount = loaded?.payments.find(item => item.payroll_id === prior?.id && item.component === component)?.expense.account_id
-                  return <div key={component} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
-                    <span>{tx(tr, en)}</span>
-                    {remaining > 0 ? <button type="button" className="hover:opacity-75"
+                  return <div key={component} className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 py-0.5">
+                    <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+                    {remaining > 0 ? <button type="button" className="justify-self-start hover:opacity-75"
                       onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
                       <Badge tone="red">{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {money(remaining, current.currency)}</Badge>
-                    </button> : last && <button type="button" className="hover:opacity-75"
+                    </button> : last && <button type="button" className="justify-self-start hover:opacity-75"
                       title={tx('Ödemeyi geri al', 'Reverse payment')}
                       onClick={() => setConfirm({ row: current, reverse: { component, latest: last.id } })}>
                       <Badge tone="green">{tx('Ödendi', 'Paid')}</Badge>
                     </button>}
-                    {last && remaining > 0 && <button type="button" className="text-gray-600 hover:underline"
+                    {last && remaining > 0 && <button type="button" className="col-start-2 justify-self-start text-gray-600 hover:underline"
                       onClick={() => setConfirm({ row: current, reverse: { component, latest: last.id } })}>{tx('Geri al', 'Undo')}</button>}
-                    {last?.expense.account?.name && <span className="text-gray-600 text-[10px]">{last.expense.account.name}</span>}
+                    {last?.expense.account?.name && <span className="col-start-2 text-[10px] text-gray-600">{last.expense.account.name}</span>}
                   </div>
                 })}
               </td>
@@ -350,7 +421,6 @@ export function PayrollMonthGrid() {
           })}</tbody>
         </table>}
     </Card>
-    {employee && <PayrollEmployeeCard name={employee.name} member={employee.member} onClose={() => setEmployee(null)} />}
     {payment && <PayrollPaymentDialog {...payment} canSeeCash={me?.role === 'admin'} onClose={() => setPayment(null)}
       onSaved={() => { setPayment(null); refresh(); setMessage(tx('Ödeme kaydedildi.', 'Payment recorded.')) }} />}
     {confirm && <Modal title={confirm.reverse ? tx('Ödemeyi geri al', 'Reverse payment') : tx('Maaş planını sil', 'Delete salary plan')}

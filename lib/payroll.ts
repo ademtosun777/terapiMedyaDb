@@ -1,5 +1,11 @@
 export const payrollCurrencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
 export const cashPayrollCurrencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED']
+export const payrollPaymentColors = {
+  cash: { tint: '#fff1e7', badge: 'bg-[#fff1e7] text-[#854823]' },
+  transfer: { tint: '#eef3fb', badge: 'bg-[#eef3fb] text-[#3e597e]' },
+  official: { tint: '#eef3fb', badge: 'bg-[#eef3fb] text-[#3e597e]' },
+  sgk: { tint: '#f3eef9', badge: 'bg-[#f3eef9] text-[#644982]' },
+}
 export const payrollComponents = [
   ['official', 'Şirket Havale', 'Company transfer'],
   ['transfer', 'Kalan havale', 'Remaining transfer'],
@@ -14,6 +20,7 @@ export type Payroll = {
   cash_amount: number | null; bonus_amount: number | null; payment_method: 'cash' | 'transfer' | 'mixed' | null
   official_amount: number; sgk_cost: number
   source_year: number | null
+  position: string | null
 }
 export type PayrollPayment = {
   id: number; component: Component; credited: number; settlement_delta: number
@@ -35,4 +42,15 @@ export function payrollTarget(row: Payroll, component: Component) {
 export function payrollRemaining(row: Payroll, component: Component, payments: PayrollPayment[]) {
   return Math.max(0, roundMoney(payrollTarget(row, component) - payments.reduce((sum, p) =>
     sum + (p.component === component ? Number(p.credited) + Number(p.settlement_delta ?? 0) : 0), 0)))
+}
+export const PAYROLL_HISTORY_START = '2022-06-01'
+
+export function payrollChartPoints(start: string, end: string, amounts: ReadonlyMap<string, number>) {
+  const points: { period: string; value: number | null }[] = []
+  const date = new Date(`${start}T00:00:00Z`)
+  for (let period = start; period <= end; period = date.toISOString().slice(0, 10)) {
+    points.push({ period, value: amounts.get(period) ?? null })
+    date.setUTCMonth(date.getUTCMonth() + 1)
+  }
+  return points
 }
