@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown, ListChecks, Settings, Wallet } from 'lucide-react'
+import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -13,30 +13,41 @@ type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboar
 
 // Menu groups and per-page pastel tints, same pattern as Bondlio.
 const MENU: { title: [string, string]; items: Item[] }[] = [
-  { title: ['Çalışma', 'Work'], items: [
-    { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
-  ] },
-  { title: ['Kişiler', 'People'], items: [
-    { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/yetkililer', label: ['Yetkililer', 'Contacts'], icon: UserRound, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
-  ] },
-  { title: ['Para', 'Money'], items: [
-    { href: '/siparisler', label: ['Siparişler', 'Orders'], icon: ClipboardList, tint: TINT.orders, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/tahsilatlar', label: ['Tahsilatlar', 'Payments'], icon: Wallet, tint: TINT.payments, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/giderler', label: ['Giderler', 'Expenses'], icon: TrendingDown, tint: TINT.expenses, roles: ['admin', 'muhasebe', 'user'] },
-    { href: '/maaslar', label: ['Maaşlar', 'Payroll'], icon: ClipboardList, tint: TINT.team, roles: ['admin', 'muhasebe'] },
-    { href: '/hesaplar', label: ['Kasa & Hesaplar', 'Cash & Accounts'], icon: Landmark, tint: TINT.accounts, roles: ['admin', 'user'] },
-  ] },
-  { title: ['Otomasyon', 'Automation'], items: [
-    { href: '/reklam', label: ['Reklam Yönetim', 'Ad Management'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
-    { href: '/reklam-gecmisi', label: ['Reklam Bütçeleri', 'Ad Budgets'], icon: ClipboardList, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
-    { href: '/borclandir', label: ['Aylık Borçlandır', 'Monthly Billing'], icon: ReceiptText, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
-  ] },
-  { title: ['Ayarlar', 'Settings'], items: [
-    { href: '/ekip', label: ['Terapi Team', 'Terapi Team'], icon: UsersRound, tint: TINT.team, roles: ['admin'] },
-    { href: '/kullanicilar', label: ['Roller', 'Roles'], icon: ListChecks, tint: TINT.users, roles: ['admin'] },
-    { href: '/tanimlar', label: ['Admin', 'Admin'], icon: Settings, tint: TINT.definitions, roles: ['admin'] },
-  ] },
+  {
+    title: ['Çalışma', 'Work'], items: [
+      { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
+    ]
+  },
+  {
+    title: ['Kişiler', 'People'], items: [
+      { href: '/musteriler', label: ['Müşteriler', 'Customers'], icon: Building2, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
+      { href: '/yetkililer', label: ['Firma Yetkilileri', 'Contacts'], icon: UserRound, tint: TINT.customers, roles: ['admin', 'muhasebe', 'user'] },
+    ]
+  },
+  {
+    title: ['Para', 'Money'], items: [
+      { href: '/siparisler', label: ['Siparişler', 'Orders'], icon: ClipboardList, tint: TINT.orders, roles: ['admin', 'muhasebe', 'user'] },
+      { href: '/tahsilatlar', label: ['Tahsilatlar', 'Payments'], icon: Wallet, tint: TINT.payments, roles: ['admin', 'muhasebe', 'user'] },
+      { href: '/giderler', label: ['Giderler', 'Expenses'], icon: TrendingDown, tint: TINT.expenses, roles: ['admin', 'muhasebe', 'user'] },
+
+      { href: '/hesaplar', label: ['Kasa & Hesaplar', 'Cash & Accounts'], icon: Landmark, tint: TINT.accounts, roles: ['admin', 'user'] },
+    ]
+  },
+  {
+    title: ['Otomasyon', 'Automation'], items: [
+      { href: '/reklam', label: ['Reklam Yönetim', 'Ad Management'], icon: Megaphone, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+      { href: '/reklam-gecmisi', label: ['Reklam Bütçeleri', 'Ad Budgets'], icon: List, tint: TINT.ads, roles: ['admin', 'muhasebe', 'reklamci', 'user'] },
+      { href: '/borclandir', label: ['Aylık Borçlandır', 'Monthly Billing'], icon: Handshake, tint: TINT.billing, roles: ['admin', 'muhasebe'] },
+      { href: '/maaslar', label: ['Maaşlar', 'Payroll'], icon: Nfc, tint: TINT.team, roles: ['admin', 'muhasebe'] },
+    ]
+  },
+  {
+    title: ['Ayarlar', 'Settings'], items: [
+      { href: '/ekip', label: ['Terapi Team', 'Terapi Team'], icon: UsersRound, tint: TINT.team, roles: ['admin'] },
+      { href: '/kullanicilar', label: ['Roller', 'Roles'], icon: ListChecks, tint: TINT.users, roles: ['admin'] },
+      { href: '/tanimlar', label: ['Admin', 'Admin'], icon: Settings, tint: TINT.definitions, roles: ['admin'] },
+    ]
+  },
 ]
 const ALL = MENU.flatMap(g => g.items)
 
