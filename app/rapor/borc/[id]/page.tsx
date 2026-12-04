@@ -67,6 +67,11 @@ export default function DebtStatement() {
   const today = new Date().toLocaleDateString('sv-SE')
   const c = data?.company
   const open = data?.totals.filter(t => Number(t.remaining ?? 0) > 0.05) ?? []
+  const statementEntityIds = new Set(data?.orders.map(order => order.entity_id) ?? [])
+  const issuer = (statementEntityIds.size === 1
+    ? data?.entities.find(entity => statementEntityIds.has(entity.id))
+    : undefined) ?? data?.entities.find(entity => entity.name === 'Terapi Medya')
+  const issuerName = issuer?.legal_name?.trim() || issuer?.name || 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'
   // The customer's own pay-in accounts (for the currencies on this statement + the default);
   // without any, the company's general bank details.
   const curs = new Set(data?.totals.map(t => t.currency) ?? [])
@@ -123,7 +128,7 @@ export default function DebtStatement() {
           {/* Header */}
           <div className="flex items-start gap-6">
             <div className="flex-1">
-              <p className="text-xs" style={{ color: '#8A8A8A' }}>{banks[0]?.legal_name ?? 'TRP Medya Web Yazılım Bilgisayar Reklamcılık Ltd. Şti.'}</p>
+              <p className="text-xs" style={{ color: '#8A8A8A' }}>{issuerName}</p>
               <h1 className="text-3xl font-bold mt-1 leading-tight">
                 <span style={{ color: ORANGE }}>{tx('Bakiye Kartı', 'Balance Statement')}</span>{' '}
                 <span style={{ color: '#9A9A9A' }} className="font-semibold">{tx('Hesap Dökümü', 'Account Details')}</span>
