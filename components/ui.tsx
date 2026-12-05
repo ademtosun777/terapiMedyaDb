@@ -116,7 +116,12 @@ export function PeriodPicker({ value, onChange, firstYear }: { value: string; on
     const earliest = Math.min(firstYear, Number(year))
     const latest = Math.max(Number(currentMonth.slice(0, 4)) + 1, Number(year))
     const formatter = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', timeZone: 'UTC' })
+    const arrowStyle = 'grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] focus-visible:outline-2 focus-visible:outline-brand'
     return <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-white p-1 text-sm">
+      <button type="button" aria-label={tx('Önceki ay', 'Previous month')} title={tx('Önceki ay', 'Previous month')}
+        className={arrowStyle} onClick={() => onChange(shiftPeriod(value, -1))}>
+        <ChevronLeft size={16} aria-hidden="true" />
+      </button>
       <select aria-label={tx('Ay', 'Month')} value={month} className="rounded-md bg-white px-2 py-1.5"
         onChange={event => onChange(`${year}-${event.target.value}-01`)}>
         {Array.from({ length: 12 }, (_, index) => {
@@ -129,6 +134,10 @@ export function PeriodPicker({ value, onChange, firstYear }: { value: string; on
         {Array.from({ length: latest - earliest + 1 }, (_, index) => latest - index).map(item =>
           <option key={item} value={item}>{item}</option>)}
       </select>
+      <button type="button" aria-label={tx('Sonraki ay', 'Next month')} title={tx('Sonraki ay', 'Next month')}
+        className={arrowStyle} onClick={() => onChange(shiftPeriod(value, 1))}>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
       <button type="button" aria-pressed={value === currentPeriod} className="rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-[#854823] hover:bg-[#fae2d4]"
         onClick={() => { if (value !== currentPeriod) onChange(currentPeriod) }}>{tx('Bu Ay', 'This Month')}</button>
     </div>
