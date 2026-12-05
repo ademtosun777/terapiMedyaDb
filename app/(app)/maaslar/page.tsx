@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Pencil, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
 import { PayrollMonthGrid } from '@/components/PayrollMonthGrid'
 import { PayrollStatements } from '@/components/PayrollStatements'
@@ -117,12 +117,24 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
     : !year || year === '2022' ? PAYROLL_HISTORY_START : `${year}-01-01`
   const chartEnd = year && month ? chartStart : year && year !== String(yearNow)
     ? `${year}-12-01` : [periodOf(), ...monthly.keys()].sort().at(-1) ?? periodOf()
+  function changeYear(value: string) {
+    setRows(null); setError(''); setYear(value); setMonth('')
+  }
 
   return <>
     <div className="mb-3 flex flex-wrap gap-2">
-      <select className={field} value={year} aria-label={tx('Yıl', 'Year')} onChange={event => {
-        setRows(null); setError(''); setYear(event.target.value); setMonth('')
-      }}>{!matrix && <option value="">{tx('Tüm Zamanlar', 'All Time')}</option>}{years.map(value => <option key={value}>{value}</option>)}</select>
+      <div className="flex items-center gap-1">
+        {matrix && <button type="button" disabled={Number(year) <= 2022} aria-label={tx('Önceki yıl', 'Previous year')}
+          className="grid size-8 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] disabled:opacity-40"
+          onClick={() => changeYear(String(Number(year) - 1))}><ChevronLeft size={16} aria-hidden="true" /></button>}
+        <select className={field} value={year} aria-label={tx('Yıl', 'Year')} onChange={event => changeYear(event.target.value)}>
+          {!matrix && <option value="">{tx('Tüm Zamanlar', 'All Time')}</option>}
+          {years.map(value => <option key={value}>{value}</option>)}
+        </select>
+        {matrix && <button type="button" disabled={Number(year) >= yearNow} aria-label={tx('Sonraki yıl', 'Next year')}
+          className="grid size-8 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] disabled:opacity-40"
+          onClick={() => changeYear(String(Number(year) + 1))}><ChevronRight size={16} aria-hidden="true" /></button>}
+      </div>
       {!matrix && year && <select className={field} value={month} aria-label={tx('Ay', 'Month')} onChange={event => setMonth(event.target.value)}>
         <option value="">{tx('Tüm aylar', 'All months')}</option>
         {Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0')).filter(value => year !== '2022' || value >= '06').map(value =>
@@ -214,15 +226,17 @@ function PayrollMatrix({ rows, year, displayName, query }: {
   }
   if (!people.size) return <Card><Empty>{tx('Bu filtreye uygun maaş kaydı yok.', 'No payroll records match these filters.')}</Empty></Card>
 
-  return <Card className="overflow-x-auto">
-    <table className="w-full text-xs">
+  return <Card className="min-w-0 max-w-full">
+    <div role="region" aria-label={tx('Maaş Matrisi', 'Payroll Matrix')} tabIndex={0}
+      className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-2xl focus-visible:outline-2 focus-visible:outline-brand">
+    <table className="w-max min-w-full text-xs">
       <THead tint={TINT.team}>
         <SortTh k="name" sort={sort} onSort={toggle} className="sticky left-0 z-10 min-w-40 bg-[#fdf1ec] px-3 py-2 text-left">{tx('Personel', 'Employee')}</SortTh>
         {months.map(({ period }) => <th key={period} className="min-w-32 whitespace-nowrap px-3 py-2 text-right">{monthLabel(period, lang)}</th>)}
       </THead>
       <PagedRows columns={months.length + 1} key={JSON.stringify([year, query, sort])}
         rows={sortRows([...people.values()], sort, person => person.name)} render={person => <tr key={person.id} className="border-t border-hairline align-top">
-          <th scope="row" className="sticky left-0 bg-white px-3 py-2 text-left font-medium">{person.name}</th>
+          <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2 text-left font-medium">{person.name}</th>
           {months.map(({ period }) => <td key={period} className="border-l border-hairline px-3 py-2 text-right tabular">
             {person.periods.get(period)?.map(record => <div key={record.id} className="whitespace-nowrap [&+&]:mt-2">
               <p className="font-medium">{payrollMoney(record.amount, record.currency)}</p>
@@ -232,6 +246,7 @@ function PayrollMatrix({ rows, year, displayName, query }: {
           </td>)}
         </tr>} />
     </table>
+    </div>
   </Card>
 }
 
