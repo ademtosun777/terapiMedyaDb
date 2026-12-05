@@ -109,31 +109,36 @@ export function Button({ variant = 'primary', className = '', ...p }: BtnProps) 
 
 export function PeriodPicker({ value, onChange, firstYear }: { value: string; onChange: (p: string) => void; firstYear?: number }) {
   const { lang, tx } = useLang()
-  const [year, month] = value.split('-')
-  const selectedYear = Number(year)
-  const earliest = Math.min(firstYear ?? selectedYear, selectedYear)
-  const latest = Math.max(Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 4)) + 1, selectedYear)
-  const monthFormatter = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', timeZone: 'UTC' })
+  if (firstYear !== undefined) {
+    const [year, month] = value.split('-')
+    const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)
+    const currentPeriod = `${currentMonth}-01`
+    const earliest = Math.min(firstYear, Number(year))
+    const latest = Math.max(Number(currentMonth.slice(0, 4)) + 1, Number(year))
+    const formatter = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', timeZone: 'UTC' })
+    return <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-white p-1 text-sm">
+      <select aria-label={tx('Ay', 'Month')} value={month} className="rounded-md bg-white px-2 py-1.5"
+        onChange={event => onChange(`${year}-${event.target.value}-01`)}>
+        {Array.from({ length: 12 }, (_, index) => {
+          const code = String(index + 1).padStart(2, '0')
+          return <option key={code} value={code}>{formatter.format(new Date(Date.UTC(2020, index, 1)))}</option>
+        })}
+      </select>
+      <select aria-label={tx('Yıl', 'Year')} value={year} className="rounded-md border-l border-line bg-white px-2 py-1.5 tabular"
+        onChange={event => onChange(`${event.target.value}-${month}-01`)}>
+        {Array.from({ length: latest - earliest + 1 }, (_, index) => latest - index).map(item =>
+          <option key={item} value={item}>{item}</option>)}
+      </select>
+      <button type="button" aria-pressed={value === currentPeriod} className="rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-[#854823] hover:bg-[#fae2d4]"
+        onClick={() => { if (value !== currentPeriod) onChange(currentPeriod) }}>{tx('Bu Ay', 'This Month')}</button>
+    </div>
+  }
   return (
     <div className="flex items-center bg-white border border-line rounded-xl">
       <button aria-label={tx('Önceki ay', 'Previous month')} className="p-2 hover:bg-bg rounded-l-xl" onClick={() => onChange(shiftPeriod(value, -1))}>
         <ChevronLeft size={16} />
       </button>
-      {firstYear === undefined ? <span className="px-2 text-sm font-semibold min-w-28 text-center">{monthLabel(value, lang)}</span> :
-        <div className="flex items-center gap-1 px-1 text-sm">
-          <select aria-label={tx('Ay', 'Month')} value={month} className="rounded-md bg-white px-1 py-1"
-            onChange={event => onChange(`${year}-${event.target.value}-01`)}>
-            {Array.from({ length: 12 }, (_, index) => {
-              const code = String(index + 1).padStart(2, '0')
-              return <option key={code} value={code}>{monthFormatter.format(new Date(Date.UTC(2020, index, 1)))}</option>
-            })}
-          </select>
-          <select aria-label={tx('Yıl', 'Year')} value={year} className="rounded-md bg-white px-1 py-1 tabular"
-            onChange={event => onChange(`${event.target.value}-${month}-01`)}>
-            {Array.from({ length: latest - earliest + 1 }, (_, index) => latest - index).map(item =>
-              <option key={item} value={item}>{item}</option>)}
-          </select>
-        </div>}
+      <span className="px-2 text-sm font-semibold min-w-28 text-center">{monthLabel(value, lang)}</span>
       <button aria-label={tx('Sonraki ay', 'Next month')} className="p-2 hover:bg-bg rounded-r-xl" onClick={() => onChange(shiftPeriod(value, 1))}>
         <ChevronRight size={16} />
       </button>
