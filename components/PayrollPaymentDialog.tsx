@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import { Button, Modal, Notice, field } from '@/components/ui'
-import { money, num, parseAmount } from '@/lib/format'
+import { payrollMoney, num, parseAmount } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { cashPayrollCurrencies, payrollCurrencies, payrollPaymentColors, roundMoney, type Component, type Payroll } from '@/lib/payroll'
 import { suggestPayrollCash } from '@/lib/payroll-cash'
@@ -12,7 +12,6 @@ import { createClient } from '@/lib/supabase/client'
 type Account = { id: number; name: string; kind: string; entities: { name: string } }
 type Rate = { currency: string; rate_try: number; rate_date: string }
 type Count = { currency: string; counted_on: string; cash_count_lines: { denomination: number; pieces: number }[] }
-type Balance = { id: number; currency: string; balance: number }
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
 
 export function PayrollPaymentDialog({ row, component, label, remaining, previousAccount, canSeeCash, onClose, onSaved }: {
@@ -23,13 +22,13 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
   const supabase = useMemo(() => createClient(), [])
   const cash = component === 'cash'
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [defaults, setDefaults] = useState<{ transfer_account_id: number | null; cash_account_id: number | null } | null>(null)
   const [account, setAccount] = useState('')
   const [date, setDate] = useState(today)
   const [parts, setParts] = useState<Record<string, string>>(() => cash ? {} : { [row.currency]: num(remaining) })
   const [transferCurrency, setTransferCurrency] = useState(row.currency)
   const [rates, setRates] = useState<{ date: string; rows: Rate[] } | null>(null)
-  const [cashCounts, setCashCounts] = useState<{ accountId: number; date: string; rows: Count[] } | null>(null)
-  const [balances, setBalances] = useState<Balance[]>([])
+  const [cashSnapshot, setCashSnapshot] = useState<{ accountId: number; date: string; rows: Count[]; balances: Map<string, number>; failed: boolean } | null>(null)
   const [suggestion, setSuggestion] = useState<ReturnType<typeof suggestPayrollCash> | undefined>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -39,9 +38,11 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
   const options = accounts.filter(a => cash ? a.kind === 'cash'
     : component === 'transfer' ? a.kind !== 'cash'
     : a.kind === 'bank' && a.entities.name === 'Terapi Medya')
-  const selected = account || (options.find(a => a.id === previousAccount)?.id ?? (options.length === 1 ? options[0].id : ''))
+  const defaultAccount = options.find(option => option.id === (cash ? defaults?.cash_account_id : defaults?.transfer_account_id))
+  const selected = account || (defaultAccount?.id ?? options.find(option => option.id === previousAccount)?.id
+    ?? (options.length === 1 ? options[0].id : ''))
   const accountId = Number(selected)
-  const counts = cashCounts && cashCounts.accountId === accountId && cashCounts.date === date ? cashCounts.rows : []
+  const snapshot = cashSnapshot?.accountId === accountId && cashSnapshot.date === date ? cashSnapshot : null
 
   useEffect(() => {
     let live = true
@@ -50,24 +51,36 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
       if (result.error) setError(result.error.message)
       else setAccounts(result.data as unknown as Account[])
     })
-    if (cash && canSeeCash) {
-      supabase.rpc('account_balances').then(balances => {
-        if (!live) return
-        if (balances.data) setBalances(balances.data as Balance[])
-      })
-    }
+    supabase.from('payroll_settings').select('transfer_account_id,cash_account_id').eq('id', 1).single().then(result => {
+      if (live && result.data) setDefaults(result.data)
+    })
     return () => { live = false }
-  }, [canSeeCash, cash, supabase])
+  }, [supabase])
 
   useEffect(() => {
     if (!cash || !canSeeCash || !accountId || !date) return
     const controller = new AbortController()
-    supabase.from('cash_counts').select('currency,counted_on,cash_count_lines(denomination,pieces)')
-      .eq('account_id', accountId).lte('counted_on', date)
-      .order('counted_on', { ascending: false }).order('id', { ascending: false })
-      .abortSignal(controller.signal).then(result => {
-        if (!controller.signal.aborted && result.data) setCashCounts({ accountId, date, rows: result.data as Count[] })
+    const { signal } = controller
+    const latestCounts = cashPayrollCurrencies.map(currency =>
+      supabase.from('cash_counts').select('currency,counted_on,cash_count_lines(denomination,pieces)')
+        .eq('account_id', accountId).eq('currency', currency).lte('counted_on', date)
+        .order('counted_on', { ascending: false }).order('id', { ascending: false })
+        .limit(1).abortSignal(signal).maybeSingle())
+    const statements = cashPayrollCurrencies.map(currency =>
+      supabase.rpc('account_statement', { p_account: accountId, p_currency: currency, p_from: null, p_to: date })
+        .limit(1).abortSignal(signal).maybeSingle<{ balance: number }>())
+    const openings = supabase.from('account_openings').select('currency,amount')
+      .eq('account_id', accountId).lte('opening_date', date).abortSignal(signal)
+    Promise.all([Promise.all(latestCounts), Promise.all(statements), openings]).then(([counts, balances, opening]) => {
+      if (signal.aborted) return
+      const openingByCurrency = new Map(opening.data?.map(item => [item.currency, Number(item.amount)]))
+      setCashSnapshot({
+        accountId, date, rows: counts.flatMap(result => result.data ? [result.data as Count] : []),
+        balances: new Map(cashPayrollCurrencies.map((currency, index) =>
+          [currency, Number(balances[index].data?.balance ?? openingByCurrency.get(currency) ?? 0)])),
+        failed: !!opening.error || [...counts, ...balances].some(result => !!result.error),
       })
+    })
     return () => controller.abort()
   }, [accountId, canSeeCash, cash, date, supabase])
 
@@ -84,18 +97,36 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
   }, [date, supabase])
 
   const rate = (code: string) => code === 'TRY' ? 1 : Number(rates?.date === date ? rates.rows.find(item => item.currency === code)?.rate_try : undefined)
+  const tryEquivalent = (currency: string) => {
+    if (currency === 'TRY' || !parts[currency]?.trim()) return null
+    const amount = parseAmount(parts[currency])
+    const exchange = rate(currency)
+    return amount !== null && Number.isFinite(amount) && amount >= 0 && exchange > 0
+      ? payrollMoney(roundMoney(amount * exchange), 'TRY') : null
+  }
+  const equivalentLabel = (currency: string) => {
+    const amount = tryEquivalent(currency)
+    return amount && <span className="tabular text-[#3e597e]">{amount}</span>
+  }
   const baseRate = rate(row.currency)
   const lines = codes.flatMap(currency => parts[currency]?.trim() ? [{ currency, amount: parseAmount(parts[currency]) }] : [])
   const total = roundMoney(lines.reduce((sum, line) => sum + roundMoney(Number(line.amount) * rate(line.currency) / baseRate), 0))
   const difference = roundMoney(remaining - total)
   const canRound = cash && row.currency === 'TRY' && total > 0 && Math.abs(difference) > 0 && Math.abs(difference) <= 100
+  const remainingAfterPayment = canRound && acceptDifference ? 0 : Math.max(0, difference)
   const valid = !!date && date <= today() && !!selected && lines.length > 0 && lines.every(line => line.amount != null
     && Number.isFinite(line.amount) && line.amount > 0 && roundMoney(line.amount) === line.amount)
     && Number.isFinite(total) && total > 0 && (total <= remaining || (canRound && acceptDifference))
   const cashInventory = cashPayrollCurrencies.map(currency => ({
-    currency, count: counts.find(row => row.currency === currency),
-    balance: Number(balances.find(row => row.id === accountId && row.currency === currency)?.balance ?? 0),
+    currency, count: snapshot?.rows.find(row => row.currency === currency),
+    balance: snapshot?.balances.get(currency) ?? 0,
   }))
+  const suggestionUnavailable = !accountId ? tx('Önce bir kasa seçin.', 'Choose a cash account first.')
+    : !date || date > today() ? tx('Geçerli bir ödeme tarihi seçin.', 'Choose a valid payment date.')
+      : !snapshot ? tx('Kasa bilgisi yükleniyor…', 'Loading cash account…')
+        : snapshot.failed ? tx('Kasa bilgisi alınamadı.', 'Could not load cash account data.')
+          : !snapshot.rows.length ? tx('Bu tarihte veya öncesinde kasa sayımı yok.', 'There is no cash count on or before this date.')
+            : rates?.date !== date || !(baseRate > 0) ? tx('Ödeme kuru yükleniyor veya bulunamadı.', 'The exchange rate is loading or unavailable.') : null
 
   function proposeCash() {
     const tryAmount = parts.TRY?.trim() ? parseAmount(parts.TRY) : 0
@@ -111,7 +142,7 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
         currency, balance, rate: rate(currency) / baseRate,
         notes: count.cash_count_lines.map(note => ({ denomination: Number(note.denomination), pieces: Number(note.pieces) })),
       }]), tolerance)
-    setParts({ TRY: parts.TRY ?? '', ...Object.fromEntries((proposed ?? []).map(item => [item.currency, num(item.amount)])) })
+    setParts({ TRY: parts.TRY ?? '', ...Object.fromEntries((proposed ?? []).map(item => [item.currency, num(item.amount).replace(/,00$/, '')])) })
     setSuggestion(proposed)
     setAcceptDifference(false)
   }
@@ -132,6 +163,11 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
       if (result.error) { setError(result.error.message); return }
       onSaved()
     }}>
+      <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl tabular sm:grid-cols-3 ${payrollPaymentColors[component].badge}`}>
+        <div className="px-3 py-2.5"><dt className="text-xs">{tx('Ödenecek Tutar', 'Amount due')}</dt><dd className="mt-0.5 text-lg font-extrabold text-ink sm:text-xl">{payrollMoney(remaining, row.currency)}</dd></div>
+        <div className="border-l border-line px-3 py-2.5"><dt className="text-xs">{tx('Ödeme Toplamı', 'Payment total')}</dt><dd className="mt-0.5 text-lg font-extrabold text-ink sm:text-xl">{Number.isFinite(total) ? payrollMoney(total, row.currency) : '—'}</dd></div>
+        <div className="col-span-2 bg-[#efda91] px-3 py-2.5 text-[#483716] sm:col-span-1"><dt className="text-xs">{tx('Kalan Tutar', 'Remaining balance')}</dt><dd className="mt-0.5 text-lg font-extrabold sm:text-xl">{Number.isFinite(remainingAfterPayment) ? payrollMoney(remainingAfterPayment, row.currency) : '—'}</dd></div>
+      </dl>
       <div className="grid items-end gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm">{tx('Ödeme hesabı', 'Payment account')}
           <select className={`${field} min-w-0`} value={selected} disabled={busy} onChange={event => {
@@ -155,7 +191,8 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
           }} />
         </label>
         {!cash && <>
-          <label className="grid gap-1 text-sm">{tx('Ödeme tutarı', 'Payment amount')}
+          <label className="grid gap-1 text-sm">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2">{tx('Ödeme tutarı', 'Payment amount')}{equivalentLabel(transferCurrency)}</span>
             <input className={`${field} min-w-0 text-right tabular`} inputMode="decimal"
               value={parts[transferCurrency] ?? ''} disabled={busy}
               onChange={event => setParts(current => ({ ...current, [transferCurrency]: event.target.value }))} />
@@ -172,52 +209,51 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
       <h3 className={`inline-flex rounded-md px-2 py-1 text-xs ${payrollPaymentColors[component].badge}`}>{tx('Ödeme tutarı', 'Payment amount')}</h3>
       <div className="grid grid-cols-2 gap-2">
         {codes.map(currency => <label key={currency} className="grid gap-1 text-xs">
-          {currency}
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2">{currency}{equivalentLabel(currency)}</span>
           <input className={`${field} min-w-0 w-full text-right tabular ${currency === 'TRY' ? 'border-[#e9bba0] bg-[#fff1e7]' : ''}`} inputMode="decimal" value={parts[currency] ?? ''} disabled={busy}
             onChange={event => { setParts(current => ({ ...current, [currency]: event.target.value })); setSuggestion(undefined); setAcceptDifference(false) }} />
         </label>)}
       </div>
       </section>
       {showSuggestion && <section className="space-y-2 rounded-xl border border-[#f0d9ca] bg-[#fff8f3] p-3 text-xs">
-        <Button type="button" variant="ghost" className="!bg-[#fff1e7] !text-[#854823]" disabled={busy || !counts.length || date !== today() || !(baseRate > 0)} onClick={proposeCash}>
-          {tx('Döviz öner', 'Suggest foreign cash')}
+        <Button type="button" className="!bg-[#896313]" disabled={busy || !!suggestionUnavailable} onClick={proposeCash}>
+          {tx('Döviz Öner', 'Suggest foreign cash')}
         </Button>
+        {suggestionUnavailable && <p className="text-gray-600">{suggestionUnavailable}</p>}
         <div className="space-y-1 text-gray-600">
           {cashInventory.filter(row => row.count).map(({ currency, count, balance }) =>
-            <p key={currency} className="flex justify-between gap-2 tabular"><span>{tx('Sayım', 'Count')} {fmtDate(count?.counted_on, lang)}</span><span>{money(balance, currency)}</span></p>)}
+            <p key={currency} className="flex justify-between gap-2 tabular"><span>{tx('Sayım', 'Count')} {fmtDate(count?.counted_on, lang)}</span><span>{payrollMoney(balance, currency)}</span></p>)}
         </div>
-        <p className="text-gray-600">{tx('Vereceğiniz TL’yi girin. Sistem seçili kasanın son sayımındaki banknotlarla kalan tutarı tamamlamaya çalışır.', 'Enter the TRY you will pay. The system uses banknotes from the selected cash account’s latest count to cover the remainder.')}</p>
+        <p className="text-gray-600">{tx('Vereceğiniz TL’yi girin. Öneri, ödeme tarihindeki kuru, o günkü kasa bakiyesini ve o güne kadarki son sayımı kullanır.', 'Enter the TRY you will pay. The suggestion uses the exchange rate and cash balance on the payment date, plus the latest count up to that date.')}</p>
         {suggestion === null && <p className="text-red-700">{row.currency === 'TRY'
           ? tx('Bu kasada farkı 100 TL veya altına indirecek kombinasyon bulunamadı. TL tutarını değiştirin veya başka bir kasa seçin.', 'No combination in this cash account brings the difference within TRY 100. Adjust the TRY amount or choose another account.')
           : tx('Bu kasada kalan tutarı tam karşılayan banknot kombinasyonu bulunamadı.', 'No banknote combination in this cash account matches the remainder exactly.')}</p>}
         {suggestion && <div className="space-y-1 rounded-lg border border-line bg-white px-3 py-2 tabular">
           {suggestion.map(item => <div key={item.currency} className="grid grid-cols-[1fr_auto] gap-x-2">
-            <span>{money(item.amount, item.currency)}</span><span className="text-right">{money(item.equivalent, row.currency)}</span>
+            <span>{payrollMoney(item.amount, item.currency)}</span><span className="text-right">{payrollMoney(item.equivalent, row.currency)}</span>
             <span className="col-span-2 text-gray-600">{item.notes.map(([note, count]) => `${count} × ${note}`).join(' + ')}</span>
           </div>)}
           {!suggestion.length && <p>{tx('Girdiğiniz TL tutarı yeterli.', 'The TRY amount you entered is sufficient.')}</p>}
           <p className={difference === 0 ? 'text-emerald-800' : 'text-[#854823]'}>{difference === 0
             ? tx('Tutar tam karşılanıyor', 'Exact match')
-            : `${money(Math.abs(difference), row.currency)} ${difference > 0 ? tx('eksik', 'short') : tx('fazla', 'over')}`}</p>
+            : `${payrollMoney(Math.abs(difference), row.currency)} ${difference > 0 ? tx('eksik', 'short') : tx('fazla', 'over')}`}</p>
         </div>}
       </section>}
       </div>}
-      <dl className={`grid grid-cols-2 divide-x divide-line rounded-xl px-1 py-2 text-sm tabular ${payrollPaymentColors[component].badge}`}>
-        <div className="px-3"><dt className="text-xs">{tx('Kalan', 'Outstanding')}</dt><dd className="font-bold">{money(remaining, row.currency)}</dd></div>
-        <div className="px-3"><dt className="text-xs">{tx('Bu ödeme', 'This payment')}</dt><dd className="font-bold">{Number.isFinite(total) ? money(total, row.currency) : '—'}</dd></div>
-      </dl>
-      {rates?.date === date && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">{rates.rows.filter(item => new Set([row.currency, ...lines.map(line => line.currency)]).has(item.currency))
-        .map(item => <span key={item.currency}>1 {item.currency} = {money(item.rate_try, 'TRY')} ({fmtDate(item.rate_date, lang)})</span>)}</div>}
+      {rates?.date === date && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+        {rates.rows.filter(item => lines.some(line => line.currency === item.currency))
+          .map(item => <span key={item.currency}>1 {item.currency} = {payrollMoney(item.rate_try, 'TRY')} ({fmtDate(item.rate_date, lang)})</span>)}
+      </div>}
       {canRound && <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" className="accent-brand" checked={acceptDifference} onChange={event => setAcceptDifference(event.target.checked)} />
-        {tx(`Ödemeyi ${money(Math.abs(difference), 'TRY')} ${difference > 0 ? 'eksik' : 'fazla'} olarak kapat`,
-          `Close payment ${money(Math.abs(difference), 'TRY')} ${difference > 0 ? 'short' : 'over'}`)}
+        {tx(`Ödemeyi ${payrollMoney(Math.abs(difference), 'TRY')} ${difference > 0 ? 'eksik' : 'fazla'} olarak kapat`,
+          `Close payment ${payrollMoney(Math.abs(difference), 'TRY')} ${difference > 0 ? 'short' : 'over'}`)}
       </label>}
       {Number.isFinite(total) && total > remaining && !canRound && <Notice tone="red">{tx('Girilen toplam kalan borcu aşıyor.', 'The entered amount exceeds the outstanding balance.')}</Notice>}
       {error && <Notice tone="red">{error}</Notice>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
-        <Button type="submit" disabled={!valid || busy}>{busy ? tx('Kaydediliyor…', 'Saving…') : tx('Yapılan Ödemeyi Kaydet', 'Record Completed Payment')}</Button>
+        <Button type="submit" disabled={!valid || busy}>{busy ? tx('Kaydediliyor…', 'Saving…') : tx('Ödeme Yap', 'Make Payment')}</Button>
       </div>
     </form>
   </Modal>

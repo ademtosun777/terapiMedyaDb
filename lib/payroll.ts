@@ -21,6 +21,7 @@ export type Payroll = {
   official_amount: number; sgk_cost: number
   source_year: number | null
   position: string | null
+  notes: string | null
 }
 export type PayrollPayment = {
   id: number; component: Component; credited: number; settlement_delta: number
@@ -29,6 +30,10 @@ export type PayrollPayment = {
 
 export const PAYROLL_PAYMENT_FIELDS = 'id,component,credited,settlement_delta,expense:expenses!inner(expense_date,currency,amount,account_id,account:accounts(name))'
 export const roundMoney = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100
+
+export function isArchivedPayrollPaid(row: Payroll) {
+  return row.source_year != null && row.payment_method === null
+}
 
 export function payrollTarget(row: Payroll, component: Component) {
   switch (component) {

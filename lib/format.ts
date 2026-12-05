@@ -16,6 +16,10 @@ export function money(v: number | string | null | undefined, currency = 'TRY', d
   return (SYMBOL[currency] ?? currency + ' ') + (decimals ? nf : nf0).format(n)
 }
 
+export function payrollMoney(v: number | string | null | undefined, currency: string) {
+  return money(v, currency, currency === 'TRY' || !Number.isInteger(Number(v)))
+}
+
 export function num(v: number | string | null | undefined) {
   if (v === null || v === undefined || v === '') return '—'
   return nf.format(Number(v))

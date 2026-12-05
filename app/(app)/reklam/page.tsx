@@ -10,12 +10,17 @@ import { AdPricingEditor } from '@/components/AdPricingEditor'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Check, Lock, Loader2, Pencil, Plus, RefreshCw, Search } from 'lucide-react'
+import { Check, Lock, Loader2, Pencil, Plus, RefreshCw, Search, UserRound } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
-import { TINT, money, monthLabel, num, parseAmount, periodOf, shiftPeriod } from '@/lib/format'
+import { TINT, money, monthLabel, num, parseAmount, shiftPeriod } from '@/lib/format'
 import { Button, Card, Empty, Modal, Notice, PageHeader, PeriodPicker, field } from '@/components/ui'
+
+const managerIconColors = [
+  '#b65c32', '#426caa', '#7455a6', '#357a63', '#ae4b78', '#8c6b28',
+  '#26788c', '#9b504c', '#5965a8', '#65803f', '#955786', '#536e71',
+]
 
 type Sub = {
   id: number
@@ -107,7 +112,10 @@ function StaffAdSpendPanel() {
   const { lang, tx } = useLang()
 
   // Harcamalar ay bitince girilir: varsayılan dönem geçen ay.
-  const [period, setPeriod] = useState(periodOf(new Date(), -1))
+  const [period, setPeriod] = useState(() => {
+    const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)
+    return shiftPeriod(`${month}-01`, -1)
+  })
   const [subs, setSubs] = useState<Sub[]>([])
   const [spends, setSpends] = useState<Record<number, Spend>>({})
   const [drafts, setDrafts] = useState<Record<number, string>>({})
@@ -191,6 +199,9 @@ function StaffAdSpendPanel() {
 
   const adTypes = [...new Set(subs.map(s => s.services.name))].sort((a, b) => a.localeCompare(b, lang))
   const searchTerms = search.toLocaleLowerCase('tr').trim().split(/\s+/).filter(Boolean)
+  const managerIds = [...new Set(subs.flatMap(sub => sub.team_members && sub.responsible_id != null ? [sub.responsible_id] : []))]
+    .sort((a, b) => a - b)
+  const managerColors = new Map(managerIds.map((id, index) => [id, managerIconColors[index % managerIconColors.length]]))
   const visible = subs.filter(s =>
     searchTerms.every(term => `${s.companies.name} ${s.services.name} ${s.team_members?.full_name ?? ''}`.toLocaleLowerCase('tr').includes(term)) &&
     (!adType || s.services.name === adType) &&
@@ -252,9 +263,9 @@ function StaffAdSpendPanel() {
           if (!entrySub || entryBusy || entryValue === null || !Number.isFinite(entryValue) || entryValue < 0) return
           if (await save(entrySub, { spend: entryValue })) setEntry(null)
         }}>
-          <p className="text-sm text-muted">{monthLabel(period, lang)}</p>
+          <p className="text-xs text-muted">{monthLabel(period, lang)}</p>
           {editable.length ? <>
-            <label className="grid gap-1 text-sm">{tx('Klinik ve hizmet', 'Clinic and service')}
+            <label className="grid gap-1 text-xs">{tx('Klinik ve hizmet', 'Clinic and service')}
               <select className={field} value={entry.id} disabled={entryBusy} onChange={event => {
                 const id = event.target.value
                 const spend = spends[Number(id)]
@@ -264,7 +275,7 @@ function StaffAdSpendPanel() {
                 {editable.map(sub => <option key={sub.id} value={sub.id}>{sub.companies.name} · {sub.services.name} · #{sub.id}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm">{tx('Reklam bütçesi tutarı', 'Ad budget amount')}{entrySub && ` (${spends[entrySub.id]?.spend_currency ?? entrySub.currency})`}
+            <label className="grid gap-1 text-xs">{tx('Reklam bütçesi tutarı', 'Ad budget amount')}{entrySub && ` (${spends[entrySub.id]?.spend_currency ?? entrySub.currency})`}
               <input className={field} value={entry.amount} inputMode="decimal" disabled={!entrySub || entryBusy} onChange={event => setEntry({ ...entry, amount: event.target.value })} required />
             </label>
             {typeof entryState === 'object' && <Notice tone="red">{entryState.error}</Notice>}
@@ -324,7 +335,7 @@ function StaffAdSpendPanel() {
           <Empty>{subs.length === 0 ? tx(`${monthLabel(period, lang)} için reklam hizmeti yok.`, `No ad services for ${monthLabel(period, lang)}.`) : tx('Bu filtrede satır yok.', 'Nothing matches this filter.')}</Empty>
         ) : (
           <table className="w-full text-sm min-w-[1000px]">
-            <thead className="text-xs text-left text-ink" style={{ background: TINT.ads }}>
+            <thead className="text-left text-ink" style={{ background: TINT.ads }}>
               <tr>
                 <SortTh k="customer" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
                 <SortTh k="type" sort={adSort} onSort={adToggle} firstDir="asc">{tx('Reklam türü', 'Ad type')}</SortTh>
@@ -364,13 +375,18 @@ function StaffAdSpendPanel() {
                       <Link href={`/musteriler/${s.company_id}`} className="text-ink hover:text-brand hover:underline">{s.companies.name}</Link>
                     </td>
                     <td className="px-3 py-2">{s.services.name}</td>
-                    {finance && <td className="px-3 py-2 text-xs">{s.team_members?.full_name ?? '—'}</td>}
+                    {finance && <td className="px-3 py-2">
+                      {s.team_members ? <span className="inline-flex items-center gap-1.5" style={{ color: managerColors.get(s.responsible_id ?? -1) }}>
+                        <UserRound size={14} className="shrink-0" aria-hidden="true" />
+                        {s.team_members.full_name}
+                      </span> : '—'}
+                    </td>}
                     <td className="px-3 py-2 whitespace-nowrap tabular">
                       {s.ads_pricing === 'commission' ? `%${num(Number(s.ratio ?? 0) * 100).replace(/,00$/, '')}` : '—'}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap tabular">
                       {s.ads_pricing === 'fixed_fee'
-                        ? <>{money(s.unit_price, s.currency, false)} <span className="text-xs text-muted">{tx('Sabit', 'Fixed')}</span></>
+                        ? <>{money(s.unit_price, s.currency, false)} <span className="text-muted">{tx('Sabit', 'Fixed')}</span></>
                         : s.min_fee == null ? '—' : money(s.min_fee, s.currency, false)}
                     </td>
                     <td className="px-3 py-2">
@@ -387,7 +403,7 @@ function StaffAdSpendPanel() {
                             ${missing ? 'border-red-200 placeholder:text-red-400' : 'border-line'}`}
                         />
                       {sp && sp.spend_currency !== s.currency && (
-                        <p className="text-xs text-amber-700 mt-1">{tx(`Fatura ${s.currency}: muhasebe tutarı kontrol etmeli`, `Billed in ${s.currency}: accounting should check the amount`)}</p>
+                        <p className="text-amber-700 mt-1">{tx(`Fatura ${s.currency}: muhasebe tutarı kontrol etmeli`, `Billed in ${s.currency}: accounting should check the amount`)}</p>
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -396,14 +412,14 @@ function StaffAdSpendPanel() {
                           disabled={!canEdit || locked || !sp}
                           value={sp?.spend_currency ?? s.currency}
                           onChange={e => save(s, { spend_currency: e.target.value })}
-                          className="appearance-none px-1.5 py-1.5 rounded-lg border border-line text-xs bg-white disabled:bg-transparent disabled:border-transparent">
+                          className="appearance-none px-1.5 py-1.5 rounded-lg border border-line bg-white disabled:bg-transparent disabled:border-transparent">
                           {[...new Set([s.currency, ...CURRENCIES])].map(c => <option key={c}>{c}</option>)}
                         </select>
                     </td>
                     <td className="px-3 py-2 text-right tabular">
                       {fee === null ? '—' : money(fee, s.currency)}
                       {sp?.override_fee != null && (
-                        <p className="text-xs text-amber-700" title={sp.override_reason ?? ''}>
+                        <p className="text-amber-700" title={sp.override_reason ?? ''}>
                           {tx('Hesaplanan', 'Calculated')} {money(sp.calculated_fee, s.currency)}
                         </p>
                       )}
@@ -431,7 +447,7 @@ function StaffAdSpendPanel() {
                         : <span className="inline-flex p-2" title={tx('Borçlandırıldı', 'Billed')}><Lock size={15} /></span>
                         : state === 'saving' ? <Loader2 size={15} className="animate-spin text-muted" />
                         : state === 'saved' ? <Check size={15} className="text-emerald-600" />
-                        : typeof state === 'object' ? <span className="text-xs text-red-600" title={state.error}>{tx('Hata', 'Error')}</span>
+                        : typeof state === 'object' ? <span className="text-red-600" title={state.error}>{tx('Hata', 'Error')}</span>
                         : null}
                       </div>
                     </td>
@@ -464,7 +480,7 @@ function OverrideEditor({ sub, spend, tx, onSave }: {
   const [fee, setFee] = useState(spend.override_fee != null ? num(spend.override_fee) : '')
   const [reason, setReason] = useState(spend.override_reason ?? '')
   if (!open) {
-    return <div className="mt-1"><button type="button" className="text-xs text-brand hover:underline" onClick={() => {
+    return <div className="mt-1"><button type="button" className="text-brand hover:underline" onClick={() => {
       setFee(spend.override_fee != null ? num(spend.override_fee) : '')
       setReason(spend.override_reason ?? '')
       setOpen(true)
@@ -473,10 +489,10 @@ function OverrideEditor({ sub, spend, tx, onSave }: {
   return (
     <div className="mt-1 flex flex-col items-end gap-1">
       <input value={fee} onChange={e => setFee(e.target.value)} placeholder={`${tx('Tutar', 'Amount')} (${sub.currency})`} inputMode="decimal"
-        className="w-32 px-2 py-1 rounded-lg border border-line text-right text-xs" />
+        className="w-32 px-2 py-1 rounded-lg border border-line text-right" />
       <input value={reason} onChange={e => setReason(e.target.value)} placeholder={tx('Gerekçe', 'Reason')}
-        className="w-40 px-2 py-1 rounded-lg border border-line text-xs" />
-      <div className="flex gap-2 text-xs">
+        className="w-40 px-2 py-1 rounded-lg border border-line" />
+      <div className="flex gap-2">
         <button className="text-muted" onClick={() => setOpen(false)}>{tx('Vazgeç', 'Cancel')}</button>
         {spend.override_fee != null && (
           <button className="text-red-600" onClick={() => { onSave({ override_fee: null, override_reason: null }); setOpen(false) }}>{tx('Kaldır', 'Remove')}</button>

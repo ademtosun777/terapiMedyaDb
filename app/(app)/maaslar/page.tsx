@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
 import { PayrollMonthGrid } from '@/components/PayrollMonthGrid'
@@ -8,7 +9,7 @@ import { PayrollStatements } from '@/components/PayrollStatements'
 import { DashboardArea } from '@/components/DashboardCharts'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field } from '@/components/ui'
-import { money, monthLabel, num, parseAmount, periodOf, TINT } from '@/lib/format'
+import { payrollMoney, monthLabel, num, parseAmount, periodOf, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { PAYROLL_HISTORY_START, payrollChartPoints } from '@/lib/payroll'
 import { createClient } from '@/lib/supabase/client'
@@ -39,11 +40,21 @@ export default function PayrollPage() {
           onClick={() => setTab(value)}>{label}</button>)}
       </div>
     </PageHeader>
-    <div hidden={tab !== 'entry'}><PayrollMonthGrid /></div>
+    <div hidden={tab !== 'entry'}><Suspense fallback={null}><MonthlyPayrollEntry /></Suspense></div>
     {tab === 'archive' && <PayrollArchive key="archive" />}
     {tab === 'matrix' && <PayrollArchive key="matrix" matrix />}
     {tab === 'statements' && <PayrollStatements />}
   </>
+}
+
+function MonthlyPayrollEntry() {
+  const params = useSearchParams()
+  const requestedPeriod = params.get('donem') ?? ''
+  const requestedRecord = Number(params.get('kayit'))
+  const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)
+  const period = /^\d{4}-(0[1-9]|1[0-2])-01$/.test(requestedPeriod) ? requestedPeriod : `${currentMonth}-01`
+  const record = Number.isSafeInteger(requestedRecord) && requestedRecord > 0 ? requestedRecord : null
+  return <PayrollMonthGrid key={`${period}:${record}`} initialPeriod={period} initialRecord={record} />
 }
 
 function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
@@ -131,7 +142,7 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
     </> : <>
     <div className="mb-4 space-y-3">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label={tx('Maaş toplamı', 'Salary total')} value={[...totals].map(([currency, amount]) => <span key={currency} className="block">{money(amount, currency)}</span>)} tint="#f3effa" />
+        <Stat label={tx('Maaş toplamı', 'Salary total')} value={[...totals].map(([currency, amount]) => <span key={currency} className="block">{payrollMoney(amount, currency)}</span>)} tint="#f3effa" />
         <Stat label={tx('Personel sayısı', 'Employees')} value={rows ? personnel : '—'} tint="#eef5fa" />
         <Stat label={tx('SGK’lı personel', 'Insured employees')} value={rows ? insured : '—'} tint="#eef6ee" />
         <Stat label={tx('Kayıt sayısı', 'Records')} value={rows ? visible.length : '—'} tint="#fdf1ec" />
@@ -170,9 +181,9 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
                     {row.insured ? tx('Var', 'Yes') : tx('Yok', 'No')}
                   </span>}
               </td>
-              <td className="whitespace-nowrap px-3 py-2 text-right tabular">{money(row.amount, row.currency)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right tabular">{payrollMoney(row.amount, row.currency)}</td>
               {(['bank_amount', 'cash_amount'] as const).map(key => <td key={key} className="whitespace-nowrap px-3 py-2 text-right tabular">
-                {row[key] == null ? <span className="text-muted">—</span> : money(row[key], row.currency)}
+                {row[key] == null ? <span className="text-muted">—</span> : payrollMoney(row[key], row.currency)}
               </td>)}
               <td className="px-3 py-2"><button type="button" className="rounded-lg p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
                 title={tx('Düzenle', 'Edit')} aria-label={tx('Maaşı düzenle', 'Edit salary')} onClick={() => setEditing(row)}><Pencil size={14} /></button></td>
@@ -214,9 +225,9 @@ function PayrollMatrix({ rows, year, displayName, query }: {
           <th scope="row" className="sticky left-0 bg-white px-3 py-2 text-left font-medium">{person.name}</th>
           {months.map(({ period }) => <td key={period} className="border-l border-hairline px-3 py-2 text-right tabular">
             {person.periods.get(period)?.map(record => <div key={record.id} className="whitespace-nowrap [&+&]:mt-2">
-              <p className="font-medium">{money(record.amount, record.currency)}</p>
-              {record.bank_amount != null && <p className="text-[#3e597e]">{tx('Banka', 'Bank')} · {money(record.bank_amount, record.currency)}</p>}
-              {record.cash_amount != null && <p className="text-[#854823]">{tx('Nakit', 'Cash')} · {money(record.cash_amount, record.currency)}</p>}
+              <p className="font-medium">{payrollMoney(record.amount, record.currency)}</p>
+              {record.bank_amount != null && <p className="text-[#3e597e]">{tx('Banka', 'Bank')} · {payrollMoney(record.bank_amount, record.currency)}</p>}
+              {record.cash_amount != null && <p className="text-[#854823]">{tx('Nakit', 'Cash')} · {payrollMoney(record.cash_amount, record.currency)}</p>}
             </div>) ?? <span className="text-muted">—</span>}
           </td>)}
         </tr>} />

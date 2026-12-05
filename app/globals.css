@@ -31,6 +31,56 @@ table :where(th, .font-semibold) {
   font-weight: 400;
 }
 
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  vertical-align: middle;
+  border: 1px solid #c6afa3;
+  border-radius: 0.25rem;
+  background: white;
+  color: white;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:is(:checked, :indeterminate) {
+  background: #c6532e;
+  border-color: #c6532e;
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 0.3rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.5px) rotate(45deg);
+}
+
+input[type="checkbox"]:indeterminate::before {
+  content: "";
+  width: 0.45rem;
+  border-bottom: 2px solid currentColor;
+  transform: none;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  input[type="checkbox"] { appearance: auto; }
+}
+
 /* Numbers line up in tables. */
 .tabular {
   font-variant-numeric: tabular-nums;

@@ -490,10 +490,25 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
     bank_address: acc?.bank_address ?? '', transfer_method: acc?.transfer_method ?? '',
     group_name: acc?.group_name ?? '', notes: acc?.notes ?? '', active: acc?.active ?? true,
   })
-  const [openings, setOpenings] = useState(acc?.lines.filter(l => l.opening_date).map(l => ({ currency: l.currency, amount: num(l.opening_amount), date: l.opening_date! })) ?? [])
+  const [originalOpenings] = useState(() => acc?.lines.filter(l => l.opening_date).map(l => ({ currency: l.currency, amount: num(l.opening_amount), date: l.opening_date! })) ?? [])
+  const [openings, setOpenings] = useState(originalOpenings)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [payrollDefaults, setPayrollDefaults] = useState<{ transfer: boolean; cash: boolean } | null>(null)
+  const [payrollDraft, setPayrollDraft] = useState<{ transfer: boolean; cash: boolean } | null>(null)
+  const selectedPayroll = payrollDraft ?? payrollDefaults
   useEffect(() => { supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? [])) }, [supabase])
+  useEffect(() => {
+    if (!canEdit) return
+    const controller = new AbortController()
+    supabase.from('payroll_settings').select('transfer_account_id,cash_account_id').eq('id', 1)
+      .abortSignal(controller.signal).single().then(({ data, error }) => {
+        if (controller.signal.aborted) return
+        if (error) setError(error.message)
+        else setPayrollDefaults({ transfer: data.transfer_account_id === acc?.id, cash: data.cash_account_id === acc?.id })
+      })
+    return () => controller.abort()
+  }, [acc?.id, canEdit, supabase])
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV(s => ({ ...s, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }))
 
@@ -511,10 +526,21 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
       : await supabase.from('accounts').insert(row).select('id').single()
     if (res.error) { setSaving(false); return setError(res.error.message) }
     const id = res.data.id
-    await supabase.from('account_openings').delete().eq('account_id', id)
-    if (openings.length) {
-      const { error } = await supabase.from('account_openings').insert(openings.map(o => ({ account_id: id, currency: o.currency, amount: parseAmount(o.amount), opening_date: o.date })))
-      if (error) { setSaving(false); return setError(error.message) }
+    if (openings !== originalOpenings) {
+      const removed = await supabase.from('account_openings').delete().eq('account_id', id)
+      if (removed.error) { setSaving(false); return setError(removed.error.message) }
+      if (openings.length) {
+        const { error } = await supabase.from('account_openings').insert(openings.map(o => ({ account_id: id, currency: o.currency, amount: parseAmount(o.amount), opening_date: o.date })))
+        if (error) { setSaving(false); return setError(error.message) }
+      }
+    }
+    if (selectedPayroll && payrollDefaults) {
+      const transfer = selectedPayroll.transfer && v.active && v.kind === 'bank'
+      const cash = selectedPayroll.cash && v.active && v.kind === 'cash'
+      if (transfer !== payrollDefaults.transfer || cash !== payrollDefaults.cash) {
+        const result = await supabase.rpc('set_payroll_default_account', { p_account: id, p_transfer: transfer, p_cash: cash })
+        if (result.error) { setSaving(false); return setError(result.error.message) }
+      }
     }
     setSaving(false)
     onSaved(acc ? tx(`${row.name} güncellendi.`, `${row.name} updated.`) : tx(`${row.name} eklendi.`, `${row.name} added.`))
@@ -539,6 +565,20 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
             <select value={v.currency} onChange={set('currency')} className={input}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand" checked={v.active} onChange={set('active')} /> {tx('Aktif hesap', 'Active account')}</label>
+        {canEdit && <div className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!selectedPayroll?.transfer && v.active && v.kind === 'bank'}
+              disabled={!selectedPayroll || !v.active || v.kind !== 'bank'}
+              onChange={event => setPayrollDraft({ transfer: event.target.checked, cash: false })} />
+            {tx('Maaş Havale Varsayılanı', 'Default payroll transfer account')}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!selectedPayroll?.cash && v.active && v.kind === 'cash'}
+              disabled={!selectedPayroll || !v.active || v.kind !== 'cash'}
+              onChange={event => setPayrollDraft({ transfer: false, cash: event.target.checked })} />
+            {tx('Nakit Ödeme Varsayılanı', 'Default payroll cash account')}
+          </label>
+        </div>}
         <details className="rounded-xl border border-line p-3">
           <summary className="cursor-pointer text-sm font-semibold">{tx('Banka bilgileri ve notlar', 'Bank details and notes')}</summary>
           <div className="mt-3 grid sm:grid-cols-2 gap-3">
