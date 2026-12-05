@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
@@ -214,6 +214,8 @@ function PayrollMatrix({ rows, year, displayName, query }: {
 }) {
   const { lang, tx } = useLang()
   const { sort, toggle } = useSort<'name'>({ key: 'name', dir: 'asc' })
+  const scrollArea = useRef<HTMLDivElement>(null)
+  const shortMonth = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'short', timeZone: 'UTC' })
   const months = payrollChartPoints(year === '2022' ? PAYROLL_HISTORY_START : `${year}-01-01`, `${year}-12-01`, new Map())
   const people = new Map<number | string, { id: number | string; name: string; periods: Map<string, Payroll[]> }>()
   for (const row of rows) {
@@ -226,23 +228,38 @@ function PayrollMatrix({ rows, year, displayName, query }: {
   }
   if (!people.size) return <Card><Empty>{tx('Bu filtreye uygun maaş kaydı yok.', 'No payroll records match these filters.')}</Empty></Card>
 
+  function scrollMonths(direction: number) {
+    const area = scrollArea.current
+    if (area) area.scrollBy({ left: direction * Math.max(160, area.clientWidth / 2), behavior: 'smooth' })
+  }
+
   return <Card className="min-w-0 max-w-full">
-    <div role="region" aria-label={tx('Maaş Matrisi', 'Payroll Matrix')} tabIndex={0}
-      className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-2xl focus-visible:outline-2 focus-visible:outline-brand">
+    <div className="flex items-center justify-between gap-2 border-b border-line px-2 py-1.5 text-xs">
+      <span className="tabular text-gray-600">{year}</span>
+      <div className="flex gap-1">
+        <button type="button" aria-label={tx('Ayları sola kaydır', 'Scroll months left')} onClick={() => scrollMonths(-1)}
+          className="grid size-7 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4]"><ChevronLeft size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label={tx('Ayları sağa kaydır', 'Scroll months right')} onClick={() => scrollMonths(1)}
+          className="grid size-7 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4]"><ChevronRight size={15} aria-hidden="true" /></button>
+      </div>
+    </div>
+    <div ref={scrollArea} role="region" aria-label={tx('Maaş Matrisi', 'Payroll Matrix')} tabIndex={0}
+      className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-b-2xl focus-visible:outline-2 focus-visible:outline-brand">
     <table className="w-max min-w-full text-xs">
       <THead tint={TINT.team}>
-        <SortTh k="name" sort={sort} onSort={toggle} className="sticky left-0 z-10 min-w-40 bg-[#fdf1ec] px-3 py-2 text-left">{tx('Personel', 'Employee')}</SortTh>
-        {months.map(({ period }) => <th key={period} className="min-w-32 whitespace-nowrap px-3 py-2 text-right">{monthLabel(period, lang)}</th>)}
+        <SortTh k="name" sort={sort} onSort={toggle} className="sticky left-0 z-10 min-w-28 bg-[#fdf1ec] px-2 py-1.5 text-left">{tx('Personel', 'Employee')}</SortTh>
+        {months.map(({ period }) => <th key={period} scope="col" title={monthLabel(period, lang)}
+          className="min-w-[4.5rem] whitespace-nowrap px-2 py-1.5 text-right">{shortMonth.format(new Date(period))}</th>)}
       </THead>
       <PagedRows columns={months.length + 1} key={JSON.stringify([year, query, sort])}
         rows={sortRows([...people.values()], sort, person => person.name)} render={person => <tr key={person.id} className="border-t border-hairline align-top">
-          <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2 text-left font-medium">{person.name}</th>
-          {months.map(({ period }) => <td key={period} className="border-l border-hairline px-3 py-2 text-right tabular">
-            {person.periods.get(period)?.map(record => <div key={record.id} className="whitespace-nowrap [&+&]:mt-2">
-              <p className="font-medium">{payrollMoney(record.amount, record.currency)}</p>
-              {record.bank_amount != null && <p className="text-[#3e597e]">{tx('Banka', 'Bank')} · {payrollMoney(record.bank_amount, record.currency)}</p>}
-              {record.cash_amount != null && <p className="text-[#854823]">{tx('Nakit', 'Cash')} · {payrollMoney(record.cash_amount, record.currency)}</p>}
-            </div>) ?? <span className="text-muted">—</span>}
+          <th scope="row" className="sticky left-0 z-10 bg-white px-2 py-1.5 text-left font-medium">
+            <span className="block max-w-36 truncate" title={person.name}>{person.name}</span>
+          </th>
+          {months.map(({ period }) => <td key={period} className="border-l border-hairline px-2 py-1.5 text-right tabular">
+            {person.periods.get(period)?.map(record => <p key={record.id} className="whitespace-nowrap">
+              {payrollMoney(record.amount, record.currency)}
+            </p>) ?? <span className="text-muted">—</span>}
           </td>)}
         </tr>} />
     </table>
