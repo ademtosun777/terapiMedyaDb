@@ -5,6 +5,7 @@ import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
+import { CompanyPicker } from '@/components/OrderForm'
 import { PaymentEdit } from '@/components/PaymentEdit'
 import { PaymentForm, type PaymentBalance } from '@/components/PaymentForm'
 import { SortTh, useSort } from '@/components/SortTh'
@@ -53,7 +54,10 @@ export default function PaymentsPage() {
     if (from) request = request.gte('payment_date', from)
     if (to) request = request.lte('payment_date', to)
     if (customer) request = request.eq('company_id', Number(customer))
-    if (search) request = request.ilike('search_text', '%' + search + '%')
+    if (search) {
+      const term = search.trim().replace(/^#/, '').replace(/[,()*]/g, ' ')
+      request = /^d+$/.test(term) ? request.or(`legacy_id.eq.${term},notes.ilike.*${term}*`) : request.ilike('notes', `%${term}%`)
+    }
     return request.order(columns[sort.key], { ascending: sort.dir === 'asc', nullsFirst: false })
       .order('id', { ascending: false })
       .range(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE - 1)
@@ -132,13 +136,13 @@ export default function PaymentsPage() {
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" className={field + ' w-full pl-9'} value={note} onChange={e => setNote(e.target.value)}
-            aria-label={tx('Ara: müşteri, ID, not…', 'Search: customer, ID, note…')} placeholder={tx('Ara: müşteri, ID, not…', 'Search: customer, ID, note…')} />
+            aria-label={tx('Ara: ID veya not…', 'Search: ID or note…')} placeholder={tx('Ara: ID veya not…', 'Search: ID or note…')} />
         </div>
-        <select className={field + ' max-w-52'} value={customer} onChange={e => { setCustomer(e.target.value); setPage(0) }}
-          aria-label={tx('Müşteri', 'Customer')}>
-          <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
-          {customers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        <div className="w-60">
+          <CompanyPicker options={customers} value={customer ? Number(customer) : null}
+            onChange={id => { setCustomer(id ? String(id) : ''); setPage(0) }}
+            placeholder={tx('Tüm müşteriler (yazıp arayın)', 'All customers (type to search)')} />
+        </div>
         {filtering && <Button variant="ghost" onClick={() => { setRange(defaultRange()); setCustomer(''); setNote(''); setSearch(''); setPage(0) }}>
           {tx('Temizle', 'Clear')}
         </Button>}
@@ -187,10 +191,9 @@ export default function PaymentsPage() {
       {result && <Pager page={page} size={DEFAULT_PAGE_SIZE} total={result.count ?? 0} onPage={setPage} />}
       {adding && finance && <Modal title={tx('Tahsilat Ekle', 'Add Payment')} tint={TINT.payments} onClose={() => setAdding(false)}>
         <label className="grid gap-1 text-xs font-semibold">{tx('Müşteri', 'Customer')}
-          <select className={field} value={payer} onChange={e => { setPayerBalances(null); setPayer(e.target.value) }}>
-            <option value="">{tx('Müşteri seçin', 'Choose a customer')}</option>
-            {customers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <CompanyPicker options={customers} value={payer ? Number(payer) : null}
+            onChange={id => { setPayerBalances(null); setPayer(id ? String(id) : '') }}
+            placeholder={tx('Müşteri seçin (yazıp arayın)', 'Choose a customer (type to search)')} />
         </label>
         {payer && !selectedBalances && <Empty>{tx('Bakiye yükleniyor…', 'Loading balance…')}</Empty>}
         {selectedBalances?.error && <Notice tone="red">{selectedBalances.error}</Notice>}
