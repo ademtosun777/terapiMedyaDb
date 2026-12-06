@@ -87,3 +87,6 @@ begin
     delete from contacts where id = 360;
   end if;
 end $$;
+
+-- Repair: the merge above lost Magic Wall Panel's link (362); Önder Yalçınkaya is its primary contact.
+insert into company_contacts (company_id, contact_id, is_primary) values (362, 348, true) on conflict do nothing;
