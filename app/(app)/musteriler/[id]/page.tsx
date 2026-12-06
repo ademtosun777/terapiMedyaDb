@@ -49,7 +49,7 @@ function payStatus(o: Statement['orders'][number], tx: Tx) {
 
 export default function CustomerCard() {
   const { sort: paymentSort, toggle: paymentToggle } = useSort<'date' | 'account' | 'amount' | 'allocated' | 'note'>({ key: 'date', dir: 'desc' })
-  const { sort: orderSort, toggle: orderToggle } = useSort<'date' | 'due' | 'service' | 'invoice' | 'total' | 'paid' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
+  const { sort: orderSort, toggle: orderToggle } = useSort<'no' | 'date' | 'due' | 'service' | 'invoice' | 'total' | 'paid' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -349,12 +349,12 @@ export default function CustomerCard() {
           <table className="w-full text-sm min-w-[820px]">
             <THead tint="#f6f4fb">
               {finance && <th className={th}><span className="sr-only">{tx('Tahsilat için seç', 'Select for payment')}</span></th>}
-              <SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
+              <SortTh k="no" sort={orderSort} onSort={orderToggle}>{tx('No', 'No')}</SortTh><SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
               <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh><SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
               <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
             </THead>
-            <PagedRows columns={finance ? 10 : 8} rows={sortRows(orders, orderSort, (o, key) => ({
-              date: o.order_date,
+            <PagedRows columns={finance ? 11 : 9} rows={sortRows(orders, orderSort, (o, key) => ({
+              no: o.legacy_id ?? o.id, date: o.order_date,
               due: o.due_date,
               service: o.service,
               invoice: invoiceLabel(o.invoice_type, lang),
@@ -372,6 +372,7 @@ export default function CustomerCard() {
                     checked={selectedIds.includes(o.id)}
                     onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, o.id] : ids.filter(id => id !== o.id))} />}
                 </td>}
+                <td className="px-3 py-2 text-xs tabular text-muted">#{o.legacy_id ?? o.id}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
                 <td className="px-3 py-2">

@@ -35,3 +35,7 @@ begin
 
   update subscriptions set company_id = v_new where id = 263 and company_id = v_acar;
 end $$;
+
+-- Follow-up: two more orders noted "turkeysmileclub com" (hosting + SSL, 15.04.2026, paid).
+update orders set company_id = (select id from companies where name = 'Turkey Smile Club')
+where company_id = 177 and notes ilike '%turkeysmileclub%';

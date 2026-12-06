@@ -173,7 +173,7 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
       <div className="bg-white rounded-2xl border border-line w-full max-w-3xl my-8 shadow-lg">
         <div className="flex items-center gap-2 px-4 py-3 rounded-t-2xl border-b border-line" style={{ background: '#d9d3f1' }}>
           <ReceiptText size={16} color="#E8673A" />
-          <p className="text-sm font-semibold flex-1">{editing ? tx('Siparişi düzenle', 'Edit order') : tx('Sipariş ekle', 'Add order')}</p>
+          <p className="text-sm font-semibold flex-1">{editing ? <>{tx('Siparişi düzenle', 'Edit order')}{order?.legacy_id ? ` · #${order.legacy_id}` : ''}</> : tx('Sipariş ekle', 'Add order')}</p>
           <button onClick={onClose} aria-label={tx('Kapat', 'Close')} className="p-1 rounded-lg hover:bg-white/60"><X size={16} /></button>
         </div>
 

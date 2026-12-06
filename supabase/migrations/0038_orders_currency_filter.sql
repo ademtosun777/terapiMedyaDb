@@ -38,8 +38,8 @@ language sql stable security invoker as $$
     and (p_q is null or c.name ilike '%' || p_q || '%' or o.project ilike '%' || p_q || '%'
          or o.notes ilike '%' || p_q || '%')
   order by
-    case when p_sort = 'id' and p_direction = 'asc' then o.id end asc,
-    case when p_sort = 'id' and p_direction = 'desc' then o.id end desc,
+    case when p_sort = 'id' and p_direction = 'asc' then o.legacy_id end asc,
+    case when p_sort = 'id' and p_direction = 'desc' then o.legacy_id end desc,
     case when p_sort = 'date' and p_direction = 'asc' then o.order_date end asc nulls last,
     case when p_sort = 'date' and p_direction = 'desc' then o.order_date end desc nulls last,
     case when p_sort = 'customer' and p_direction = 'asc' then c.name collate "tr-x-icu" end asc nulls last,
