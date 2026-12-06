@@ -173,7 +173,7 @@ function OrdersList() {
           {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu filtrede sipariş yok.', 'No orders match this filter.')}</Empty> : (
             <table className="w-full text-sm min-w-[980px]">
               <THead tint={TINT.orders}>
-                <SortTh k="id" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('No', 'No')}</SortTh>
+                <SortTh k="id" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('ID', 'ID')}</SortTh>
                 <SortTh k="date" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Tarih', 'Date')}</SortTh>
                 <SortTh k="customer" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
                 <SortTh k="service" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Verilen hizmet', 'Service')}</SortTh>
