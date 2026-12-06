@@ -105,7 +105,7 @@ export default function ContactsPage() {
           <PagedRows key={[query, companyId, sort.key, sort.dir].join('|')} rows={rows} columns={finance ? 7 : 6} render={row => (
             <tr key={row.company_id + ':' + row.contact_id} className="border-t border-hairline hover:bg-bg">
               <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{row.contact_id}</td>
-              <td className="px-3 py-2 font-semibold">{row.contact.full_name}</td>
+              <td className="px-3 py-2 font-semibold"><Link className="hover:text-brand" href={'/yetkililer/' + row.contact_id}>{row.contact.full_name}</Link></td>
               <td className="px-3 py-2"><Link className="hover:text-brand" href={'/musteriler/' + row.company_id}>{names.get(row.company_id) ?? '—'}</Link></td>
               <td className="px-3 py-2">{row.contact.phone ? <a className="hover:text-brand" href={'tel:' + row.contact.phone}>{row.contact.phone}</a> : '—'}</td>
               <td className="px-3 py-2">{row.contact.email ? <a className="hover:text-brand" href={'mailto:' + row.contact.email}>{row.contact.email}</a> : '—'}</td>

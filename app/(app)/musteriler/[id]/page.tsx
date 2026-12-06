@@ -141,7 +141,7 @@ export default function CustomerCard() {
             </div>
             {c.legal_name && <p className="text-xs text-muted mt-0.5">{c.legal_name}</p>}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
-              {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="#E8673A" /> {main.full_name}</span>}
+              {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="#E8673A" /> <Link className="hover:text-brand" href={'/yetkililer/' + main.id}>{main.full_name}</Link></span>}
               {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#E8673A" /> {main.phone}</a>}
               {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="#16A34A" /> WhatsApp</a>}
               {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="#E8673A" /> {main.email}</a>}
@@ -285,7 +285,7 @@ export default function CustomerCard() {
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
             {data.contacts.map(k => (
               <div key={k.id} className="px-4 py-2.5 group">
-                <p className="font-semibold flex items-center gap-1.5">{k.full_name} {k.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}
+                <p className="font-semibold flex items-center gap-1.5"><Link className="hover:text-brand" href={'/yetkililer/' + k.id}>{k.full_name}</Link> {k.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}
                   {finance && <button onClick={() => { setContactForm(k); setMessage(null) }} aria-label={tx('Düzenle', 'Edit')}
                     className="ml-auto p-1 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={13} /></button>}</p>
                 {k.phone && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Phone size={12} /> {k.phone}</p>}
