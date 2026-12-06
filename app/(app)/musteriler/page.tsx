@@ -24,7 +24,7 @@ type Filter = 'all' | 'debt' | 'overdue'
 const FILTERS: [Filter, string, string][] = [
   ['all', 'Hepsi', 'All'], ['debt', 'Borcu olanlar', 'With balance'], ['overdue', 'Vadesi geçen', 'Overdue'],
 ]
-type Col = 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
+type Col = 'id' | 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
 export default function CustomersPage() {
   const { lang, tx } = useLang()
   const { me } = useMe()
@@ -73,7 +73,7 @@ export default function CustomersPage() {
       .filter(r => filter === 'all' || (filter === 'debt' && r.open_try > 0) || (filter === 'overdue' && r.overdue_try > 0)
       )
     return sortRows(list, sort, (r, k) => ({
-      name: r.name, sector: [r.sector, r.city].filter(Boolean).join(' · '), subs: r.active_subscriptions,
+      id: r.id, name: r.name, sector: [r.sector, r.city].filter(Boolean).join(' · '), subs: r.active_subscriptions,
       orders: r.order_count, last: r.last_order, open: Number(r.open_try) || null, overdue: Number(r.overdue_try) || null
     })[k])
   }, [rows, q, filter, sort])
@@ -148,6 +148,7 @@ export default function CustomersPage() {
           <>
             <table className="w-full text-sm min-w-[820px]">
               <THead tint={TINT.customers}>
+                <SortTh k="id" sort={sort} onSort={k => changeFilter(() => toggle(k))}>{tx('ID', 'ID')}</SortTh>
                 <SortTh k="name" sort={sort} onSort={k => changeFilter(() => toggle(k, 'asc'))}>{tx('Müşteri', 'Customer')}</SortTh>
                 <SortTh k="sector" sort={sort} onSort={k => changeFilter(() => toggle(k, 'asc'))}>{tx('Sektör / şehir', 'Sector / city')}</SortTh>
                 <SortTh k="subs" sort={sort} onSort={k => changeFilter(() => toggle(k))} align="center">{tx('Abonelik', 'Subscriptions')}</SortTh>
@@ -163,6 +164,7 @@ export default function CustomersPage() {
                   return (
                     <tr key={r.id} onClick={() => router.push(`/musteriler/${r.id}`)}
                       className="group border-t border-hairline cursor-pointer transition-colors hover:bg-brand-soft">
+                      <td className="px-3 py-2.5 text-xs tabular text-muted whitespace-nowrap">#{r.id}</td>
                       <td className="px-3 py-2.5">
                         <p className={`font-semibold group-hover:text-brand ${r.active ? '' : 'text-muted'}`}>
                           {r.name}
@@ -211,7 +213,7 @@ export default function CustomersPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t border-line font-semibold text-sm">
-                  <td className="px-3 py-2.5" colSpan={5}>{visible.length} {tx('müşteri', 'customers')}</td>
+                  <td className="px-3 py-2.5" colSpan={6}>{visible.length} {tx('müşteri', 'customers')}</td>
                   <td className="px-3 py-2.5 text-right tabular">{money(total)}</td>
                   <td className="px-3 py-2.5 text-right tabular text-red-500">{money(overdue)}</td>
                   <td />

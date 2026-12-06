@@ -15,7 +15,7 @@ export type ExpenseRow = {
   id: number; expense_date: string; type_id: number; type: string; category_id: number; category: string
   account_id: number | null; account: string | null; entity_id: number; entity: string; currency: string
   fx_rate: number; amount: number; amount_try: number; team_member_id: number | null; team_member: string | null
-  notes: string | null; is_legacy: boolean
+  notes: string | null; is_legacy: boolean; legacy_id?: number
 }
 
 type Lookup = { id: number; name: string; parent_id: number | null; type: string }

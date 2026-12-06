@@ -35,7 +35,7 @@ export default function ContactsPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [revision, setRevision] = useState(0)
-  const { sort, toggle } = useSort<'person' | 'company' | 'phone' | 'email' | 'primary'>({ key: 'person', dir: 'asc' })
+  const { sort, toggle } = useSort<'id' | 'person' | 'company' | 'phone' | 'email' | 'primary'>({ key: 'person', dir: 'asc' })
 
   useEffect(() => {
     let live = true
@@ -70,7 +70,7 @@ export default function ContactsPage() {
       .some(value => value?.toLocaleLowerCase(lang).includes(search))),
   )
   const rows = sortRows(filtered, sort, (row, key) => ({
-    person: row.contact.full_name, company: names.get(row.company_id),
+    id: row.contact_id, person: row.contact.full_name, company: names.get(row.company_id),
     phone: row.contact.phone, email: row.contact.email, primary: Number(row.is_primary),
   })[key])
 
@@ -94,6 +94,7 @@ export default function ContactsPage() {
       {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length ? (
         <table className="w-full min-w-[680px] text-sm">
           <THead tint={TINT.customers}>
+            <SortTh k="id" sort={sort} onSort={toggle}>{tx('ID', 'ID')}</SortTh>
             <SortTh k="person" sort={sort} onSort={toggle} firstDir="asc">{tx('Ad soyad', 'Full name')}</SortTh>
             <SortTh k="company" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
             <SortTh k="phone" sort={sort} onSort={toggle} firstDir="asc">{tx('Telefon', 'Phone')}</SortTh>
@@ -101,8 +102,9 @@ export default function ContactsPage() {
             <SortTh k="primary" sort={sort} onSort={toggle} className={th + ' [&>button]:text-left'}>{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</SortTh>
             {finance && <th className={th}><span className="sr-only">{tx('Düzenle', 'Edit')}</span></th>}
           </THead>
-          <PagedRows key={[query, companyId, sort.key, sort.dir].join('|')} rows={rows} columns={finance ? 6 : 5} render={row => (
+          <PagedRows key={[query, companyId, sort.key, sort.dir].join('|')} rows={rows} columns={finance ? 7 : 6} render={row => (
             <tr key={row.company_id + ':' + row.contact_id} className="border-t border-hairline hover:bg-bg">
+              <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{row.contact_id}</td>
               <td className="px-3 py-2 font-semibold">{row.contact.full_name}</td>
               <td className="px-3 py-2"><Link className="hover:text-brand" href={'/musteriler/' + row.company_id}>{names.get(row.company_id) ?? '—'}</Link></td>
               <td className="px-3 py-2">{row.contact.phone ? <a className="hover:text-brand" href={'tel:' + row.contact.phone}>{row.contact.phone}</a> : '—'}</td>

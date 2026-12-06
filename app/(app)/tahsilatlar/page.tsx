@@ -15,6 +15,7 @@ import { canFinance, useMe } from '@/lib/me'
 import { createClient } from '@/lib/supabase/client'
 
 const columns = {
+  id: 'legacy_id',
   date: 'payment_date',
   customer: 'company(name)',
   account: 'account(name)',
@@ -48,7 +49,7 @@ export default function PaymentsPage() {
 
   const query = useMemo(() => {
     let request = supabase.from('payments')
-      .select('id, company_id, payment_date, amount, currency, notes, is_legacy, company:companies(name), account:accounts(name)', { count: 'exact' })
+      .select('id, legacy_id, company_id, payment_date, amount, currency, notes, is_legacy, company:companies(name), account:accounts(name)', { count: 'exact' })
     if (from) request = request.gte('payment_date', from)
     if (to) request = request.lte('payment_date', to)
     if (customer) request = request.eq('company_id', Number(customer))
@@ -150,6 +151,7 @@ export default function PaymentsPage() {
           : !result.data?.length ? <Empty>{tx('Tahsilat bulunamadı.', 'No payments found.')}</Empty>
             : <table className="w-full min-w-[650px] text-sm">
               <THead tint={TINT.payments}>
+                <SortTh k="id" sort={sort} onSort={changeSort}>{tx('ID', 'ID')}</SortTh>
                 <SortTh k="date" sort={sort} onSort={changeSort}>{tx('Tarih', 'Date')}</SortTh>
                 <SortTh k="customer" sort={sort} onSort={changeSort} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
                 <SortTh k="account" sort={sort} onSort={changeSort} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
@@ -160,6 +162,7 @@ export default function PaymentsPage() {
               <tbody>
                 {result.data.map(row => (
                   <tr key={row.id} className="border-t border-hairline">
+                    <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{row.legacy_id}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmtDate(row.payment_date, lang)}</td>
                     <td className="px-3 py-2">
                       <Link className="font-semibold hover:text-brand" href={`/musteriler/${row.company_id}`}>

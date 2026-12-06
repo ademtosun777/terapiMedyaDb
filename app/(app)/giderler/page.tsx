@@ -14,7 +14,7 @@ import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { ExpenseForm, type ExpenseRow } from '@/components/ExpenseForm'
 
 export default function ExpensesPage() {
-  const { sort: expenseSort, toggle: expenseToggle } = useSort<'date' | 'type' | 'account' | 'person' | 'notes' | 'amount' | 'tryAmount'>({ key: 'date', dir: 'desc' })
+  const { sort: expenseSort, toggle: expenseToggle } = useSort<'id' | 'date' | 'type' | 'account' | 'person' | 'notes' | 'amount' | 'tryAmount'>({ key: 'date', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -127,6 +127,7 @@ export default function ExpensesPage() {
         {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu tarih aralığında gider yok.', 'No expenses in this date range.')}</Empty> : (
           <table className="w-full text-sm min-w-[860px]">
             <THead tint={TINT.expenses}>
+              <SortTh k="id" sort={expenseSort} onSort={expenseToggle}>{tx('ID', 'ID')}</SortTh>
               <SortTh k="date" sort={expenseSort} onSort={sortBy}>{tx('Tarih', 'Date')}</SortTh>
               <SortTh k="type" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Tür / kalem', 'Type / item')}</SortTh>
               <SortTh k="account" sort={expenseSort} onSort={expenseToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh>
@@ -138,6 +139,7 @@ export default function ExpensesPage() {
             </THead>
             <tbody>
               {sortRows(rows, expenseSort, (r, key) => ({
+                id: r.legacy_id,
                 date: r.expense_date,
                 type: [r.type, r.category].filter(Boolean).join(" ? "),
                 account: r.account,
@@ -147,6 +149,7 @@ export default function ExpensesPage() {
                 tryAmount: Number(r.amount_try),
               })[key]).slice(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE).map(r => (
                 <tr key={r.id} className="border-t border-hairline hover:bg-bg">
+                  <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{r.legacy_id}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
                   <td className="px-3 py-2">
                     <p className="font-semibold">{r.category}</p>
@@ -171,7 +174,7 @@ export default function ExpensesPage() {
             </tbody>
             <tfoot>
               <tr className="border-t border-line font-semibold">
-                <td className="px-3 py-2.5" colSpan={6}>{tx(`${rows.length} gider`, `${rows.length} expenses`)}</td>
+                <td className="px-3 py-2.5" colSpan={7}>{tx(`${rows.length} gider`, `${rows.length} expenses`)}</td>
                 <td className="px-3 py-2.5 text-right tabular" style={{ color: '#EF4444' }}>{money(totalTry)}</td>
                 {finance && <td />}
               </tr>
