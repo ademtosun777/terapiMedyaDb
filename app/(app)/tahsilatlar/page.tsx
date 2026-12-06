@@ -53,7 +53,7 @@ export default function PaymentsPage() {
     if (from) request = request.gte('payment_date', from)
     if (to) request = request.lte('payment_date', to)
     if (customer) request = request.eq('company_id', Number(customer))
-    if (search) request = request.ilike('notes', '%' + search + '%')
+    if (search) request = request.ilike('search_text', '%' + search + '%')
     return request.order(columns[sort.key], { ascending: sort.dir === 'asc', nullsFirst: false })
       .order('id', { ascending: false })
       .range(page * DEFAULT_PAGE_SIZE, (page + 1) * DEFAULT_PAGE_SIZE - 1)
@@ -132,7 +132,7 @@ export default function PaymentsPage() {
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" className={field + ' w-full pl-9'} value={note} onChange={e => setNote(e.target.value)}
-            aria-label={tx('Notlarda ara', 'Search notes')} placeholder={tx('Notlarda ara', 'Search notes')} />
+            aria-label={tx('Ara: müşteri, ID, tutar, hesap, not…', 'Search: customer, ID, amount, account, note…')} placeholder={tx('Ara: müşteri, ID, tutar, hesap, not…', 'Search: customer, ID, amount, account, note…')} />
         </div>
         <select className={field + ' max-w-52'} value={customer} onChange={e => { setCustomer(e.target.value); setPage(0) }}
           aria-label={tx('Müşteri', 'Customer')}>
