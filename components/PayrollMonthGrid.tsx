@@ -512,7 +512,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
     {note && <Modal title={`${note.row.employee_name} · ${tx('Maaş Notu', 'Payroll note')}`}
       onClose={() => { if (!busy) { setNote(null); setError('') } }}>
       <form className="space-y-3" onSubmit={event => { event.preventDefault(); void saveNote() }}>
-        <textarea className={`${field} w-full`} rows={4} value={note.text} disabled={busy}
+        <textarea className={`${field} w-full`} rows={8} value={note.text} disabled={busy}
           aria-label={tx('Maaş Notu', 'Payroll note')} onChange={event => setNote({ ...note, text: event.target.value })} />
         {error && <Notice tone="red">{error}</Notice>}
         <div className="flex justify-end gap-2">
