@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { Button, Card, Empty, Modal, Notice, PeriodPicker, Stat, THead, field, th } from '@/components/ui'
-import { FileText, Info, Trash2, Undo2 } from 'lucide-react'
+import { FileText, Info, Trash2, Undo2, Wallet } from 'lucide-react'
 import { payrollMoney, monthLabel, num, parseAmount, shiftPeriod, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
@@ -455,9 +455,12 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
                     <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                     <div className="space-y-0.5">
                       <div className="flex min-w-0 items-center gap-x-1.5">
-                        {remaining > 0 ? <button type="button" className="shrink-0 hover:opacity-75"
+                        {remaining > 0 ? <button type="button"
+                          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                          title={tx('Ödeme Yap', 'Make Payment')} aria-label={`${row.name} · ${tx(tr, en)} · ${tx('Ödeme Yap', 'Make Payment')}`}
                           onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><PaymentDot paid={false} />{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
+                          <PaymentDot paid={false} />{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}
+                          <Wallet size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
                         </button> : last && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>}
                         {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
                           {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}

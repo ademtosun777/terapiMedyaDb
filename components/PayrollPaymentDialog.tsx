@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import { Button, Modal, Notice, field } from '@/components/ui'
-import { payrollMoney, num, parseAmount } from '@/lib/format'
+import { payrollMoney, num, parsePayrollAmount } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { cashPayrollCurrencies, payrollCurrencies, payrollPaymentColors, roundMoney, type Component, type Payroll } from '@/lib/payroll'
 import { suggestPayrollCash } from '@/lib/payroll-cash'
@@ -99,7 +99,7 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
   const rate = (code: string) => code === 'TRY' ? 1 : Number(rates?.date === date ? rates.rows.find(item => item.currency === code)?.rate_try : undefined)
   const tryEquivalent = (currency: string) => {
     if (currency === 'TRY' || !parts[currency]?.trim()) return null
-    const amount = parseAmount(parts[currency])
+    const amount = parsePayrollAmount(parts[currency])
     const exchange = rate(currency)
     return amount !== null && Number.isFinite(amount) && amount >= 0 && exchange > 0
       ? payrollMoney(roundMoney(amount * exchange), 'TRY') : null
@@ -109,7 +109,7 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
     return amount && <span className="tabular text-[#3e597e]">{amount}</span>
   }
   const baseRate = rate(row.currency)
-  const lines = codes.flatMap(currency => parts[currency]?.trim() ? [{ currency, amount: parseAmount(parts[currency]) }] : [])
+  const lines = codes.flatMap(currency => parts[currency]?.trim() ? [{ currency, amount: parsePayrollAmount(parts[currency]) }] : [])
   const total = roundMoney(lines.reduce((sum, line) => sum + roundMoney(Number(line.amount) * rate(line.currency) / baseRate), 0))
   const difference = roundMoney(remaining - total)
   const canRound = cash && row.currency === 'TRY' && total > 0 && Math.abs(difference) > 0 && Math.abs(difference) <= 100
@@ -129,7 +129,7 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
             : rates?.date !== date || !(baseRate > 0) ? tx('Ödeme kuru yükleniyor veya bulunamadı.', 'The exchange rate is loading or unavailable.') : null
 
   function proposeCash() {
-    const tryAmount = parts.TRY?.trim() ? parseAmount(parts.TRY) : 0
+    const tryAmount = parts.TRY?.trim() ? parsePayrollAmount(parts.TRY) : 0
     if (tryAmount === null || !Number.isFinite(tryAmount) || tryAmount < 0 || !(baseRate > 0)) {
       setError(tx('Geçerli bir TL tutarı girin ve kuru kontrol edin.', 'Enter a valid TRY amount and check the exchange rate.'))
       return
