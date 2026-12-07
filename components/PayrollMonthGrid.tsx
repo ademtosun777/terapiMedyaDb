@@ -146,9 +146,9 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     && row.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr').trim()))
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / DEFAULT_PAGE_SIZE) - 1))
   const paymentMethods = {
-    transfer: tx('Havale', 'Transfer'),
-    cash: tx('Elden', 'Cash'),
-    mixed: tx('Havale + Elden', 'Transfer + Cash'),
+    transfer: tx('Hesaba Havale', 'Bank transfer'),
+    cash: tx('Elden Ödeme', 'Cash payment'),
+    mixed: tx('Hesaba Havale + Elden', 'Bank transfer + Cash'),
   }
   const ordered = sort.key === 'roster' ? visible : sortRows(visible, sort, (row, key) => {
     if (key === 'member') return row.member
@@ -357,7 +357,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       <Stat label={tx('Toplam Maliyet', 'Total cost')} tint="#fdf1ec" value={summaryAmount('combined')} />
       <Stat label={tx('Personel Sayısı', 'Employee count')} tint="#eef6ee" value={rows ? personnel.size : '—'} />
         {([
-          ['official_amount', tx('Şirket Havale', 'Company transfer'), officialInput, setOfficialInput, '!bg-[#eef5fa] text-[#3e597e]'],
+          ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#dbe7fb] text-[#1e4fa3]'],
           ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f3eef9] text-[#644982]'],
         ] as const).map(([key, label, value, setValue, tint]) => <Card key={key} className="grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left">
           <label className="grid min-w-0 gap-1 text-xs font-medium">
@@ -403,8 +403,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
             </th>
             <th className="px-3 py-2.5 text-center text-xs">SGK</th>
             <SortTh k="method" sort={sort} onSort={sortColumn} firstDir="asc">{tx('Ödeme Tercihi', 'Payment preference')}</SortTh>
-            <SortTh k="official" sort={sort} onSort={sortColumn}>{tx('Şirket Havale', 'Company transfer')}</SortTh>
-            <th className={th}>{tx('Elden', 'Cash')}</th>
+            <SortTh k="official" sort={sort} onSort={sortColumn}>{tx('Şirket Hesabından', 'From company account')}</SortTh>
+            <th className={th}>{tx('Elden Ödeme', 'Cash payment')}</th>
             <SortTh k="sgk" sort={sort} onSort={sortColumn}>{tx('SGK Masrafı', 'Social security cost')}</SortTh>
             <th className={th}>{tx('Ödeme Tercihi | Ödeme Yap', 'Payment Preference | Make Payment')}</th>
             <th scope="col" className="w-20 min-w-20 border-l border-hairline px-2 py-2 text-center">{tx('İşlemler', 'Actions')}</th>
@@ -457,8 +457,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                 <option value="cash">{paymentMethods.cash}</option>{insured && <option value="mixed">{paymentMethods.mixed}</option>}
               </select></td>
               {([
-                ['official', tx('Şirket Havale', 'Company transfer'), insured, draft.official],
-                ['cash', tx('Elden', 'Cash'), insured && draft.method === 'mixed', draft.method === 'mixed' ? draft.cash : computed.valid ? num(computed.cash_amount) : ''],
+                ['official', tx('Şirket Hesabından', 'From company account'), insured, draft.official],
+                ['cash', tx('Elden Ödeme', 'Cash payment'), insured && draft.method === 'mixed', draft.method === 'mixed' ? draft.cash : computed.valid ? num(computed.cash_amount) : ''],
                 ['sgk', tx('SGK masrafı', 'Social security cost'), insured, draft.sgk],
               ] as const).map(([key, label, editable, value]) => <td key={key} className="px-2 py-1">
                 <input className={`${cell} w-[4.5rem] text-right tabular disabled:opacity-50`} value={editable || key === 'cash' ? value : ''} inputMode="decimal"
@@ -475,9 +475,9 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                   <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
                   : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="flex flex-wrap gap-x-2 gap-y-1 tabular text-gray-600">
                   {([
-                    ['official', tx('Şirket Havale', 'Company transfer'), computed.official_amount],
-                    ['transfer', tx('Dubai Ödeme', 'Dubai Payment'), computed.bank_amount - computed.official_amount],
-                    ['cash', tx('Elden', 'Cash'), computed.cash_amount],
+                    ['official', tx('Şirket Hesabından', 'From company account'), computed.official_amount],
+                    ['transfer', tx('Hesaba Havale', 'Bank transfer'), computed.bank_amount - computed.official_amount],
+                    ['cash', tx('Elden Ödeme', 'Cash payment'), computed.cash_amount],
                   ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <span key={key}>
                     <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[key].badge}`}>{label}</span>
                     {' · '}{payrollMoney(amount, draft.currency)}

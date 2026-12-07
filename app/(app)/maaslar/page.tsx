@@ -184,7 +184,7 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
             <SortTh k="insured" sort={sort} onSort={toggle} align="center">{tx('SGK', 'Insurance')}</SortTh>
             <SortTh k="amount" sort={sort} onSort={toggle} align="right">{tx('Maaş toplamı', 'Salary total')}</SortTh>
             <SortTh k="bank_amount" sort={sort} onSort={toggle} align="right">{tx('Banka', 'Bank')}</SortTh>
-            <SortTh k="cash_amount" sort={sort} onSort={toggle} align="right">{tx('Elden', 'Cash')}</SortTh>
+            <SortTh k="cash_amount" sort={sort} onSort={toggle} align="right">{tx('Elden Ödeme', 'Cash payment')}</SortTh>
             <th className="w-12" />
           </THead>
           <PagedRows columns={7} key={JSON.stringify([year, month, needle, sort])} rows={sortRows(visible, sort, (row, key) => key === 'employee_name' ? displayName(row) : row[key])} render={row => (
@@ -346,7 +346,7 @@ function PayrollEditor({ record, members, onClose, onSaved }: {
         </label>
         {([
           ['amount', tx('Toplam maaş', 'Total salary')], ['bank', tx('Banka', 'Bank')],
-          ['cash', tx('Elden', 'Cash')],
+          ['cash', tx('Elden Ödeme', 'Cash payment')],
         ] as const).map(([key, label]) => <label className="grid gap-1 text-sm" key={key}>{label}
           <input className={field} inputMode="decimal" value={values[key]} required={key === 'amount'} disabled={busy}
             onChange={event => setValues(previous => ({ ...previous, [key]: event.target.value }))} />

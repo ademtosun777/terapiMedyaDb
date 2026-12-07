@@ -59,7 +59,7 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
     const plan = row.payment_method ? [
       { name: tx('Şirket havalesi', 'Company transfer'), amount: Number(row.official_amount) },
       { name: tx('Banka', 'Bank'), amount: Number(row.bank_amount) - Number(row.official_amount) },
-      { name: tx('Nakit', 'Cash'), amount: Number(row.cash_amount) },
+      { name: tx('Elden Ödeme', 'Cash payment'), amount: Number(row.cash_amount) },
     ].filter(item => item.amount > 0) : []
     return { row, paid: paid.filter(item => item.component !== 'sgk'), outstanding, plan }
   })
@@ -68,7 +68,7 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
   const paymentChannels = {
     official: tx('Şirket havalesi', 'Company transfer'),
     transfer: tx('Banka', 'Bank'),
-    cash: tx('Nakit', 'Cash'),
+    cash: tx('Elden Ödeme', 'Cash payment'),
     sgk: tx('SGK', 'Insurance'),
   }
   const sortedItems = sortRows(items, sort, ({ row, paid, outstanding, plan }, key) => {
