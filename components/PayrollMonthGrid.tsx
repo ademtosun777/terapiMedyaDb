@@ -363,15 +363,15 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       <Stat label={tx('Toplam Maliyet', 'Total cost')} tint="#fdf1ec" value={summaryAmount('combined')} />
       <Stat label={tx('Personel Sayısı', 'Employee count')} tint="#eef6ee" value={rows ? personnel.size : '—'} />
       {([
-        ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#dbe7fb] text-[#1e4fa3]'],
-        ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f3eef9] text-[#644982]'],
-      ] as const).map(([key, label, value, setValue, tint]) => <Card key={key} className="grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left">
+        ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#6d3a06]'],
+        ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#854823]'],
+      ] as const).map(([key, label, value, setValue, cardBg, tint]) => <Card key={key} className={`grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left ${cardBg}`}>
         <label className="grid min-w-0 gap-1 text-xs font-medium">
           <span className="truncate" title={label}>{label}</span>
           <input className={`${cell} min-w-0 w-full text-left tabular ${tint}`} inputMode="decimal" value={value}
             placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
         </label>
-        <Button type="button" variant="ghost" className="justify-self-start !rounded-md !px-2 !py-1 !text-xs"
+        <Button type="button" className="justify-self-start !rounded-md !bg-[#fdefe5] !px-2 !py-1 !text-xs !text-[#87390b] hover:!bg-[#ffe1cd]"
           disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
       </Card>)}
     </div>
