@@ -310,7 +310,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
 
   const proposals = visible.filter(row => !row.current && !drafts[row.key] && calculate(initial(row, previousMonth, suggestions)).valid)
   const columnLabels = [
-    `${tx('Maaş', 'Salary')} - ${monthLabel(period, lang)}`, 'SGK', tx('Ödeme Tercihi', 'Payment preference'), tx('Şirket Havale', 'Company transfer'),
+    'SGK', tx('Ödeme Tercihi', 'Payment preference'), tx('Şirket Havale', 'Company transfer'),
     tx('Elden', 'Cash'), tx('SGK masrafı', 'Social security cost'), tx('Ödeme Tercihi | Ödeme Yap', 'Payment Preference | Make Payment'),
   ]
   const summaryAmount = (key: 'salary' | 'sgk' | 'combined') => {
@@ -371,6 +371,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
             {months.map(month => <th key={month} className={`${th} whitespace-nowrap px-2`} title={monthLabel(month, lang)}>
               {new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { timeZone: 'UTC', month: 'short', year: '2-digit' }).format(new Date(month))}
             </th>)}
+            <th scope="col" className="border-x border-[#efd4be] bg-[#f9dfcb] px-2 py-1.5 text-left text-[#73431f]">
+              <span className="block text-[10px]">{tx('Seçili Ay', 'Selected Month')}</span>
+              <span className="block whitespace-nowrap text-xs font-bold">{monthLabel(period, lang)}</span>
+            </th>
             {columnLabels.map(label => <th key={label} className={label === 'SGK' ? 'px-3 py-2.5 text-center text-xs' : th}>{label}</th>)}
             <th className={th}>{tx('Rapor', 'Report')}</th>
           </THead>
@@ -406,7 +410,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
                   }) : '—'}
                 </td>
               })}
-              <td className="px-2 py-1"><div className="flex items-center gap-1">
+              <td className="border-x border-[#efd4be] bg-[#fff4e9] px-2 py-1"><div className="flex items-center gap-1">
                 <input className={`${cell} w-[5.25rem] text-right tabular`} inputMode="decimal" value={draft.amount} disabled={busy}
                   aria-label={`${row.name} · ${tx('Maaş', 'Salary')}`} onChange={event => setCell(row, 'amount', event.target.value)} />
                 <span className="text-[10px] text-gray-600">{draft.currency === 'TRY' ? '₺' : draft.currency}</span>
