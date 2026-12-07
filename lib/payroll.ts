@@ -1,15 +1,15 @@
 export const payrollCurrencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
 export const cashPayrollCurrencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED']
 export const payrollPaymentColors = {
-  cash: { tint: '#ffe8d1', badge: 'bg-[#ffd9b3] text-[#8a3f00]' },
-  transfer: { tint: '#dcf5e6', badge: 'bg-[#c6efd6] text-[#14633a]' },
-  official: { tint: '#e1ebfc', badge: 'bg-[#cfe0fb] text-[#1d4a9a]' },
+  cash: { tint: '#b4ebbdff', badge: 'bg-[#d2e1d8] text-[#085b17]' },
+  transfer: { tint: '#dcf5e6ff', badge: 'bg-[#d3a3d9] text-[#32208d]' },
+  official: { tint: '#e1ebfc', badge: 'bg-[#ffb870] text-[#6d3a06]' },
   sgk: { tint: '#f3eef9', badge: 'bg-[#f3eef9] text-[#644982]' },
 }
 export const payrollComponents = [
   ['official', 'Şirket Hesabından', 'From company account'],
   ['transfer', 'Hesaba Havale', 'Bank transfer'],
-  ['cash', 'Elden Ödeme', 'Cash payment'],
+  ['cash', 'Nakit Ödeme', 'Cash payment'],
   ['sgk', 'SGK masrafı', 'Social security cost'],
 ] as const
 

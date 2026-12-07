@@ -62,8 +62,10 @@ function calculate(draft: Draft) {
   const valid = !!draft.method && !!draft.insured && (insured || draft.method !== 'mixed')
     && values.every(value => value != null && Number.isFinite(value) && value >= 0 && value <= 999_999_999_999.99)
     && total > 0 && cash >= 0 && cash <= left
-  return { valid, amount: total, official_amount: officialAmount, bank_amount: roundMoney(total - cash),
-    cash_amount: cash, sgk_cost: roundMoney(Number(sgk)) }
+  return {
+    valid, amount: total, official_amount: officialAmount, bank_amount: roundMoney(total - cash),
+    cash_amount: cash, sgk_cost: roundMoney(Number(sgk))
+  }
 }
 
 function matchingHistory(item: Payroll, record: Payroll) {
@@ -147,8 +149,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / DEFAULT_PAGE_SIZE) - 1))
   const paymentMethods = {
     transfer: tx('Hesaba Havale', 'Bank transfer'),
-    cash: tx('Elden Ödeme', 'Cash payment'),
-    mixed: tx('Hesaba Havale + Elden', 'Bank transfer + Cash'),
+    cash: tx('Nakit Ödeme', 'Cash payment'),
+    mixed: tx('Hesaba Havale + Nakit', 'Bank transfer + Cash'),
   }
   const ordered = sort.key === 'roster' ? visible : sortRows(visible, sort, (row, key) => {
     if (key === 'member') return row.member
@@ -221,12 +223,14 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         if (linked.has(member.id) || (!member.active && !member.end_date) ||
           (member.start_date && member.start_date >= nextPeriod) || (member.end_date && member.end_date < period)) continue
         const history = former.filter(item => item.team_member_id === member.id)
-        next.push({ key: 'team-' + member.id, name: member.payroll_name ?? member.full_name, member: member.id, current: null,
+        next.push({
+          key: 'team-' + member.id, name: member.payroll_name ?? member.full_name, member: member.id, current: null,
           history, active: member.active, preference: previousPlans.get(member.id), outsourceAmount: outsourceAmounts.get(member.id),
-          department: member.department?.name ?? history.find(item => item.position)?.position ?? '' })
+          department: member.department?.name ?? history.find(item => item.position)?.position ?? ''
+        })
       }
       const ids = [...new Set([...entries.filter(item => item.payment_method && item.period >= shiftPeriod(period, -3)),
-        ...previousPlans.values()].map(item => item.id))]
+      ...previousPlans.values()].map(item => item.id))]
       const payments = ids.length ? await supabase.from('payroll_payments').select('payroll_id,' + PAYROLL_PAYMENT_FIELDS)
         .in('payroll_id', ids).order('id', { ascending: false }).abortSignal(controller.signal) : { data: [], error: null }
       if (controller.signal.aborted) return
@@ -298,11 +302,13 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     const entries = changed.map(row => {
       const draft = drafts[row.key]
       const { valid, ...plan } = calculate(draft)
-      return { valid, name: row.name, payload: {
-        ...plan, id: row.current?.id ?? null, team_member_id: row.member, currency: draft.currency,
-        bonus_amount: row.current?.bonus_amount ?? null,
-        insured: draft.insured === 'true', payment_method: draft.method, original: row.current,
-      } }
+      return {
+        valid, name: row.name, payload: {
+          ...plan, id: row.current?.id ?? null, team_member_id: row.member, currency: draft.currency,
+          bonus_amount: row.current?.bonus_amount ?? null,
+          insured: draft.insured === 'true', payment_method: draft.method, original: row.current,
+        }
+      }
     })
     const invalid = entries.find(entry => !entry.valid)
     if (invalid) {
@@ -356,18 +362,18 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       <Stat label={tx('Toplam SGK Gideri', 'Total social security cost')} tint="#f3eef9" value={summaryAmount('sgk')} />
       <Stat label={tx('Toplam Maliyet', 'Total cost')} tint="#fdf1ec" value={summaryAmount('combined')} />
       <Stat label={tx('Personel Sayısı', 'Employee count')} tint="#eef6ee" value={rows ? personnel.size : '—'} />
-        {([
-          ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#dbe7fb] text-[#1e4fa3]'],
-          ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f3eef9] text-[#644982]'],
-        ] as const).map(([key, label, value, setValue, tint]) => <Card key={key} className="grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left">
-          <label className="grid min-w-0 gap-1 text-xs font-medium">
-            <span className="truncate" title={label}>{label}</span>
-            <input className={`${cell} min-w-0 w-full text-left tabular ${tint}`} inputMode="decimal" value={value}
-              placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
-          </label>
-          <Button type="button" variant="ghost" className="justify-self-start !rounded-md !px-2 !py-1 !text-xs"
-            disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
-        </Card>)}
+      {([
+        ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#dbe7fb] text-[#1e4fa3]'],
+        ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f3eef9] text-[#644982]'],
+      ] as const).map(([key, label, value, setValue, tint]) => <Card key={key} className="grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left">
+        <label className="grid min-w-0 gap-1 text-xs font-medium">
+          <span className="truncate" title={label}>{label}</span>
+          <input className={`${cell} min-w-0 w-full text-left tabular ${tint}`} inputMode="decimal" value={value}
+            placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
+        </label>
+        <Button type="button" variant="ghost" className="justify-self-start !rounded-md !px-2 !py-1 !text-xs"
+          disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
+      </Card>)}
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
@@ -388,165 +394,165 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     {error && <div className="mb-2"><Notice tone="red">{error}</Notice></div>}
     <Card className="min-w-0">
       <div className="overflow-x-auto rounded-t-2xl">
-      {!rows ? !error && <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !visible.length
-        ? <Empty>{tx('Personel bulunamadı.', 'No employees found.')}</Empty>
-        : <table className="w-full min-w-[1030px] text-xs">
-          <THead tint={TINT.team}>
-            <SortTh k="member" sort={sort} onSort={sortColumn} firstDir="asc">{tx('Personel ID', 'Employee ID')}</SortTh>
-            <th className={`${th} sticky left-0 z-10 bg-[#fdf1ec]`}>{tx('Personel', 'Employee')}</th>
-            {months.map(month => <th key={month} className={`${th} whitespace-nowrap px-2`} title={monthLabel(month, lang)}>
-              {new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { timeZone: 'UTC', month: 'short', year: '2-digit' }).format(new Date(month))}
-            </th>)}
-            <th scope="col" className="border-x border-[#efd4be] bg-[#f9dfcb] px-2 py-1.5 text-left text-[#73431f]">
-              <span className="block text-[10px]">{tx('Seçili Ay', 'Selected Month')}</span>
-              <span className="block whitespace-nowrap text-xs font-bold">{monthLabel(period, lang)}</span>
-            </th>
-            <th className="px-3 py-2.5 text-center text-xs">SGK</th>
-            <SortTh k="method" sort={sort} onSort={sortColumn} firstDir="asc">{tx('Ödeme Tercihi', 'Payment preference')}</SortTh>
-            <SortTh k="official" sort={sort} onSort={sortColumn}>{tx('Şirket Hesabından', 'From company account')}</SortTh>
-            <th className={th}>{tx('Elden Ödeme', 'Cash payment')}</th>
-            <SortTh k="sgk" sort={sort} onSort={sortColumn}>{tx('SGK Masrafı', 'Social security cost')}</SortTh>
-            <th className={th}>{tx('Ödeme Tercihi | Ödeme Yap', 'Payment Preference | Make Payment')}</th>
-            <th scope="col" className="w-20 min-w-20 border-l border-hairline px-2 py-2 text-center">{tx('İşlemler', 'Actions')}</th>
-          </THead>
-          <tbody>{tableRows.map(row => {
-            const draft = drafts[row.key] ?? initial(row, previousMonth, suggestions)
-            const current = row.current
-            const computed = calculate(draft)
-            const insured = draft.insured === 'true'
-            const payments = loaded?.payments.filter(item => item.payroll_id === current?.id) ?? []
-            const fullyPaid = (record: Payroll, paymentRows: Payment[]) => !!record.payment_method
-              && employeeComponents.every(([component]) => payrollRemaining(record, component, paymentRows) === 0)
-            return <tr key={row.key} className={`border-t border-hairline ${drafts[row.key] ? 'bg-brand-soft/50' : ''}`}>
-              <td className="whitespace-nowrap px-2 py-1.5 tabular text-gray-600">{row.member ?? '—'}</td>
-              <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
-                <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
-                  target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
-                  <span title={row.department || undefined}>{row.name}</span>
-                  <SalaryHistoryLine records={current ? [current, ...row.history] : row.history} currency={draft.currency} period={period} />
-                </Link>
-                {row.outsourceAmount != null && (!current || (current.currency === 'TRY' && Number(current.amount) !== row.outsourceAmount)) &&
-                  <p className="text-[11px] text-[#23665d]">{tx('Dış kaynak önerisi', 'Outsource suggestion')} · {payrollMoney(row.outsourceAmount, 'TRY')}</p>}
-                {!current && draft.amount && row.outsourceAmount == null && <p className="text-[11px] text-gray-600">{tx('Geçen ayın önerisi', 'Prior month suggestion')}</p>}
-              </td>
-              {months.map(month => {
-                const records = row.history.filter(item => item.period === month)
-                return <td key={month} className="whitespace-nowrap px-2 py-2 text-xs tabular text-gray-600">
-                  {records.length ? records.map(item => {
-                    const archivedPaid = isArchivedPayrollPaid(item)
-                    const paid = archivedPaid || fullyPaid(item, loaded?.payments.filter(payment => payment.payroll_id === item.id) ?? [])
-                    const status = paid ? tx('Ödendi', 'Paid') : item.payment_method ? tx('Açık', 'Open') : tx('Ödeme durumu bilinmiyor', 'Payment status unknown')
-                    return <Link key={item.id} href={`/maaslar?donem=${item.period}&kayit=${item.id}`}
-                      title={status} className="flex items-center gap-1.5 hover:text-brand hover:underline">
-                      {(archivedPaid || item.payment_method) && <PaymentDot paid={paid} />}
-                      <span className="sr-only">{status}</span>{payrollMoney(item.amount, item.currency)}
-                    </Link>
-                  }) : '—'}
+        {!rows ? !error && <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !visible.length
+          ? <Empty>{tx('Personel bulunamadı.', 'No employees found.')}</Empty>
+          : <table className="w-full min-w-[1030px] text-xs">
+            <THead tint={TINT.team}>
+              <SortTh k="member" sort={sort} onSort={sortColumn} firstDir="asc">{tx('Personel ID', 'Employee ID')}</SortTh>
+              <th className={`${th} sticky left-0 z-10 bg-[#fdf1ec]`}>{tx('Personel', 'Employee')}</th>
+              {months.map(month => <th key={month} className={`${th} whitespace-nowrap px-2`} title={monthLabel(month, lang)}>
+                {new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { timeZone: 'UTC', month: 'short', year: '2-digit' }).format(new Date(month))}
+              </th>)}
+              <th scope="col" className="border-x border-[#efd4be] bg-[#f9dfcb] px-2 py-1.5 text-left text-[#73431f]">
+                <span className="block text-[10px]">{tx('Seçili Ay', 'Selected Month')}</span>
+                <span className="block whitespace-nowrap text-xs font-bold">{monthLabel(period, lang)}</span>
+              </th>
+              <th className="px-3 py-2.5 text-center text-xs">SGK</th>
+              <SortTh k="method" sort={sort} onSort={sortColumn} firstDir="asc">{tx('Ödeme Tercihi', 'Payment preference')}</SortTh>
+              <SortTh k="official" sort={sort} onSort={sortColumn}>{tx('Şirket Hesabından', 'From company account')}</SortTh>
+              <th className={th}>{tx('Nakit Ödeme', 'Cash payment')}</th>
+              <SortTh k="sgk" sort={sort} onSort={sortColumn}>{tx('SGK Masrafı', 'Social security cost')}</SortTh>
+              <th className={th}>{tx('Ödeme Tercihi | Ödeme Yap', 'Payment Preference | Make Payment')}</th>
+              <th scope="col" className="w-20 min-w-20 border-l border-hairline px-2 py-2 text-center">{tx('İşlemler', 'Actions')}</th>
+            </THead>
+            <tbody>{tableRows.map(row => {
+              const draft = drafts[row.key] ?? initial(row, previousMonth, suggestions)
+              const current = row.current
+              const computed = calculate(draft)
+              const insured = draft.insured === 'true'
+              const payments = loaded?.payments.filter(item => item.payroll_id === current?.id) ?? []
+              const fullyPaid = (record: Payroll, paymentRows: Payment[]) => !!record.payment_method
+                && employeeComponents.every(([component]) => payrollRemaining(record, component, paymentRows) === 0)
+              return <tr key={row.key} className={`border-t border-hairline ${drafts[row.key] ? 'bg-brand-soft/50' : ''}`}>
+                <td className="whitespace-nowrap px-2 py-1.5 tabular text-gray-600">{row.member ?? '—'}</td>
+                <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
+                  <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
+                    target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
+                    <span title={row.department || undefined}>{row.name}</span>
+                    <SalaryHistoryLine records={current ? [current, ...row.history] : row.history} currency={draft.currency} period={period} />
+                  </Link>
+                  {row.outsourceAmount != null && (!current || (current.currency === 'TRY' && Number(current.amount) !== row.outsourceAmount)) &&
+                    <p className="text-[11px] text-[#23665d]">{tx('Dış kaynak önerisi', 'Outsource suggestion')} · {payrollMoney(row.outsourceAmount, 'TRY')}</p>}
+                  {!current && draft.amount && row.outsourceAmount == null && <p className="text-[11px] text-gray-600">{tx('Geçen ayın önerisi', 'Prior month suggestion')}</p>}
                 </td>
-              })}
-              <td className="border-x border-[#efd4be] bg-[#fff4e9] px-2 py-1"><div className="flex items-center gap-1">
-                <input className={`${cell} w-[5.25rem] text-right tabular`} inputMode="decimal" value={draft.amount} disabled={busy}
-                  aria-label={`${row.name} · ${tx('Maaş', 'Salary')}`} onChange={event => setCell(row, 'amount', event.target.value)} />
-                <span className="text-[10px] text-gray-600">{draft.currency === 'TRY' ? '₺' : draft.currency}</span>
-              </div></td>
-              <td className="px-2 py-1 text-center"><input type="checkbox" className="size-3.5 accent-brand" checked={insured} disabled={busy}
-                aria-label={`${row.name} · SGK`} onChange={event => setCell(row, 'insured', String(event.target.checked))} /></td>
-              <td className="px-2 py-1"><select className={`${cell} w-28`} value={draft.method} disabled={busy} aria-label={`${row.name} · ${tx('Ödeme Tercihi', 'Payment preference')}`}
-                onChange={event => setCell(row, 'method', event.target.value)}>
-                <option value="">—</option><option value="transfer">{paymentMethods.transfer}</option>
-                <option value="cash">{paymentMethods.cash}</option>{insured && <option value="mixed">{paymentMethods.mixed}</option>}
-              </select></td>
-              {([
-                ['official', tx('Şirket Hesabından', 'From company account'), insured, draft.official],
-                ['cash', tx('Elden Ödeme', 'Cash payment'), insured && draft.method === 'mixed', draft.method === 'mixed' ? draft.cash : computed.valid ? num(computed.cash_amount) : ''],
-                ['sgk', tx('SGK masrafı', 'Social security cost'), insured, draft.sgk],
-              ] as const).map(([key, label, editable, value]) => <td key={key} className="px-2 py-1">
-                <input className={`${cell} w-[4.5rem] text-right tabular disabled:opacity-50`} value={editable || key === 'cash' ? value : ''} inputMode="decimal"
-                  disabled={busy || !editable} placeholder="—" aria-label={`${row.name} · ${label}`}
-                  onChange={event => setCell(row, key, event.target.value)} />
-              </td>)}
-              <td className="min-w-[21rem] px-2 py-1 text-xs">
-                {current?.payment_method && payments.length === 0 && <button type="button" disabled={busy}
-                  className="float-right rounded p-1 text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
-                  title={tx('Planı sil', 'Delete plan')}
-                  aria-label={`${row.name} · ${tx('Planı sil', 'Delete plan')}`}
-                  onClick={() => setConfirm({ row: current })}><CircleX size={13} aria-hidden="true" /></button>}
-                {current && !drafts[row.key] && isArchivedPayrollPaid(current) ?
-                  <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
-                  : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="flex flex-wrap gap-x-2 gap-y-1 tabular text-gray-600">
-                  {([
-                    ['official', tx('Şirket Hesabından', 'From company account'), computed.official_amount],
-                    ['transfer', tx('Hesaba Havale', 'Bank transfer'), computed.bank_amount - computed.official_amount],
-                    ['cash', tx('Elden Ödeme', 'Cash payment'), computed.cash_amount],
-                  ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <span key={key}>
-                    <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[key].badge}`}>{label}</span>
-                    {' · '}{payrollMoney(amount, draft.currency)}
-                  </span>)}
-                </p> : <span className="text-muted">—</span>) : employeeComponents.map(([component, tr, en]) => {
-                  if (payrollTarget(current, component) <= 0) return null
-                  const remaining = payrollRemaining(current, component, payments)
-                  const componentPayments = payments.filter(item => item.component === component)
-                  const last = componentPayments[0]
-                  const paymentTotals = new Map<number, { name: string | null; amounts: Map<string, number> }>()
-                  for (const { expense } of componentPayments) {
-                    const account = paymentTotals.get(expense.account_id) ?? { name: expense.account?.name ?? null, amounts: new Map() }
-                    account.amounts.set(expense.currency, roundMoney((account.amounts.get(expense.currency) ?? 0) + Number(expense.amount)))
-                    paymentTotals.set(expense.account_id, account)
-                  }
-                  const prior = row.preference
-                  const previousAccount = loaded?.payments.find(item => item.payroll_id === prior?.id && item.component === component)?.expense.account_id
-                  const accountNames = [...new Set([...paymentTotals.values()].flatMap(({ name }) => name ? [name] : []))]
-                  return <div key={component} className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 py-0.5">
-                    <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
-                    <div className="space-y-0.5">
-                      <div className="flex min-w-0 items-center gap-x-1.5">
-                        {remaining > 0 ? <button type="button"
-                          className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-left hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
-                          title={tx('Ödeme Yap', 'Make Payment')} aria-label={`${row.name} · ${tx(tr, en)} · ${tx('Ödeme Yap', 'Make Payment')}`}
-                          onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
-                          <PaymentDot paid={false} /><span>{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
-                          <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
-                        </button> : last && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>}
-                        {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
-                          {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}
-                          <button type="button" disabled={busy}
-                            className="inline-grid size-4 shrink-0 place-items-center rounded-md text-[#b56a19] hover:text-[#8f5012] focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
-                            title={tx('Ödemeyi geri al', 'Reverse payment')} aria-label={tx('Ödemeyi geri al', 'Reverse payment')}
-                            onClick={() => setConfirm({ row: current, reverse: { component, latest: last.id } })}>
-                            <Undo2 size={12} aria-hidden="true" />
-                          </button>
-                        </span>}
-                      </div>
-                      {[...paymentTotals].map(([id, { name, amounts }]) => {
-                        const values = [...amounts].sort(([a], [b]) => Number(b === 'TRY') - Number(a === 'TRY'))
-                          .map(([currency, amount]) => payrollMoney(amount, currency))
-                        return <div key={id} className="text-[11px] tabular text-gray-600">
-                          {paymentTotals.size > 1 && name && `${name} · `}
-                          {values.join(' · ')}
-                        </div>
-                      })}
-                    </div>
-                  </div>
+                {months.map(month => {
+                  const records = row.history.filter(item => item.period === month)
+                  return <td key={month} className="whitespace-nowrap px-2 py-2 text-xs tabular text-gray-600">
+                    {records.length ? records.map(item => {
+                      const archivedPaid = isArchivedPayrollPaid(item)
+                      const paid = archivedPaid || fullyPaid(item, loaded?.payments.filter(payment => payment.payroll_id === item.id) ?? [])
+                      const status = paid ? tx('Ödendi', 'Paid') : item.payment_method ? tx('Açık', 'Open') : tx('Ödeme durumu bilinmiyor', 'Payment status unknown')
+                      return <Link key={item.id} href={`/maaslar?donem=${item.period}&kayit=${item.id}`}
+                        title={status} className="flex items-center gap-1.5 hover:text-brand hover:underline">
+                        {(archivedPaid || item.payment_method) && <PaymentDot paid={paid} />}
+                        <span className="sr-only">{status}</span>{payrollMoney(item.amount, item.currency)}
+                      </Link>
+                    }) : '—'}
+                  </td>
                 })}
-              </td>
-              <td className="w-20 min-w-20 border-l border-hairline px-2 py-1 text-center">
-                <div className="inline-flex items-center gap-1">
-                {current && <button type="button" disabled={busy}
-                  className={`inline-flex rounded-md p-1.5 hover:bg-[#fff3df] hover:text-[#b56a19] ${current.notes ? 'text-[#b56a19]' : 'text-muted'}`}
-                  title={current.notes || tx('Not ekle', 'Add note')} aria-label={`${row.name} · ${current.notes ? tx('Notu düzenle', 'Edit note') : tx('Not ekle', 'Add note')}`}
-                  onClick={() => { setError(''); setNote({ row: current, text: current.notes ?? '' }) }}>
-                  <Info size={15} />
-                </button>}
-                <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
-                  target="_blank" rel="noopener" className="inline-flex rounded-md p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
-                  title={tx('Maaş bordrosunu aç', 'Open payroll statement')} aria-label={`${row.name} · ${tx('Maaş bordrosunu aç', 'Open payroll statement')}`}>
-                  <FileText size={15} />
-                </Link>
-                </div>
-              </td>
-            </tr>
-          })}</tbody>
-        </table>}
+                <td className="border-x border-[#efd4be] bg-[#fff4e9] px-2 py-1"><div className="flex items-center gap-1">
+                  <input className={`${cell} w-[5.25rem] text-right tabular`} inputMode="decimal" value={draft.amount} disabled={busy}
+                    aria-label={`${row.name} · ${tx('Maaş', 'Salary')}`} onChange={event => setCell(row, 'amount', event.target.value)} />
+                  <span className="text-[10px] text-gray-600">{draft.currency === 'TRY' ? '₺' : draft.currency}</span>
+                </div></td>
+                <td className="px-2 py-1 text-center"><input type="checkbox" className="size-3.5 accent-brand" checked={insured} disabled={busy}
+                  aria-label={`${row.name} · SGK`} onChange={event => setCell(row, 'insured', String(event.target.checked))} /></td>
+                <td className="px-2 py-1"><select className={`${cell} w-28`} value={draft.method} disabled={busy} aria-label={`${row.name} · ${tx('Ödeme Tercihi', 'Payment preference')}`}
+                  onChange={event => setCell(row, 'method', event.target.value)}>
+                  <option value="">—</option><option value="transfer">{paymentMethods.transfer}</option>
+                  <option value="cash">{paymentMethods.cash}</option>{insured && <option value="mixed">{paymentMethods.mixed}</option>}
+                </select></td>
+                {([
+                  ['official', tx('Şirket Hesabından', 'From company account'), insured, draft.official],
+                  ['cash', tx('Nakit Ödeme', 'Cash payment'), insured && draft.method === 'mixed', draft.method === 'mixed' ? draft.cash : computed.valid ? num(computed.cash_amount) : ''],
+                  ['sgk', tx('SGK masrafı', 'Social security cost'), insured, draft.sgk],
+                ] as const).map(([key, label, editable, value]) => <td key={key} className="px-2 py-1">
+                  <input className={`${cell} w-[4.5rem] text-right tabular disabled:opacity-50`} value={editable || key === 'cash' ? value : ''} inputMode="decimal"
+                    disabled={busy || !editable} placeholder="—" aria-label={`${row.name} · ${label}`}
+                    onChange={event => setCell(row, key, event.target.value)} />
+                </td>)}
+                <td className="min-w-[21rem] px-2 py-1 text-xs">
+                  {current?.payment_method && payments.length === 0 && <button type="button" disabled={busy}
+                    className="float-right rounded p-1 text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
+                    title={tx('Planı sil', 'Delete plan')}
+                    aria-label={`${row.name} · ${tx('Planı sil', 'Delete plan')}`}
+                    onClick={() => setConfirm({ row: current })}><CircleX size={13} aria-hidden="true" /></button>}
+                  {current && !drafts[row.key] && isArchivedPayrollPaid(current) ?
+                    <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
+                    : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="flex flex-wrap gap-x-2 gap-y-1 tabular text-gray-600">
+                      {([
+                        ['official', tx('Şirket Hesabından', 'From company account'), computed.official_amount],
+                        ['transfer', tx('Hesaba Havale', 'Bank transfer'), computed.bank_amount - computed.official_amount],
+                        ['cash', tx('Nakit Ödeme', 'Cash payment'), computed.cash_amount],
+                      ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <span key={key}>
+                        <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[key].badge}`}>{label}</span>
+                        {' · '}{payrollMoney(amount, draft.currency)}
+                      </span>)}
+                    </p> : <span className="text-muted">—</span>) : employeeComponents.map(([component, tr, en]) => {
+                      if (payrollTarget(current, component) <= 0) return null
+                      const remaining = payrollRemaining(current, component, payments)
+                      const componentPayments = payments.filter(item => item.component === component)
+                      const last = componentPayments[0]
+                      const paymentTotals = new Map<number, { name: string | null; amounts: Map<string, number> }>()
+                      for (const { expense } of componentPayments) {
+                        const account = paymentTotals.get(expense.account_id) ?? { name: expense.account?.name ?? null, amounts: new Map() }
+                        account.amounts.set(expense.currency, roundMoney((account.amounts.get(expense.currency) ?? 0) + Number(expense.amount)))
+                        paymentTotals.set(expense.account_id, account)
+                      }
+                      const prior = row.preference
+                      const previousAccount = loaded?.payments.find(item => item.payroll_id === prior?.id && item.component === component)?.expense.account_id
+                      const accountNames = [...new Set([...paymentTotals.values()].flatMap(({ name }) => name ? [name] : []))]
+                      return <div key={component} className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 py-0.5">
+                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+                        <div className="space-y-0.5">
+                          <div className="flex min-w-0 items-center gap-x-1.5">
+                            {remaining > 0 ? <button type="button"
+                              className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-left hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                              title={tx('Ödeme Yap', 'Make Payment')} aria-label={`${row.name} · ${tx(tr, en)} · ${tx('Ödeme Yap', 'Make Payment')}`}
+                              onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
+                              <PaymentDot paid={false} /><span>{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
+                              <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
+                            </button> : last && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>}
+                            {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
+                              {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}
+                              <button type="button" disabled={busy}
+                                className="inline-grid size-4 shrink-0 place-items-center rounded-md text-[#b56a19] hover:text-[#8f5012] focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
+                                title={tx('Ödemeyi geri al', 'Reverse payment')} aria-label={tx('Ödemeyi geri al', 'Reverse payment')}
+                                onClick={() => setConfirm({ row: current, reverse: { component, latest: last.id } })}>
+                                <Undo2 size={12} aria-hidden="true" />
+                              </button>
+                            </span>}
+                          </div>
+                          {[...paymentTotals].map(([id, { name, amounts }]) => {
+                            const values = [...amounts].sort(([a], [b]) => Number(b === 'TRY') - Number(a === 'TRY'))
+                              .map(([currency, amount]) => payrollMoney(amount, currency))
+                            return <div key={id} className="text-[11px] tabular text-gray-600">
+                              {paymentTotals.size > 1 && name && `${name} · `}
+                              {values.join(' · ')}
+                            </div>
+                          })}
+                        </div>
+                      </div>
+                    })}
+                </td>
+                <td className="w-20 min-w-20 border-l border-hairline px-2 py-1 text-center">
+                  <div className="inline-flex items-center gap-1">
+                    {current && <button type="button" disabled={busy}
+                      className={`inline-flex rounded-md p-1.5 hover:bg-[#fff3df] hover:text-[#b56a19] ${current.notes ? 'text-[#b56a19]' : 'text-muted'}`}
+                      title={current.notes || tx('Not ekle', 'Add note')} aria-label={`${row.name} · ${current.notes ? tx('Notu düzenle', 'Edit note') : tx('Not ekle', 'Add note')}`}
+                      onClick={() => { setError(''); setNote({ row: current, text: current.notes ?? '' }) }}>
+                      <Info size={15} />
+                    </button>}
+                    <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
+                      target="_blank" rel="noopener" className="inline-flex rounded-md p-1.5 text-muted hover:bg-brand-soft hover:text-brand"
+                      title={tx('Maaş bordrosunu aç', 'Open payroll statement')} aria-label={`${row.name} · ${tx('Maaş bordrosunu aç', 'Open payroll statement')}`}>
+                      <FileText size={15} />
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            })}</tbody>
+          </table>}
       </div>
       <Pager page={currentPage} size={DEFAULT_PAGE_SIZE} total={visible.length} onPage={setPage} />
     </Card>
