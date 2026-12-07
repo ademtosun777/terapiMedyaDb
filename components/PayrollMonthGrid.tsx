@@ -473,9 +473,15 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                   onClick={() => setConfirm({ row: current })}><CircleX size={13} aria-hidden="true" /></button>}
                 {current && !drafts[row.key] && isArchivedPayrollPaid(current) ?
                   <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
-                  : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="tabular text-gray-600">
-                  <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors.transfer.badge}`}>{tx('Dubai Ödeme', 'Dubai Payment')}</span>
-                  {' · '}{payrollMoney(computed.bank_amount - computed.official_amount, draft.currency)}
+                  : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="flex flex-wrap gap-x-2 gap-y-1 tabular text-gray-600">
+                  {([
+                    ['official', tx('Şirket Havale', 'Company transfer'), computed.official_amount],
+                    ['transfer', tx('Dubai Ödeme', 'Dubai Payment'), computed.bank_amount - computed.official_amount],
+                    ['cash', tx('Elden', 'Cash'), computed.cash_amount],
+                  ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <span key={key}>
+                    <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[key].badge}`}>{label}</span>
+                    {' · '}{payrollMoney(amount, draft.currency)}
+                  </span>)}
                 </p> : <span className="text-muted">—</span>) : employeeComponents.map(([component, tr, en]) => {
                   if (payrollTarget(current, component) <= 0) return null
                   const remaining = payrollRemaining(current, component, payments)
