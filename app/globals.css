@@ -27,6 +27,11 @@ body {
   color: var(--ink);
 }
 
+html:has(.app-shell),
+body:has(.app-shell) {
+  overflow: hidden;
+}
+
 table :where(th, .font-semibold) {
   font-weight: 400;
 }

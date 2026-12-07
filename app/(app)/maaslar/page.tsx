@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
 import { PayrollMonthGrid } from '@/components/PayrollMonthGrid'
 import { PayrollStatements } from '@/components/PayrollStatements'
+import { OutsourcePayroll } from '@/components/OutsourcePayroll'
 import { DashboardArea } from '@/components/DashboardCharts'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field } from '@/components/ui'
@@ -25,9 +26,9 @@ const years = Array.from({ length: Math.max(1, yearNow - 2022 + 1) }, (_, index)
 
 export default function PayrollPage() {
   const { tx } = useLang()
-  const [tab, setTab] = useState<'entry' | 'archive' | 'matrix' | 'statements'>('entry')
+  const [tab, setTab] = useState<'entry' | 'archive' | 'matrix' | 'statements' | 'outsource'>('entry')
 
-  return <>
+  return <div className="payroll-page min-w-0">
     <PageHeader title={tx('Maaşlar', 'Payroll')}>
       <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {([
@@ -35,6 +36,7 @@ export default function PayrollPage() {
           ['archive', tx('Maaş Arşivi', 'Payroll Archive')],
           ['matrix', tx('Maaş Matrisi', 'Payroll Matrix')],
           ['statements', tx('Maaş Bordroları', 'Payroll Statements')],
+          ['outsource', tx('Dış Kaynak İşleri', 'Outsource Work')],
         ] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value}
           className={`rounded-lg px-3 py-1.5 text-xs ${tab === value ? 'bg-brand text-white' : 'text-ink'}`}
           onClick={() => setTab(value)}>{label}</button>)}
@@ -44,7 +46,8 @@ export default function PayrollPage() {
     {tab === 'archive' && <PayrollArchive key="archive" />}
     {tab === 'matrix' && <PayrollArchive key="matrix" matrix />}
     {tab === 'statements' && <PayrollStatements />}
-  </>
+    {tab === 'outsource' && <OutsourcePayroll onOpenPayroll={() => setTab('entry')} />}
+  </div>
 }
 
 function MonthlyPayrollEntry() {

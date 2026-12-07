@@ -85,7 +85,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const roleColor = me?.role ? ROLE_COLOR[me.role] : '#9CA3AF'
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-bg">
+    <div className="app-shell fixed inset-0 flex overflow-hidden bg-bg">
       {isMobile && sidebarOpen && <div className="fixed inset-0 z-20 bg-black/40" onClick={() => setSidebarOpen(false)} />}
 
       {/* Sidebar */}
@@ -165,7 +165,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 has-[.payroll-page]:overscroll-y-none md:p-4">
           <Suspense fallback={null}>
             <Guard loading={loading} role={me?.role ?? null} tx={tx}>{children}</Guard>
           </Suspense>
