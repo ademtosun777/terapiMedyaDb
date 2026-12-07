@@ -55,8 +55,10 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
       if (signal.aborted) return
       const problem = vendors.error ?? costs.error ?? payroll.error ?? members.error ?? subscriptions.error
       if (problem) { setError(problem.message); return }
-      setData({ period, vendors: vendors.data ?? [], costs: costs.data ?? [], payroll: payroll.data ?? [], members: members.data ?? [],
-        subscriptions: (subscriptions.data ?? []) as unknown as Subscription[] })
+      setData({
+        period, vendors: vendors.data ?? [], costs: costs.data ?? [], payroll: payroll.data ?? [], members: members.data ?? [],
+        subscriptions: (subscriptions.data ?? []) as unknown as Subscription[]
+      })
     })
     return () => controller.abort()
   }, [period, revision, supabase])
@@ -76,9 +78,11 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
     const table = supabase.from('outsource_costs')
     const result = cost.period === removalPeriod
       ? await table.update({ removed: true }).eq('id', cost.id).eq('removed', false).select('id').single()
-      : await table.insert({ vendor_id: cost.vendor_id, period: removalPeriod, project: cost.project, kind: cost.kind,
+      : await table.insert({
+        vendor_id: cost.vendor_id, period: removalPeriod, project: cost.project, kind: cost.kind,
         currency: cost.currency, amount: cost.amount, subscription_id: cost.subscription_id, notes: cost.notes,
-        removed: true }).select('id').single()
+        removed: true
+      }).select('id').single()
     setRemoveBusy(false)
     if (result.error) { setRemoveError(result.error.message); return }
     setRemoving(null)
@@ -114,8 +118,10 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
             amount: Number(price), currency: cost.kind === 'project' ? cost.currency : subscription?.currency ?? cost.currency,
           }
           const sharedSubscription = cost.subscription_id !== null && (subscriptionUses.get(cost.subscription_id) ?? 0) > 1
-          return { cost, subscription, sale,
-            margin: sale?.currency === cost.currency && !sharedSubscription ? roundMoney(sale.amount - Number(cost.amount)) : null }
+          return {
+            cost, subscription, sale,
+            margin: sale?.currency === cost.currency && !sharedSubscription ? roundMoney(sale.amount - Number(cost.amount)) : null
+          }
         })
         return <Card key={vendor.id} title={<span className="text-[#783d24]">{vendor.name} - {monthLabel(period, lang)}</span>}
           tint="#f3cbb4" className="min-w-0">
@@ -156,7 +162,7 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
                 <THead tint="#eef6f4"><th className={th}>{tx('İş / Proje', 'Work / Project')}</th><th className={th}>{tx('Tür', 'Type')}</th>
                   <th className={th}>{tx('Notlar', 'Notes')}</th>
                   <th className={`${th} text-right`}>{tx('Satış Tutarı', 'Sale amount')}</th>
-                  <th className={`${th} text-right`}>{tx('Dış Kaynak Maliyeti', 'Outsource cost')}</th>
+                  <th className={`${th} text-right`}>{tx('Dış Kaynak Ödeme', 'Outsource Cost')}</th>
                   <th className={`${th} text-right`}>{tx('Brüt Kâr', 'Gross profit')}</th><th className="w-20" /></THead>
                 <tbody>{work.map(({ cost, subscription, sale, margin }) => <tr key={cost.id} className="border-t border-hairline align-top">
                   <td className="px-3 py-2">{subscription ? subscriptionLabel(subscription) : cost.project}
@@ -249,8 +255,10 @@ function OutsourceEditor({ editor, vendors, members, subscriptions, period, sele
     setBusy(true); setError('')
     const supabase = createClient()
     const vendorRow = { name: name.trim(), team_member_id: member ? Number(member) : null, repeat_recurring: repeat }
-    const costRow = { vendor_id: Number(vendorId), period, project: name.trim(), kind, currency, amount: value,
-      subscription_id: kind === 'recurring' && subscription ? Number(subscription) : null, notes: notes.trim() || null, sale_amount: sale }
+    const costRow = {
+      vendor_id: Number(vendorId), period, project: name.trim(), kind, currency, amount: value,
+      subscription_id: kind === 'recurring' && subscription ? Number(subscription) : null, notes: notes.trim() || null, sale_amount: sale
+    }
     const result = editor.type === 'vendor'
       ? await (vendor ? supabase.from('outsource_vendors').update(vendorRow).eq('id', vendor.id) : supabase.from('outsource_vendors').insert(vendorRow)).select('id').single()
       : await (cost && !carried ? supabase.from('outsource_costs').update(costRow).eq('id', cost.id) : supabase.from('outsource_costs').insert(costRow)).select('id').single()
@@ -277,10 +285,10 @@ function OutsourceEditor({ editor, vendors, members, subscriptions, period, sele
           {members.map(item => <option key={item.id} value={item.id}>{item.payroll_name ?? item.full_name}</option>)}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={repeat} onChange={event => setRepeat(event.target.checked)} />
-        {tx('Abonelik işlerini sonraki aylara devret', 'Carry subscription work to future months')}
-      </label></> : <div className="grid grid-cols-2 gap-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={repeat} onChange={event => setRepeat(event.target.checked)} />
+          {tx('Abonelik işlerini sonraki aylara devret', 'Carry subscription work to future months')}
+        </label></> : <div className="grid grid-cols-2 gap-2">
         <label className="grid gap-1 text-sm">{tx('Dış kaynak', 'Vendor')}
           <select className={field} value={vendorId} disabled={carried} onChange={event => setVendorId(event.target.value)}>{vendors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         </label>
@@ -289,7 +297,7 @@ function OutsourceEditor({ editor, vendors, members, subscriptions, period, sele
             <option value="recurring">{tx('Abonelik', 'Subscription')}</option><option value="project">{tx('Ek iş', 'Extra work')}</option>
           </select>
         </label>
-        <label className="grid gap-1 text-sm">{tx('Dış Kaynak Maliyeti', 'Outsource cost')}<input className={field} value={amount} inputMode="decimal" required onChange={event => setAmount(event.target.value)} /></label>
+        <label className="grid gap-1 text-sm">{tx('Dış Kaynak Ödeme', 'Outsource Cost')}<input className={field} value={amount} inputMode="decimal" required onChange={event => setAmount(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">{tx('Para birimi', 'Currency')}
           <select className={field} value={currency} disabled={carried} onChange={event => setCurrency(event.target.value)}>{payrollCurrencies.map(code => <option key={code}>{code}</option>)}</select>
         </label>
