@@ -11,10 +11,11 @@ import { fmtDate, useLang } from '@/lib/i18n'
 import { PAYROLL_HISTORY_START, isArchivedPayrollPaid, payrollChartPoints, payrollComponents, payrollRemaining, roundMoney, type Payroll, type PayrollPayment } from '@/lib/payroll'
 
 type HistoryPayment = PayrollPayment & { payroll_id: number }
+type OutsourceItem = { period: string; project: string; kind: string; currency: string; amount: number }
 type StatementColumn = 'period' | 'salary' | 'planChannel' | 'planAmount' | 'paidChannel' | 'paidAmount' | 'due'
 
-export function PayrollEmployeeCard({ name, rows, payments, embedded }: {
-  name: string; rows: Payroll[]; payments: HistoryPayment[]; embedded?: boolean
+export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded }: {
+  name: string; rows: Payroll[]; payments: HistoryPayment[]; outsource: OutsourceItem[]; embedded?: boolean
 }) {
   const { lang, tx } = useLang()
   const [year, setYear] = useState('')
@@ -26,6 +27,16 @@ export function PayrollEmployeeCard({ name, rows, payments, embedded }: {
   const currencies = [...new Set(rows.map(row => row.currency))]
   const chartCurrency = currencies.includes(currency) ? currency : currencies.includes('TRY') ? 'TRY' : currencies[0] ?? 'TRY'
   const paidByRecord = new Map<number, HistoryPayment[]>()
+  const workByMonth = new Map<string, OutsourceItem[]>()
+  const firstRecordByMonth = new Map<string, number>()
+  for (const row of shown) {
+    if (!firstRecordByMonth.has(row.period)) firstRecordByMonth.set(row.period, row.id)
+  }
+  for (const item of outsource) {
+    const work = workByMonth.get(item.period) ?? []
+    work.push(item)
+    workByMonth.set(item.period, work)
+  }
   for (const item of payments) {
     const list = paidByRecord.get(item.payroll_id) ?? []
     list.push(item)
@@ -135,7 +146,12 @@ export function PayrollEmployeeCard({ name, rows, payments, embedded }: {
                   <th className="px-3 py-2.5 print:hidden"><span className="sr-only">{tx('Düzenle', 'Edit')}</span></th>
                 </tr></thead>
                 <tbody>{sortedItems.map(({ row, paid, outstanding, plan }) => <tr key={row.id} className="border-t border-hairline align-top">
-                  <td className="whitespace-nowrap px-3 py-2.5">{monthLabel(row.period, lang)}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="whitespace-nowrap">{monthLabel(row.period, lang)}</span>
+                    {firstRecordByMonth.get(row.period) === row.id && workByMonth.get(row.period)?.map((item, index) => <p key={index} className="mt-0.5 text-[11px] text-gray-600">
+                      {item.project} · <span className="whitespace-nowrap tabular">{payrollMoney(item.amount, item.currency)}</span>
+                    </p>)}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right tabular">{payrollMoney(row.amount, row.currency)}</td>
                   <td className="px-3 py-2.5">
                     {plan.length ? plan.map(item => <p key={item.name} className="whitespace-nowrap leading-5">{item.name}</p>) : '—'}

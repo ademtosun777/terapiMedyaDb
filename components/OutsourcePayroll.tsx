@@ -254,6 +254,14 @@ function OutsourceEditor({ editor, vendors, members, subscriptions, period, sele
     const result = editor.type === 'vendor'
       ? await (vendor ? supabase.from('outsource_vendors').update(vendorRow).eq('id', vendor.id) : supabase.from('outsource_vendors').insert(vendorRow)).select('id').single()
       : await (cost && !carried ? supabase.from('outsource_costs').update(costRow).eq('id', cost.id) : supabase.from('outsource_costs').insert(costRow)).select('id').single()
+    if (!result.error && editor.type === 'vendor' && member) {
+      const sync = await supabase.rpc('sync_outsource_payroll', { p_vendor: result.data.id, p_period: period })
+      if (sync.error) {
+        setBusy(false)
+        setError(tx('Dış kaynak kaydedildi, maaş aktarımı başarısız oldu.', 'The vendor was saved, but payroll sync failed.') + ` ${sync.error.message}`)
+        return
+      }
+    }
     setBusy(false)
     if (result.error) { setError(result.error.message); return }
     onSaved()

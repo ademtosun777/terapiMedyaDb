@@ -36,11 +36,14 @@ export default async function PayrollReportPage({ params, searchParams }: {
   if (error) throw new Error('Could not load the payroll report.')
   const rows = data as Payroll[]
   const ids = rows.map(row => row.id)
-  const { data: payments, error: paymentError } = ids.length
-    ? await supabase.from('payroll_payments').select('payroll_id,' + PAYROLL_PAYMENT_FIELDS).in('payroll_id', ids).order('id')
-    : { data: [], error: null }
+  const [{ data: payments, error: paymentError }, { data: outsource, error: outsourceError }] = await Promise.all([
+    ids.length ? supabase.from('payroll_payments').select('payroll_id,' + PAYROLL_PAYMENT_FIELDS).in('payroll_id', ids).order('id')
+      : { data: [], error: null },
+    key[1] === 'ekip' && ids.length ? supabase.rpc('outsource_payroll_history', { p_member: recordId }) : { data: [], error: null },
+  ])
   if (paymentError) throw new Error('Could not load the payroll payments.')
+  if (outsourceError) throw new Error('Could not load the outsource work history.')
 
   return <PayrollEmployeeCard name={employeeName} rows={rows}
-    payments={payments as unknown as (PayrollPayment & { payroll_id: number })[]} embedded={onizleme === '1'} />
+    payments={payments as unknown as (PayrollPayment & { payroll_id: number })[]} outsource={outsource ?? []} embedded={onizleme === '1'} />
 }
