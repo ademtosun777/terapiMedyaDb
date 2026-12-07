@@ -113,7 +113,9 @@ function SalaryHistoryLine({ records, currency, period }: { records: Payroll[]; 
   </svg>
 }
 
-export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeriod: string; initialRecord: number | null }) {
+export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevision }: {
+  initialPeriod: string; initialRecord: number | null; outsourceRevision: number
+}) {
   const { tx, lang } = useLang()
   const { me } = useMe()
   const supabase = useMemo(() => createClient(), [])
@@ -245,7 +247,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord }: { initialPeri
     }
     void load()
     return () => controller.abort()
-  }, [period, reload, supabase])
+  }, [outsourceRevision, period, reload, supabase])
 
   function setCell(row: Row, key: keyof Draft, value: string) {
     setMessage('')

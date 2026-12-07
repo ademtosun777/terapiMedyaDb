@@ -27,6 +27,7 @@ const years = Array.from({ length: Math.max(1, yearNow - 2022 + 1) }, (_, index)
 export default function PayrollPage() {
   const { tx } = useLang()
   const [tab, setTab] = useState<'entry' | 'archive' | 'matrix' | 'statements' | 'outsource'>('entry')
+  const [payrollRevision, setPayrollRevision] = useState(0)
 
   return <div className="payroll-page min-w-0">
     <PageHeader title={tx('Maaşlar', 'Payroll')}>
@@ -42,22 +43,23 @@ export default function PayrollPage() {
           onClick={() => setTab(value)}>{label}</button>)}
       </div>
     </PageHeader>
-    <div hidden={tab !== 'entry'}><Suspense fallback={null}><MonthlyPayrollEntry /></Suspense></div>
+    <div hidden={tab !== 'entry'}><Suspense fallback={null}><MonthlyPayrollEntry revision={payrollRevision} /></Suspense></div>
     {tab === 'archive' && <PayrollArchive key="archive" />}
     {tab === 'matrix' && <PayrollArchive key="matrix" matrix />}
     {tab === 'statements' && <PayrollStatements />}
-    {tab === 'outsource' && <OutsourcePayroll onOpenPayroll={() => setTab('entry')} />}
+    {tab === 'outsource' && <OutsourcePayroll onOpenPayroll={() => setTab('entry')}
+      onCostsChanged={() => setPayrollRevision(value => value + 1)} />}
   </div>
 }
 
-function MonthlyPayrollEntry() {
+function MonthlyPayrollEntry({ revision }: { revision: number }) {
   const params = useSearchParams()
   const requestedPeriod = params.get('donem') ?? ''
   const requestedRecord = Number(params.get('kayit'))
   const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)
   const period = /^\d{4}-(0[1-9]|1[0-2])-01$/.test(requestedPeriod) ? requestedPeriod : `${currentMonth}-01`
   const record = Number.isSafeInteger(requestedRecord) && requestedRecord > 0 ? requestedRecord : null
-  return <PayrollMonthGrid key={`${period}:${record}`} initialPeriod={period} initialRecord={record} />
+  return <PayrollMonthGrid key={`${period}:${record}`} initialPeriod={period} initialRecord={record} outsourceRevision={revision} />
 }
 
 function PayrollArchive({ matrix = false }: { matrix?: boolean }) {

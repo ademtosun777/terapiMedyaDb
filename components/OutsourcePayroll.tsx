@@ -28,7 +28,7 @@ function subscriptionPrice(item: Subscription | undefined) {
   return item && item.ads_pricing !== 'commission' && item.unit_price != null ? Number(item.unit_price) : null
 }
 
-export function OutsourcePayroll({ onOpenPayroll }: { onOpenPayroll: () => void }) {
+export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayroll: () => void; onCostsChanged: () => void }) {
   const { lang, tx } = useLang()
   const supabase = useMemo(() => createClient(), [])
   const [period, setPeriod] = useState(() => `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)}-01`)
@@ -68,7 +68,7 @@ export function OutsourcePayroll({ onOpenPayroll }: { onOpenPayroll: () => void 
     subscriptionUses.set(cost.subscription_id, (subscriptionUses.get(cost.subscription_id) ?? 0) + 1)
   }
   const selected = vendors.length === 1 ? vendors[0] : undefined
-  function saved() { setEditor(null); setError(''); setRevision(value => value + 1) }
+  function saved() { setEditor(null); setError(''); setRevision(value => value + 1); onCostsChanged() }
   async function removeCost() {
     if (!removing || removeBusy) return
     const { cost, period: removalPeriod } = removing
@@ -120,6 +120,12 @@ export function OutsourcePayroll({ onOpenPayroll }: { onOpenPayroll: () => void 
         return <Card key={vendor.id} title={<span className="text-[#783d24]">{vendor.name} - {monthLabel(period, lang)}</span>}
           tint="#f3cbb4" className="min-w-0">
           <div className="grid gap-2 p-3">
+            {!vendor.team_member_id && <p className="text-xs text-[#783d24]">
+              {tx('Bu dış kaynağın Terapi Team bağlantısı yok.', 'This vendor has no Terapi Team link.')}{' '}
+              <button type="button" className="underline hover:text-brand" onClick={() => setEditor({ type: 'vendor', vendor })}>
+                {tx('Maaş bağlantısını seç', 'Choose payroll link')}
+              </button>
+            </p>}
             {currencies.map(currency => {
               const currencyWork = work.filter(item => item.cost.currency === currency)
               const comparable = currencyWork.filter(item => item.margin !== null)
