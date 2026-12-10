@@ -30,7 +30,7 @@ type Statement = {
   orders: {
     id: number; legacy_id: number | null; order_date: string; due_date: string; period: string | null; service: string
     project: string | null; currency: string; subtotal: number; tax: number; total: number; invoice_type: string
-    paid: number; remaining: number; notes: string | null; responsible: string | null
+    paid: number; remaining: number; notes: string | null; responsible: string | null; cost: number | null
   }[]
   payments: {
     id: number; payment_date: string; currency: string; amount: number; notes: string | null
@@ -49,7 +49,7 @@ function payStatus(o: Statement['orders'][number], tx: Tx) {
 
 export default function CustomerCard() {
   const { sort: paymentSort, toggle: paymentToggle } = useSort<'date' | 'account' | 'amount' | 'allocated' | 'note'>({ key: 'date', dir: 'desc' })
-  const { sort: orderSort, toggle: orderToggle } = useSort<'no' | 'date' | 'due' | 'service' | 'invoice' | 'total' | 'paid' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
+  const { sort: orderSort, toggle: orderToggle } = useSort<'no' | 'date' | 'due' | 'service' | 'invoice' | 'total' | 'cost' | 'paid' | 'remaining' | 'status'>({ key: 'date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const { me } = useMe()
   const finance = canFinance(me?.role)
@@ -350,15 +350,16 @@ export default function CustomerCard() {
             <THead tint="#f6f4fb">
               {finance && <th className={th}><span className="sr-only">{tx('Tahsilat için seç', 'Select for payment')}</span></th>}
               <SortTh k="no" sort={orderSort} onSort={orderToggle}>{tx('ID', 'ID')}</SortTh><SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
-              <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh><SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
+              <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh>{finance && <SortTh k="cost" sort={orderSort} onSort={orderToggle} align="right">{tx('Maliyet', 'Cost')}</SortTh>}<SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
               <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
             </THead>
-            <PagedRows columns={finance ? 11 : 9} rows={sortRows(orders, orderSort, (o, key) => ({
+            <PagedRows columns={finance ? 12 : 9} rows={sortRows(orders, orderSort, (o, key) => ({
               no: o.legacy_id ?? o.id, date: o.order_date,
               due: o.due_date,
               service: o.service,
               invoice: invoiceLabel(o.invoice_type, lang),
               total: Number(o.total),
+              cost: Number(o.cost ?? 0),
               paid: Number(o.paid),
               remaining: Number(o.remaining),
               status: Number(o.remaining) <= 0.05 ? 0 : Number(o.paid) > 0.05 ? 1 : o.due_date < today() ? 3 : 2,
@@ -381,6 +382,12 @@ export default function CustomerCard() {
                 </td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(o.invoice_type, lang)}</td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
+                {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
+                  {Number(o.cost) > 0 ? <>
+                    <p>{money(o.cost, o.currency)}</p>
+                    <p className={`text-[11px] ${Number(o.subtotal) - Number(o.cost) < 0 ? 'text-red-600' : 'text-muted'}`}>{tx('Kâr', 'Profit')} {money(Number(o.subtotal) - Number(o.cost), o.currency)}</p>
+                  </> : <span className="text-muted">—</span>}
+                </td>}
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
                   {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}

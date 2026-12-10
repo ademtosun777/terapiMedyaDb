@@ -21,7 +21,7 @@ type Row = OrderRow & {
   primary_contact: string | null; tax_rate: number; completed_date: string | null; done: boolean
 }
 type Status = '' | 'open' | 'overdue' | 'paid'
-type Totals = { currency: string; subtotal: number; total: number; remaining: number | null; n: number }
+type Totals = { currency: string; subtotal: number; total: number; remaining: number | null; n: number; cost: number }
 const CUR_ORDER = (c: string) => { const i = ['TRY', 'USD', 'EUR', 'GBP'].indexOf(c); return i < 0 ? 9 : i }
 
 const today = () => new Date().toLocaleDateString('sv-SE')
@@ -139,7 +139,8 @@ function OrdersList() {
           primary={{ label: tx('Sipariş sayısı', 'Order count'), value: count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB'), hint: tx('Seçili filtreye göre', 'Based on current filters') }}
           items={[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).map(t => ({
             label: t.currency, value: money(t.total, t.currency),
-            hint: tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`),
+            hint: tx(`KDV hariç ${money(t.subtotal, t.currency)} · kalan ${money(t.remaining ?? 0, t.currency)}`, `excl. VAT ${money(t.subtotal, t.currency)} · open ${money(t.remaining ?? 0, t.currency)}`)
+              + (finance ? tx(` · maliyet ${money(t.cost, t.currency)} · kâr ${money(Number(t.subtotal) - Number(t.cost), t.currency)}`, ` · cost ${money(t.cost, t.currency)} · profit ${money(Number(t.subtotal) - Number(t.cost), t.currency)}`) : ''),
             tone: Number(t.remaining ?? 0) > 0.05 ? 'orange' : undefined,
           }))} />
         <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} /></div>
@@ -179,6 +180,7 @@ function OrdersList() {
                 <SortTh k="service" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Verilen hizmet', 'Service')}</SortTh>
                 <SortTh k="person" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} firstDir="asc">{tx('Sorumlu', 'Responsible')}</SortTh>
                 <SortTh k="total" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('KDV’li fiyat', 'Price incl. VAT')}</SortTh>
+                {finance && <th className={th + ' text-right'} scope="col">{tx('Maliyet', 'Cost')}</th>}
                 <SortTh k="paid" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Ödenen tutar', 'Amount paid')}</SortTh>
                 <SortTh k="remaining" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))} align="right">{tx('Kalan tutar', 'Amount due')}</SortTh>
                 <SortTh k="status" sort={sort} onSort={(k, dir) => change(() => toggle(k, dir))}>{tx('Durum', 'Status')}</SortTh>
@@ -216,6 +218,12 @@ function OrdersList() {
                         ? tx('KDV:', 'VAT:') + ' ' + new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(Number(r.tax_rate) / 100) + ' · ' + money(r.tax, r.currency)
                         : '—'}</p>
                     </td>
+                    {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap align-top">
+                      {Number(r.cost) > 0 ? <>
+                        <p>{money(r.cost, r.currency)}</p>
+                        <p className={`text-xs ${Number(r.subtotal) - Number(r.cost) < 0 ? 'text-red-600' : 'text-muted'}`}>{tx('Kâr', 'Profit')} {money(Number(r.subtotal) - Number(r.cost), r.currency)}</p>
+                      </> : <span className="text-muted">—</span>}
+                    </td>}
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-500">{money(r.paid, r.currency)}</td>
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
                       {Number(r.remaining) > 0.05 ? money(r.remaining, r.currency) : '—'}
