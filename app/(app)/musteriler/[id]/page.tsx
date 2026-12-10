@@ -382,11 +382,11 @@ export default function CustomerCard() {
                   <p>{o.service}</p>
                   {(o.project || o.notes) && <p className="text-xs text-muted">{[o.project, o.notes].filter(Boolean).join(' · ')}</p>}
                 </td>
-                <td className="px-3 py-2 text-xs whitespace-nowrap">
-                  <p>{invoiceLabel(o.invoice_type, lang)}</p>
-                  <p className="text-[11px] text-red-600">{Number(o.tax) > 0 ? tx('KDV:', 'VAT:') + ' ' + money(o.tax, o.currency) : '—'}</p>
+                <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(o.invoice_type, lang)}</td>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap">
+                  <p>{money(o.total, o.currency)}</p>
+                  {Number(o.tax) > 0 && <p className="text-[11px] text-[#5b45a8]">{tx('KDV:', 'VAT:')} {money(o.tax, o.currency)}</p>}
                 </td>
-                <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
                 {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
                   {<>
                     <p>{money(o.cost, o.currency)}</p>

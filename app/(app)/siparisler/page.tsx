@@ -216,7 +216,7 @@ function OrdersList() {
                     <td className="px-3 py-2 align-top">{r.responsible ?? '—'}</td>
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap">
                       <p className="font-semibold">{money(r.total, r.currency)}</p>
-                      <p className="text-xs text-red-600">{Number(r.tax_rate) > 0
+                      <p className="text-xs text-[#5b45a8]">{Number(r.tax_rate) > 0
                         ? tx('KDV:', 'VAT:') + ' ' + new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(Number(r.tax_rate) / 100) + ' · ' + money(r.tax, r.currency)
                         : '—'}</p>
                     </td>
