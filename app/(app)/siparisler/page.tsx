@@ -222,7 +222,7 @@ function OrdersList() {
                     </td>
                     {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap align-top">
                       {<>
-                        <p className="text-[#2f80d8]">{money(r.cost, r.currency)}</p>
+                        <p className="text-[#2f80d8]">{Number(r.cost) ? money(r.cost, r.currency) : <span className="text-muted">—</span>}</p>
                         <p className={`text-xs ${profitColor(Number(r.subtotal) - Number(r.cost))}`}>{tx('Kâr:', 'Profit:')} {money(Number(r.subtotal) - Number(r.cost), r.currency)}</p>
                       </>}
                     </td>}
