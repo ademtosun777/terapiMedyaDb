@@ -389,7 +389,7 @@ export default function CustomerCard() {
                 </td>
                 {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
                   {<>
-                    <p className="text-[#1d4a9a]">{money(o.cost, o.currency)}</p>
+                    <p className="text-[#2f80d8]">{money(o.cost, o.currency)}</p>
                     <p className={`text-[11px] ${profitColor(Number(o.subtotal) - Number(o.cost))}`}>{tx('Kâr:', 'Profit:')} {money(Number(o.subtotal) - Number(o.cost), o.currency)}</p>
                   </>}
                 </td>}
