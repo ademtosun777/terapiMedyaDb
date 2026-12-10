@@ -384,15 +384,13 @@ export default function CustomerCard() {
                 </td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">
                   <p>{invoiceLabel(o.invoice_type, lang)}</p>
-                  <p className="text-muted">{Number(o.tax) > 0 && Number(o.subtotal) > 0
-                    ? tx('KDV:', 'VAT:') + ' ' + new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(Number(o.tax) / Number(o.subtotal)) + ' · ' + money(o.tax, o.currency)
-                    : '—'}</p>
+                  <p className="text-muted">{Number(o.tax) > 0 ? tx('KDV:', 'VAT:') + ' ' + money(o.tax, o.currency) : '—'}</p>
                 </td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
                 {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
                   {Number(o.cost) > 0 ? <>
                     <p>{money(o.cost, o.currency)}</p>
-                    <p className={`text-[11px] ${profitColor(Number(o.subtotal) - Number(o.cost))}`}>{tx('Kâr', 'Profit')} {money(Number(o.subtotal) - Number(o.cost), o.currency)}</p>
+                    <p className={`text-[11px] ${profitColor(Number(o.subtotal) - Number(o.cost))}`}>{tx('Kâr:', 'Profit:')} {money(Number(o.subtotal) - Number(o.cost), o.currency)}</p>
                   </> : <span className="text-muted">—</span>}
                 </td>}
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>

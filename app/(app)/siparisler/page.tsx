@@ -223,7 +223,7 @@ function OrdersList() {
                     {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap align-top">
                       {Number(r.cost) > 0 ? <>
                         <p>{money(r.cost, r.currency)}</p>
-                        <p className={`text-xs ${profitColor(Number(r.subtotal) - Number(r.cost))}`}>{tx('Kâr', 'Profit')} {money(Number(r.subtotal) - Number(r.cost), r.currency)}</p>
+                        <p className={`text-xs ${profitColor(Number(r.subtotal) - Number(r.cost))}`}>{tx('Kâr:', 'Profit:')} {money(Number(r.subtotal) - Number(r.cost), r.currency)}</p>
                       </> : <span className="text-muted">—</span>}
                     </td>}
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-500">{money(r.paid, r.currency)}</td>
