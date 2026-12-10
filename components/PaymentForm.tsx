@@ -33,6 +33,11 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   const [auto, setAuto] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [foreign, setForeign] = useState(false)
+  const [receivedCurrency, setReceivedCurrency] = useState('GBP')
+  const [receivedAmount, setReceivedAmount] = useState('')
+  const received = parseAmount(receivedAmount)
+  const rate = selection && received && received > 0 ? selection.amount / received : null
 
   function changeCurrency(next: string) {
     if (next === currency) return
@@ -52,16 +57,23 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
     if (value === null || Number.isNaN(value) || value <= 0) return setError(tx('Geçerli bir tutar yazın.', 'Enter a valid amount.'))
     setSaving(true)
     setError('')
+    if (selection && foreign && (!received || received <= 0)) { setSaving(false); return setError(tx('Gelen tutarı yazın.', 'Enter the amount received.')) }
     if (selection) {
-      const { error } = await supabase.rpc('record_selected_order_payment', {
+      const common = {
         p_company: companyId, p_account: Number(accountId), p_date: date, p_currency: selection.currency,
         p_total: value, p_order_ids: selection.ids, p_notes: notes.trim() || null,
-      })
+      }
+      const { error } = foreign
+        ? await supabase.rpc('record_selected_order_payment_fx', { ...common, p_received_currency: receivedCurrency, p_received_amount: received })
+        : await supabase.rpc('record_selected_order_payment', common)
       setSaving(false)
       if (error) return setError(error.message.startsWith('Order balances changed')
         ? tx('Sipariş bakiyeleri değişti. Müşteri kartını yenileyip yeniden seçin.', 'Order balances changed. Refresh the customer card and select again.')
         : error.message)
-      onSaved(tx(money(value, currency) + ' seçili siparişlere işlendi.', money(value, currency) + ' applied to the selected orders.'))
+      onSaved(foreign
+        ? tx(`${money(value, currency)} seçili siparişlere işlendi; hesaba ${money(received, receivedCurrency)} olarak girdi.`,
+          `${money(value, currency)} applied to the selected orders; ${money(received, receivedCurrency)} entered the account.`)
+        : tx(money(value, currency) + ' seçili siparişlere işlendi.', money(value, currency) + ' applied to the selected orders.'))
       return
     }
     const { data, error } = await supabase.from('payments')
@@ -107,6 +119,27 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
         </label>
       </div>
+      {selection && <div className={embedded ? "mt-3 grid gap-3 sm:grid-cols-2" : "grid gap-3 px-4 pb-3 sm:grid-cols-2 lg:grid-cols-5"}>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-5">
+          <input type="checkbox" checked={foreign} onChange={e => setForeign(e.target.checked)} />
+          {tx('Başka para biriminde alındı', 'Received in another currency')}
+        </label>
+        {foreign && <>
+          <label className="text-xs font-semibold">{tx('Gelen para birimi', 'Received currency')}
+            <select value={receivedCurrency} onChange={e => setReceivedCurrency(e.target.value)} className={`${field} w-full mt-1`}>
+              {['GBP', 'EUR', 'USD', 'AED', 'TRY'].filter(c => c !== selection.currency).map(c => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
+            <input inputMode="decimal" value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
+          </label>
+          <p className="self-end pb-2 text-xs text-gray-600 sm:col-span-2 lg:col-span-3">
+            {rate ? tx(`Kur: 1 ${receivedCurrency} = ${num(rate)} ${selection.currency}. Siparişler ${money(selection.amount, selection.currency)} ile kapanır, hesaba ${money(received, receivedCurrency)} girer.`,
+              `Rate: 1 ${receivedCurrency} = ${num(rate)} ${selection.currency}. Orders close with ${money(selection.amount, selection.currency)}; ${money(received, receivedCurrency)} enters the account.`)
+              : tx('Gelen tutarı yazınca kur hesaplanır.', 'The rate is calculated once you enter the amount received.')}
+          </p>
+        </>}
+      </div>}
       <div className={embedded ? "mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3" : "flex flex-wrap items-center gap-3 px-4 pb-4"}>
         {!selection && <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />
