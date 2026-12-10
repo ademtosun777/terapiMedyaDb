@@ -7,7 +7,7 @@ import { PagedRows } from '@/components/Pager'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeftRight, Landmark, Wallet, UserRound, Globe, Plus, ArrowDownLeft, ArrowUpRight, Coins, Info, ListOrdered, PlusCircle, Pencil } from 'lucide-react'
+import { ArrowLeftRight, Landmark, Wallet, UserRound, Globe, Plus, ArrowDownLeft, ArrowUpRight, Coins, Info, ListOrdered, PlusCircle, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
@@ -245,6 +245,14 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
   const currency = acc.lines.some(line => line.currency === selectedCurrency) ? selectedCurrency : acc.main_currency
   const [range, setRange] = useState<Range>(defaultRange('3m'))
   const [rows, setRows] = useState<Movement[] | null>(null)
+  const [removed, setRemoved] = useState(0)
+
+  async function removeMove(m: Movement) {
+    if (!window.confirm(tx('Bu kasa hareketi silinsin mi? Bu işlem geri alınamaz.', 'Delete this cash move? This cannot be undone.'))) return
+    const { error } = await supabase.from('account_moves').delete().eq('id', m.ref_id)
+    if (error) return window.alert(error.message)
+    setRemoved(r => r + 1)
+  }
 
   useEffect(() => {
     let live = true
@@ -252,7 +260,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
     supabase.rpc('account_statement', { p_account: acc.id, p_currency: currency, p_from: from, p_to: to })
       .then(({ data }) => { if (live) setRows((data as Movement[]) ?? []) })
     return () => { live = false }
-  }, [supabase, acc.id, currency, range, reload])
+  }, [supabase, acc.id, currency, range, reload, removed])
 
   const line = acc.lines.find(l => l.currency === currency)
   const label = (k: Movement['kind']) => ({
@@ -311,6 +319,9 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
                     {(m.kind === 'payment' || m.kind === 'expense') && <button type="button" onClick={() => onReassign(m)}
                       aria-label={tx('Hesabı değiştir', 'Change account')} title={tx('Hesabı değiştir', 'Change account')}
                       className="rounded-lg p-1.5 text-gray-600 hover:bg-brand-soft hover:text-brand"><ArrowLeftRight size={15} aria-hidden="true" /></button>}
+                    {m.kind === 'move' && <button type="button" onClick={() => removeMove(m)}
+                      aria-label={tx('Kasa hareketini sil', 'Delete cash move')} title={tx('Kasa hareketini sil', 'Delete cash move')}
+                      className="rounded-lg p-1.5 text-gray-600 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden="true" /></button>}
                   </td>}
                 </tr>
               )} />
