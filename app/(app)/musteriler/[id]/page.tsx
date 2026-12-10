@@ -388,10 +388,10 @@ export default function CustomerCard() {
                 </td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
                 {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
-                  {Number(o.cost) > 0 ? <>
+                  {<>
                     <p>{money(o.cost, o.currency)}</p>
                     <p className={`text-[11px] ${profitColor(Number(o.subtotal) - Number(o.cost))}`}>{tx('Kâr:', 'Profit:')} {money(Number(o.subtotal) - Number(o.cost), o.currency)}</p>
-                  </> : <span className="text-muted">—</span>}
+                  </>}
                 </td>}
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
