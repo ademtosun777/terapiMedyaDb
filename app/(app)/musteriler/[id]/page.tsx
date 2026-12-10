@@ -384,7 +384,7 @@ export default function CustomerCard() {
                 </td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">
                   <p>{invoiceLabel(o.invoice_type, lang)}</p>
-                  <p className="text-muted">{Number(o.tax) > 0 ? tx('KDV:', 'VAT:') + ' ' + money(o.tax, o.currency) : '—'}</p>
+                  <p className="text-[11px] text-red-600">{Number(o.tax) > 0 ? tx('KDV:', 'VAT:') + ' ' + money(o.tax, o.currency) : '—'}</p>
                 </td>
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(o.total, o.currency)}</td>
                 {finance && <td className="px-3 py-2 text-right tabular whitespace-nowrap">
