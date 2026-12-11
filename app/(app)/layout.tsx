@@ -102,7 +102,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-start px-4 flex-shrink-0 border-b border-line" style={{ height: 69 }}>
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
-            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={160} height={40} className="shrink-0 max-w-none" style={{ width: 160, height: 40 }} />
+            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={208} height={52} className="shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
             : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>

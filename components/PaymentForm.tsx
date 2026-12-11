@@ -43,7 +43,11 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   const received = parseAmount(receivedAmount)
   const rate = parseAmount(rateText)
   const credit = received && rate ? Math.round(received * rate * 100) / 100 : null
-  const applied = selection && closeFull ? selection.amount : credit
+  // What is being paid off: the selected orders, or (Tahsilat +) the whole open balance in that currency.
+  const target = selection ? selection.amount : Number(openBalances.find(b => b.currency === debtCurrency)?.remaining ?? 0)
+  const applied = closeFull && target > 0 ? target : credit
+  const effectiveRate = applied && received ? applied / received : null
+  const fmtRate = (v: number) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(v)
 
   function changeCurrency(next: string) {
     if (next === currency) return
@@ -81,7 +85,7 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
     const { error } = await supabase.rpc('record_foreign_payment', {
       p_company: companyId, p_account: Number(accountId), p_date: date, p_currency: debtCurrency,
       p_order_ids: selection?.ids ?? null, p_received_currency: receivedCurrency, p_received_amount: received,
-      p_rate: rate, p_close_full: Boolean(selection && closeFull), p_notes: notes.trim() || null,
+      p_rate: rate, p_close_full: closeFull && target > 0, p_notes: notes.trim() || null,
     })
     setSaving(false)
     if (error) return setError(error.message.startsWith('Order balances changed')
@@ -168,23 +172,29 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
           <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
             <input inputMode="decimal" value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
           </label>
-          <label className="text-xs font-semibold">{tx(`Kur (1 ${receivedCurrency} = ? ${debtCurrency})`, `Rate (1 ${receivedCurrency} = ? ${debtCurrency})`)}
+          <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
             <input inputMode="decimal" value={rateText} onChange={e => { setRateText(e.target.value); setRateTouched(true) }} placeholder="0,0000" className={`${field} w-full mt-1 text-right tabular`} />
           </label>
           <div className="self-end pb-1 text-xs text-gray-600 sm:col-span-2 lg:col-span-2">
-            <p>{credit !== null
-              ? tx(`Karşılığı: ${money(credit, debtCurrency)}`, `Equivalent: ${money(credit, debtCurrency)}`)
-              : tx('Tutar ve kuru yazınca karşılığı hesaplanır.', 'The equivalent is calculated from the amount and rate.')}</p>
-            {selection && credit !== null && !closeFull && <p>{credit < selection.amount - 0.05
-              ? tx(`Seçili siparişlerde ${money(selection.amount - credit, debtCurrency)} borç kalır.`, `${money(selection.amount - credit, debtCurrency)} stays open on the selected orders.`)
-              : credit > selection.amount + 0.05
-                ? tx(`${money(credit - selection.amount, debtCurrency)} avans olarak kalır.`, `${money(credit - selection.amount, debtCurrency)} stays as an advance.`)
-                : tx('Seçili siparişler kapanır.', 'The selected orders are closed.')}</p>}
+            {applied !== null && received ? <>
+              <p className="font-semibold text-ink">{closeFull && target > 0
+                ? tx(`Kesilen kur: 1 ${receivedCurrency} = ${fmtRate(effectiveRate!)} ${debtCurrency} (tam kapatma)`, `Applied rate: 1 ${receivedCurrency} = ${fmtRate(effectiveRate!)} ${debtCurrency} (full close)`)
+                : tx(`Kesilen kur: 1 ${receivedCurrency} = ${fmtRate(rate!)} ${debtCurrency}`, `Applied rate: 1 ${receivedCurrency} = ${fmtRate(rate!)} ${debtCurrency}`)}</p>
+              <p>{tx(`Borçtan düşülecek: ${money(applied, debtCurrency)}`, `Taken off the debt: ${money(applied, debtCurrency)}`)}</p>
+              {target > 0 && <p>{applied < target - 0.05
+                ? tx(`${selection ? 'Seçili siparişlerde' : 'Müşteride'} ${money(target - applied, debtCurrency)} borç kalır.`, `${money(target - applied, debtCurrency)} stays open.`)
+                : applied > target + 0.05
+                  ? tx(`${money(applied - target, debtCurrency)} avans olarak kalır.`, `${money(applied - target, debtCurrency)} stays as an advance.`)
+                  : tx('Borç kapanır.', 'The debt is closed.')}</p>}
+            </> : tx('Tutar ve kuru yazınca karşılığı hesaplanır.', 'The equivalent is calculated from the amount and rate.')}
           </div>
-          {selection && <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-5">
+          {target > 0 && <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-5">
             <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
-            {tx(`Seçili siparişleri tam kapat (${money(selection.amount, debtCurrency)} düşülür, kur farkı yok sayılır)`,
-              `Close the selected orders fully (${money(selection.amount, debtCurrency)} is taken off; the currency difference is ignored)`)}
+            {selection
+              ? tx(`Seçili siparişleri tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+                `Close the selected orders fully (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)
+              : tx(`Tüm ${debtCurrency} borcunu tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+                `Close the whole ${debtCurrency} debt (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)}
           </label>}
         </>}
       </div>
