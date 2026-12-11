@@ -104,6 +104,11 @@ export default function CustomerCard() {
   const orders = onlyOpen ? data.orders.filter(o => Number(o.remaining) > 0.05) : data.orders
   const selected = data.orders.filter(o => selectedIds.includes(o.id) && Number(o.remaining) > 0.05)
   const selectedCurrency = selected[0]?.currency
+  // "Tümünü seç": every open order of one currency (the one already chosen, else TRY, else the first).
+  const openOrders = data.orders.filter(o => Number(o.remaining) > 0.05)
+  const bulkCurrency = selectedCurrency ?? (openOrders.some(o => o.currency === 'TRY') ? 'TRY' : openOrders[0]?.currency)
+  const bulkIds = openOrders.filter(o => o.currency === bulkCurrency).map(o => o.id)
+  const allSelected = bulkIds.length > 0 && bulkIds.every(id => selectedIds.includes(id))
   const selectedAmount = selected.reduce((sum, o) => sum + Math.round(Number(o.remaining) * 100), 0) / 100
   const hasAdvance = data.balances.some(b => Number(b.advance) > 0.05)
   const main = data.contacts.find(k => k.is_primary) ?? data.contacts[0]
@@ -350,7 +355,10 @@ export default function CustomerCard() {
         {orders.length === 0 ? <Empty>{onlyOpen ? tx('Açık sipariş yok.', 'No open orders.') : tx('Sipariş yok.', 'No orders.')}</Empty> : (
           <table className="w-full text-sm min-w-[820px]">
             <THead tint="#f6f4fb">
-              {finance && <th className={th}><span className="sr-only">{tx('Tahsilat için seç', 'Select for payment')}</span></th>}
+              {finance && <th className={th}>{bulkIds.length > 0 && <input type="checkbox" className="size-4 accent-brand"
+                checked={allSelected} onChange={e => setSelectedIds(e.target.checked ? bulkIds : [])}
+                aria-label={tx(`Tüm açık ${bulkCurrency} siparişleri seç`, `Select all open ${bulkCurrency} orders`)}
+                title={tx(`Tüm açık ${bulkCurrency} siparişleri seç`, `Select all open ${bulkCurrency} orders`)} />}</th>}
               <SortTh k="no" sort={orderSort} onSort={orderToggle}>{tx('ID', 'ID')}</SortTh><SortTh k="date" sort={orderSort} onSort={orderToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="due" sort={orderSort} onSort={orderToggle}>{tx('Vade', 'Due')}</SortTh><SortTh k="service" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Hizmet', 'Service')}</SortTh><SortTh k="invoice" sort={orderSort} onSort={orderToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
               <SortTh k="total" sort={orderSort} onSort={orderToggle} align="right">{tx('Toplam', 'Total')}</SortTh>{finance && <SortTh k="cost" sort={orderSort} onSort={orderToggle} align="right">{tx('Maliyet', 'Cost')}</SortTh>}<SortTh k="paid" sort={orderSort} onSort={orderToggle} align="right">{tx('Ödenen', 'Paid')}</SortTh>
               <SortTh k="remaining" sort={orderSort} onSort={orderToggle} align="right">{tx('Kalan', 'Remaining')}</SortTh><SortTh k="status" sort={orderSort} onSort={orderToggle}>{tx('Durum', 'Status')}</SortTh>{finance && <th className={th} />}
