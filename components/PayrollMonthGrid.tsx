@@ -547,9 +547,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       const accountNames = [...new Set([...paymentTotals.values()].flatMap(({ name }) => name ? [name] : []))]
                       const reserved = component === 'cash' && componentPayments.some(item => !item.delivered_at)
                       const advanceTotal = roundMoney(componentPayments.reduce((sum, item) => sum + (item.advance ? Number(item.credited) : 0), 0))
-                      const done = remaining === 0 && !!last && !reserved
                       return <div key={component} className={`-mx-1 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5`}>
-                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${reserved ? 'bg-[#f7df7a] text-[#5a4300]' : done ? 'bg-[#c6efd6] text-[#14633a]' : payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                         <div className="space-y-0.5">
                           <div className="flex min-w-0 items-center gap-x-1.5">
                             {remaining > 0 ? <button type="button"
@@ -558,16 +557,19 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                               onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
                               <PaymentDot paid={false} /><span>{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
                               <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
-                            </button> : last && !reserved && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{component === 'cash' ? tx('Teslim edildi', 'Handed over') : tx('Ödendi', 'Paid')}</span>}
+                            </button> : last && !reserved && (component === 'cash' && !componentPayments.every(item => item.advance)
+                              ? <button type="button" disabled={busy}
+                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#c6efd6] px-1.5 py-0.5 text-[11px] font-semibold text-[#14633a] hover:opacity-80 disabled:opacity-50"
+                                title={tx('Teslim edildi. Geri almak için tıklayın.', 'Handed over. Click to undo.')}
+                                onClick={() => { if (window.confirm(tx(`${current.employee_name}: teslim geri alınsın mı? Para "Ayrıldı" olarak kalır.`, `${current.employee_name}: undo handover? Cash stays reserved.`))) void setDelivered(current, false) }}>
+                                <PackageCheck size={12} aria-hidden="true" />{tx('Teslim edildi', 'Handed over')}</button>
+                              : <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{component === 'cash' ? tx('Teslim edildi', 'Handed over') : tx('Ödendi', 'Paid')}</span>)}
                             {reserved && <button type="button" disabled={busy}
-                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:bg-bg disabled:opacity-50"
-                              title={tx('Para ayrıldı. Kişiye verince tıklayın.', 'Cash reserved. Click once handed over.')}
-                              onClick={() => setDelivered(current, true)}><PackageCheck size={12} aria-hidden="true" />{tx('Ayrıldı · Teslim et', 'Reserved · Hand over')}</button>}
-                            {component === 'cash' && done && !componentPayments.every(item => item.advance) && <button type="button" disabled={busy}
-                              className="text-[11px] text-gray-500 hover:text-[#8a6d00] hover:underline disabled:opacity-50"
-                              title={tx('Teslimi geri al (para ayrılmış kalır)', 'Undo handover (cash stays reserved)')}
-                              onClick={() => setDelivered(current, false)}>{tx('teslimi geri al', 'undo')}</button>}
-                            {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#f7df7a] px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:opacity-80 disabled:opacity-50"
+                              title={tx('Para ayrıldı. Kişiye verince tıklayın; "Teslim edildi" olur.', 'Cash reserved. Click once handed over.')}
+                              onClick={() => setDelivered(current, true)}>{tx('Ayrıldı', 'Reserved')}</button>}
+                            
+{last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
                               {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}
                               <button type="button" disabled={busy}
                                 className="inline-grid size-4 shrink-0 place-items-center rounded-md text-[#b56a19] hover:text-[#8f5012] focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
