@@ -176,13 +176,17 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     }
   }
 
-  const distribution = new Map<string, { due: number; paid: number }>()
+  const distribution = new Map<string, { due: number; paid: number; parts: Record<string, number> }>()
   const paidByCurrency = new Map<string, number>()
   for (const row of rows ?? []) {
     const record = row.current
     if (!record?.payment_method || isArchivedPayrollPaid(record)) continue
-    const line = distribution.get(record.currency) ?? { due: 0, paid: 0 }
-    line.due += employeeComponents.reduce((sum, [component]) => sum + payrollTarget(record, component), 0)
+    const line = distribution.get(record.currency) ?? { due: 0, paid: 0, parts: {} }
+    for (const [component] of employeeComponents) {
+      const value = payrollTarget(record, component)
+      line.due += value
+      line.parts[component] = (line.parts[component] ?? 0) + value
+    }
     for (const item of loaded?.payments ?? []) {
       if (item.payroll_id !== record.id || item.component === 'sgk') continue
       line.paid += Number(item.credited) + Number(item.settlement_delta ?? 0)
@@ -408,7 +412,14 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       </Card>)}
     </div>
     <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-      <Stat label={tx('Ödenmesi Gereken', 'To pay')} value={distributionAmount(line => line.due)} />
+      <Stat label={tx('Ödenmesi Gereken', 'To pay')} value={<>{distributionAmount(line => line.due)}
+        {[...distribution].map(([currency, line]) => <span key={currency} className="mt-1 block space-y-0.5 text-[11px] font-normal">
+          {employeeComponents.filter(([component]) => (line.parts[component] ?? 0) > 0.005).map(([component, tr, en]) =>
+            <span key={component} className="flex items-center justify-between gap-2">
+              <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+              <span className="tabular">{payrollMoney(roundMoney(line.parts[component]), currency)}</span>
+            </span>)}
+        </span>)}</>} />
       <Stat label={tx('Ödenen', 'Paid')} value={distributionAmount(line => line.paid)} />
       <Stat label={tx('Kalan', 'Remaining')} value={distributionAmount(line => line.due - line.paid)} />
       <Stat label={tx('Ödenen (para birimi bazında)', 'Paid by currency')} value={!rows ? '—' : paidByCurrency.size
