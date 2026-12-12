@@ -24,8 +24,8 @@ const amountText = (value: number | null | undefined) => value == null ? '' : nu
 const cell = 'h-7 rounded-md border border-line bg-white px-1.5 text-xs focus:border-brand focus:outline-none'
 const employeeComponents = payrollComponents.filter(([component]) => component !== 'sgk')
 
-function PaymentDot({ paid }: { paid: boolean }) {
-  return <span aria-hidden="true" className={`inline-block size-1.5 shrink-0 rounded-full ${paid ? 'bg-emerald-500' : 'bg-red-500'}`} />
+function PaymentDot({ paid, reserved = false }: { paid: boolean; reserved?: boolean }) {
+  return <span aria-hidden="true" className={`inline-block size-1.5 shrink-0 rounded-full ${reserved ? 'bg-amber-400' : paid ? 'bg-emerald-500' : 'bg-red-500'}`} />
 }
 function initial(row: Row, previousMonth: string, defaults: PayrollDefaults): Draft {
   const record = row.current ?? row.history.find(item => item.period === previousMonth)
@@ -484,10 +484,11 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                     {records.length ? records.map(item => {
                       const archivedPaid = isArchivedPayrollPaid(item)
                       const paid = archivedPaid || fullyPaid(item, loaded?.payments.filter(payment => payment.payroll_id === item.id) ?? [])
-                      const status = paid ? tx('Ödendi', 'Paid') : item.payment_method ? tx('Açık', 'Open') : tx('Ödeme durumu bilinmiyor', 'Payment status unknown')
+                      const reserved = (loaded?.payments ?? []).some(payment => payment.payroll_id === item.id && payment.component === 'cash' && !payment.delivered_at)
+                      const status = reserved ? tx('Ayrıldı, teslim edilmedi', 'Reserved, not handed over') : paid ? tx('Ödendi', 'Paid') : item.payment_method ? tx('Açık', 'Open') : tx('Ödeme durumu bilinmiyor', 'Payment status unknown')
                       return <Link key={item.id} href={`/maaslar?donem=${item.period}&kayit=${item.id}`}
                         title={status} className="flex items-center gap-1.5 hover:text-brand hover:underline">
-                        {(archivedPaid || item.payment_method) && <PaymentDot paid={paid} />}
+                        {(archivedPaid || item.payment_method) && <PaymentDot paid={paid} reserved={reserved} />}
                         <span className="sr-only">{status}</span>{payrollMoney(item.amount, item.currency)}
                       </Link>
                     }) : '—'}
