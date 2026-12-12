@@ -31,7 +31,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: {
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
-  const { tx } = useLang()
+  const { tx, tn } = useLang()
   const editing = !!expense
 
   const [lookups, setLookups] = useState<Lookup[]>([])
@@ -112,13 +112,13 @@ export function ExpenseForm({ expense, onClose, onSaved }: {
             <label className={label}>{tx('Gider türü', 'Expense type')} *
               <select value={typeId ?? ''} onChange={e => { setTypeId(e.target.value ? Number(e.target.value) : null); setCategoryId(null) }} className={input}>
                 <option value="">{tx('Seçin', 'Choose')}</option>
-                {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {types.map(t => <option key={t.id} value={t.id}>{tn(t.name)}</option>)}
               </select>
             </label>
             <label className={label}>{tx('Gider kalemi', 'Expense item')} *
               <select value={categoryId ?? ''} onChange={e => setCategoryId(e.target.value ? Number(e.target.value) : null)} className={input} disabled={!typeId}>
                 <option value="">{tx('Seçin', 'Choose')}</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {categories.map(c => <option key={c.id} value={c.id}>{tn(c.name)}</option>)}
               </select>
             </label>
           </div>

@@ -18,7 +18,7 @@ export default function ExpensesPage() {
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const finance = canFinance(me?.role)
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
 
   const [range, setRange] = useState(() => defaultRange())
   const [page, setPage] = useState(0)
@@ -111,7 +111,7 @@ export default function ExpensesPage() {
         </div>
         <select value={type} onChange={e => change(() => setType(e.target.value))} className={field} aria-label={tx('Gider türü', 'Expense type')}>
           <option value="">{tx('Tüm türler', 'All types')}</option>
-          {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {types.map(t => <option key={t.id} value={t.id}>{tn(t.name)}</option>)}
         </select>
         <select value={account} onChange={e => change(() => setAccount(e.target.value))} className={field} aria-label={tx('Hesap', 'Account')}>
           <option value="">{tx('Tüm hesaplar', 'All accounts')}</option>
@@ -152,8 +152,8 @@ export default function ExpensesPage() {
                   <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{r.legacy_id}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.expense_date, lang)}</td>
                   <td className="px-3 py-2">
-                    <p className="font-semibold">{r.category}</p>
-                    <p className="text-xs text-muted">{r.type}</p>
+                    <p className="font-semibold">{tn(r.category)}</p>
+                    <p className="text-xs text-muted">{tn(r.type)}</p>
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {r.account ?? (r.is_legacy ? <Badge>{tx('eski kayıt', 'old record')}</Badge> : '—')}

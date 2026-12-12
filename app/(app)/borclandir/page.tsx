@@ -49,7 +49,7 @@ const GROUPS: { status: Line['status']; title: T; help: T; tone: 'green' | 'red'
 export default function BillingPage() {
   const { sort: billingSort, toggle: billingToggle } = useSort<'customer' | 'person' | 'invoice' | 'spend' | 'amount'>({ key: 'customer', dir: 'asc' })
   const supabase = useMemo(() => createClient(), [])
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const i = lang === 'en' ? 1 : 0
   // Ay bitip harcamalar girildikten sonra borçlandırılır: varsayılan geçen ay.
   const [period, setPeriod] = useState(periodOf(new Date(), -1))
@@ -218,7 +218,7 @@ export default function BillingPage() {
                             )}
                           </td>
                           <td className="px-3 py-2">
-                            <p className="font-semibold text-ink">{l.service}</p>
+                            <p className="font-semibold text-ink">{tn(l.service)}</p>
                             <p className="text-xs text-muted">
 
                               {l.starts_this_month && <> · <span className="text-sky-700">{tx('bu ay başladı', 'started this month')}</span></>}

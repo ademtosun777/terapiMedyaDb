@@ -19,7 +19,7 @@ type Spend = {
 
 export function CustomerAdHistory({ companyId }: { companyId: string }) {
   const supabase = useMemo(() => createClient(), [])
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const { me } = useMe()
   const ownHistory = me?.role === 'reklamci'
   const [range, setRange] = useState(defaultRange)
@@ -104,7 +104,7 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
             <tr key={row.id} className="border-t border-hairline">
               <td className="px-3 py-2">{monthLabel(row.period, lang)}</td>
               <td className="px-3 py-2"><Link className="font-semibold hover:text-brand" href={'/musteriler/' + row.subscription.company_id}>{row.subscription.company.name}</Link></td>
-              <td className="px-3 py-2">{row.subscription.service.name}</td>
+              <td className="px-3 py-2">{tn(row.subscription.service.name)}</td>
               <td className="px-3 py-2 text-right font-semibold tabular">{money(row.spend, row.spend_currency)}</td>
             </tr>
           )} />

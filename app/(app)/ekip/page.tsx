@@ -252,7 +252,7 @@ function MemberPayrollForm({ member, onClose, onSaved }: { member: Member; onClo
 function MemberForm({ member, departments, onClose, onSaved }: {
   member: Member; departments: Department[]; onClose: () => void; onSaved: (member: Member) => void
 }) {
-  const { tx } = useLang()
+  const { tx, tn } = useLang()
   const [form, setForm] = useState(member)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -292,7 +292,7 @@ function MemberForm({ member, departments, onClose, onSaved }: {
       ))}
       <label className="grid gap-1 text-sm">{tx('Departman', 'Department')}
         <select className={field} value={form.department_id ?? ''} onChange={e => change('department_id', Number(e.target.value) || null)}>
-          <option value="">—</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          <option value="">—</option>{departments.map(d => <option key={d.id} value={d.id}>{tn(d.name)}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-sm">{tx('Durum', 'Status')}

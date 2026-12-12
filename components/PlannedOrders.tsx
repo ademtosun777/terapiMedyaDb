@@ -145,7 +145,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
 
 function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () => void; onSaved: (t: string) => void }) {
   const supabase = useMemo(() => createClient(), [])
-  const { tx } = useLang()
+  const { tx, tn } = useLang()
   const [companies, setCompanies] = useState<Opt[]>([])
   const [services, setServices] = useState<Opt[]>([])
   const [members, setMembers] = useState<Opt[]>([])
@@ -194,7 +194,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
       <div className="grid sm:grid-cols-2 gap-3">
         <div className={label}>{tx('Müşteri', 'Customer')} *<div className="mt-1"><CompanyPicker options={companies} value={company} onChange={setCompany} placeholder={tx('Müşteri ara', 'Search customer')} /></div></div>
         <label className={label}>{tx('Hizmet', 'Service')} *<select value={service} onChange={e => setService(e.target.value)} className={input}>
-          <option value="">—</option>{services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <option value="">—</option>{services.map(s => <option key={s.id} value={s.id}>{tn(s.name)}</option>)}</select></label>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <label className={label}>{tx('Planlanan tarih', 'Planned date')} *<DateInput value={date} onChange={e => setDate(e.target.value)} className={input} /></label>

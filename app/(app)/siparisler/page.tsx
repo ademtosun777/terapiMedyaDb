@@ -38,7 +38,7 @@ function OrdersList() {
   const requestedOrder = useSearchParams().get('duzenle')
   const { me } = useMe()
   const finance = canFinance(me?.role)
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
 
   const [tab, setTab] = useState<'orders' | 'planned'>('orders')
   const [range, setRange] = useState<Range>(defaultRange('all'))
@@ -196,7 +196,7 @@ function OrdersList() {
           </select>
           <select value={service} onChange={e => change(() => setService(e.target.value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
             <option value="">{tx('Tüm hizmetler', 'All services')}</option>
-            {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {services.map(s => <option key={s.id} value={s.id}>{tn(s.name)}</option>)}
           </select>
           <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
             <option value="">{tx('Tüm şirketler', 'All companies')}</option>
@@ -246,7 +246,7 @@ function OrdersList() {
                       </p>}
                     </td>
                     <td className="px-3 py-2 align-top">
-                      <p className="font-semibold">{r.service}{r.project ? ` · ${r.project}` : ''}</p>
+                      <p className="font-semibold">{tn(r.service)}{r.project ? ` · ${r.project}` : ''}</p>
                       {r.notes && <p className="text-xs text-muted">{r.notes}</p>}
                     </td>
                     <td className="px-3 py-2 align-top">{r.responsible ?? '—'}</td>

@@ -26,7 +26,7 @@ const FILTERS: [Filter, string, string][] = [
 ]
 type Col = 'id' | 'name' | 'sector' | 'subs' | 'orders' | 'last' | 'open' | 'overdue'
 export default function CustomersPage() {
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const { me } = useMe()
   const finance = canFinance(me?.role)
   const router = useRouter()
@@ -173,7 +173,7 @@ export default function CustomersPage() {
                         </p>
                         <p className="text-xs text-muted truncate max-w-md">{r.contacts ?? tx('Kişi eklenmemiş', 'No contacts')}</p>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-muted"><p>{[r.sector, r.city].filter(Boolean).join(' · ') || '—'}</p>{r.source && <p className="text-[11px]">{r.source}</p>}</td>
+                      <td className="px-3 py-2.5 text-xs text-muted"><p>{[tn(r.sector), r.city].filter(Boolean).join(' · ') || '—'}</p>{r.source && <p className="text-[11px]">{r.source}</p>}</td>
                       <td className="px-3 py-2.5 text-center">{r.active_subscriptions > 0 ? <Badge tone="blue">{r.active_subscriptions}</Badge> : <span className="text-muted">—</span>}</td>
                       <td className="px-3 py-2.5 text-center text-xs tabular whitespace-nowrap" title={r.last_payment ? tx(`Son tahsilat ${fmtDate(r.last_payment, lang)}`, `Last payment ${fmtDate(r.last_payment, lang)}`) : undefined}>{r.order_count} / {r.payment_count}</td>
                       <td className="px-3 py-2.5 text-xs whitespace-nowrap">{fmtDate(r.last_order, lang)}</td>

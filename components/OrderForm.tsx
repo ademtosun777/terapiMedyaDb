@@ -47,7 +47,7 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const editing = !!order
 
   const [companies, setCompanies] = useState<Opt[]>([])
@@ -190,7 +190,7 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
             <label className={label}>{tx('Hizmet', 'Service')} *
               <select value={service ?? ''} onChange={e => pickService(e.target.value ? Number(e.target.value) : null)} className={input}>
                 <option value="">{tx('Seçin', 'Choose')}</option>
-                {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {services.map(s => <option key={s.id} value={s.id}>{tn(s.name)}</option>)}
               </select>
             </label>
           </div>

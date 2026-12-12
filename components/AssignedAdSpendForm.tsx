@@ -94,7 +94,7 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
 function SpendRow({ row, period, onSaved, supabase }: {
   row: Assignment; period: string; onSaved: (spend: number | null) => void; supabase: ReturnType<typeof createClient>
 }) {
-  const { tx } = useLang()
+  const { tx, tn } = useLang()
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -105,7 +105,7 @@ function SpendRow({ row, period, onSaved, supabase }: {
 
   return <tr className="border-t border-hairline">
     <td className="px-4 py-2 font-semibold">{row.company}</td>
-    <td className="px-4 py-2">{row.service}</td>
+    <td className="px-4 py-2">{tn(row.service)}</td>
     <td className="px-4 py-2">
       <div className="flex items-center gap-1">
       <form className="flex items-center gap-2" onSubmit={async event => {

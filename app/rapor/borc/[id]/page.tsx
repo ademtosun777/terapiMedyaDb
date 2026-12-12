@@ -39,7 +39,7 @@ export default function DebtStatement() {
   const { sort, toggle } = useSort<'id' | 'order_date' | 'due_date' | 'service' | 'quantity' | 'unit_price' | 'subtotal' | 'tax' | 'total' | 'paid' | 'remaining'>({ key: 'order_date', dir: 'desc' })
   const { id } = useParams<{ id: string }>()
   const supabase = useMemo(() => createClient(), [])
-  const { lang, setLang, tx } = useLang()
+  const { lang, setLang, tx, tn } = useLang()
   const [all, setAll] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -266,7 +266,7 @@ export default function DebtStatement() {
                       <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDate(o.order_date, lang)}</td>
                       <td className="py-1.5 pr-2 whitespace-nowrap" style={{ color: late ? '#B91C1C' : undefined }}>{fmtDate(o.due_date, lang)}</td>
                       <td className="py-1.5 pr-2">
-                        {o.service}
+                        {tn(o.service)}
                         {(o.project || o.notes) && <span style={{ color: '#8A8A8A' }}> · {[o.project, o.notes].filter(Boolean).join(' · ')}</span>}
                       </td>
                       <td className="py-1.5 pl-2 text-right tabular">{num(o.quantity).replace(/,00$/, '')}</td>

@@ -118,7 +118,7 @@ function SalaryHistoryLine({ records, currency, period }: { records: Payroll[]; 
 export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevision }: {
   initialPeriod: string; initialRecord: number | null; outsourceRevision: number
 }) {
-  const { tx, lang } = useLang()
+  const { tx, lang, tn } = useLang()
   const { me } = useMe()
   const supabase = useMemo(() => createClient(), [])
   const [period, setPeriod] = useState(initialPeriod)
@@ -520,7 +520,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                 <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
                   <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
                     target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
-                    <span title={row.department || undefined}>{row.name}</span>
+                    <span title={tn(row.department) || undefined}>{row.name}</span>
                     <SalaryHistoryLine records={current ? [current, ...row.history] : row.history} currency={draft.currency} period={period} />
                   </Link>
                   {row.outsourceAmount != null && (!current || (current.currency === 'TRY' && Number(current.amount) !== row.outsourceAmount)) &&

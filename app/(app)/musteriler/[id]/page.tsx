@@ -55,7 +55,7 @@ export default function CustomerCard() {
   const { id } = useParams<{ id: string }>()
   const { me } = useMe()
   const finance = canFinance(me?.role)
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const d = (s: string | null) => fmtDate(s, lang)
   const supabase = useMemo(() => createClient(), [])
   const [data, setData] = useState<Statement | null>(null)
@@ -156,7 +156,7 @@ export default function CustomerCard() {
             {(c.city || c.country || c.website || c.sector) && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
               {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
-              {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {c.sector}</span>}
+              {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {tn(c.sector)}</span>}
             </div>}
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               <span className="inline-flex items-center gap-1 text-gray-600"><CalendarDays size={12} className="text-brand" aria-hidden="true" /> {tx('İlk sipariş', 'First order')}: <span className="font-semibold tabular">{c.first_order ? d(c.first_order) : '—'}</span></span>
@@ -182,7 +182,7 @@ export default function CustomerCard() {
                     {[...serviceTotals.values()].sort((a, b) => a.service.localeCompare(b.service, lang)).map((row, index) => (
                       <li key={JSON.stringify([row.service, row.currency])} className="flex max-w-full items-baseline gap-2">
                         {index > 0 && <span className="text-orange-500" aria-hidden="true">|</span>}
-                        <span className="text-gray-600">{row.service}:</span>
+                        <span className="text-gray-600">{tn(row.service)}:</span>
                         <span className="whitespace-nowrap tabular">{money(row.total, row.currency)}</span>
                       </li>
                     ))}
@@ -312,7 +312,7 @@ export default function CustomerCard() {
                 <tr key={s.id} className={`border-t border-hairline first:border-t-0 ${s.status === 'ended' ? 'opacity-50' : ''} ${finance ? 'cursor-pointer hover:bg-bg' : ''}`}
                   onClick={() => { if (finance) { setSubForm(s); setMessage(null) } }}>
                   <td className="px-4 py-2">
-                    <p className="font-semibold">{s.service}</p>
+                    <p className="font-semibold">{tn(s.service)}</p>
                     <p className="text-xs text-muted">{s.responsible ?? tx('Sorumlu yok', 'No one assigned')} · {tx(`${d(s.start_date)}’den beri`, `since ${d(s.start_date)}`)}</p>
                     <p className="mt-0.5 text-xs">{s.kind === 'ads'
                       ? s.ads_pricing === 'fixed_fee' ? `${tx('Sabit', 'Fixed')} ${money(s.unit_price, s.currency, false)}` : `%${num(Number(s.ratio) * 100).replace(/,00$/, '')}${s.min_fee ? ` · ${tx('en az', 'min.')} ${money(s.min_fee, s.currency, false)}` : ''}`
@@ -387,7 +387,7 @@ export default function CustomerCard() {
                 <td className="px-3 py-2 whitespace-nowrap">{d(o.order_date)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-xs">{d(o.due_date)}</td>
                 <td className="px-3 py-2">
-                  <p>{o.service}</p>
+                  <p>{tn(o.service)}</p>
                   {(o.project || o.notes) && <p className="text-xs text-muted">{[o.project, o.notes].filter(Boolean).join(' · ')}</p>}
                 </td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(o.invoice_type, lang)}</td>

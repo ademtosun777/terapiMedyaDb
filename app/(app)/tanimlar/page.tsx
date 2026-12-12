@@ -51,8 +51,8 @@ export default function DefinitionsPage() {
   useEffect(() => {
     let live = true
     const load = list === 'services'
-      ? Promise.all([supabase.from('services').select('id, name, kind, default_tax_rate, active').order('name'), supabase.rpc('service_usage')])
-        .then(([a, b]) => (a.data ?? []).map(r => ({ ...r, name_en: null, parent_id: null, sort_order: 0,
+      ? Promise.all([supabase.from('services').select('id, name, name_en, kind, default_tax_rate, active').order('name'), supabase.rpc('service_usage')])
+        .then(([a, b]) => (a.data ?? []).map(r => ({ ...r, parent_id: null, sort_order: 0,
           used: Number((b.data as { id: number; used: number }[] ?? []).find(u => u.id === r.id)?.used ?? 0) })) as Row[])
       : Promise.all([supabase.from('lookups').select('id, name, name_en, parent_id, sort_order, active').eq('type', list).order('sort_order').order('name'), supabase.rpc('lookup_usage')])
         .then(([a, b]) => {
@@ -73,7 +73,7 @@ export default function DefinitionsPage() {
     if (list === 'services') {
       const tax = edit.tax?.trim() ? parseAmount(edit.tax) : null
       if (tax !== null && (Number.isNaN(tax) || tax < 0 || tax > 100)) return setMessage({ tone: 'red', text: tx('KDV oranı 0–100 arası olmalı.', 'VAT rate must be 0–100.') })
-      const row = { name: edit.name.trim(), kind: edit.kind ?? 'fixed', default_tax_rate: tax === null ? null : tax / 100, active: edit.active ?? true }
+      const row = { name: edit.name.trim(), name_en: edit.name_en?.trim() || null, kind: edit.kind ?? 'fixed', default_tax_rate: tax === null ? null : tax / 100, active: edit.active ?? true }
       res = edit.id ? await supabase.from('services').update(row).eq('id', edit.id) : await supabase.from('services').insert(row)
     } else {
       const row = { type: list, name: edit.name.trim(), name_en: edit.name_en?.trim() || null, parent_id: edit.parent_id ?? null,
@@ -136,7 +136,7 @@ export default function DefinitionsPage() {
           {edit && (
             <div className="mx-4 mb-3 rounded-xl bg-bg p-3 flex flex-wrap gap-2 items-end">
               <label className="text-xs font-semibold">{tx('Ad', 'Name')} *<input autoFocus value={edit.name ?? ''} onChange={e => setEdit({ ...edit, name: e.target.value })} className={`${field} w-full mt-1 bg-white min-w-56`} /></label>
-              {list !== 'services' && <label className="text-xs font-semibold">{tx('İngilizce ad', 'English name')}<input value={edit.name_en ?? ''} onChange={e => setEdit({ ...edit, name_en: e.target.value })} className={`${field} w-full mt-1 bg-white`} /></label>}
+              {<label className="text-xs font-semibold">{tx('İngilizce ad', 'English name')}<input value={edit.name_en ?? ''} onChange={e => setEdit({ ...edit, name_en: e.target.value })} className={`${field} w-full mt-1 bg-white`} /></label>}
               {meta.parent && <label className="text-xs font-semibold">{tx('Üst değer', 'Parent')} *
                 <select value={edit.parent_id ?? ''} onChange={e => setEdit({ ...edit, parent_id: Number(e.target.value) || null })} className={`${field} w-full mt-1 bg-white`}>
                   <option value="">—</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}

@@ -20,7 +20,7 @@ export function LookupSelect({ type, options, value, onChange, parentId, disable
   disabled?: boolean
   onAdded: (row: Lookup) => void
 }) {
-  const { tx } = useLang()
+  const { tx, tn } = useLang()
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
@@ -56,7 +56,7 @@ export function LookupSelect({ type, options, value, onChange, parentId, disable
       onChange={e => e.target.value === '__new' ? setAdding(true) : onChange(e.target.value ? Number(e.target.value) : null)}
       className={`${field} w-full mt-1`}>
       <option value="">—</option>
-      {options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+      {options.map(o => <option key={o.id} value={o.id}>{tn(o.name)}</option>)}
       <option value="__new">{tx('+ Yeni ekle…', '+ Add new…')}</option>
     </select>
   )

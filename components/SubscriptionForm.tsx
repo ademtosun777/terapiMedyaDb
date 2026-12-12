@@ -27,7 +27,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
   adsOnly?: boolean; defaultStart?: string
 }) {
   const supabase = useMemo(() => createClient(), [])
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const editing = !!sub
   const billed = !!sub?.last_billed
 
@@ -141,7 +141,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
         <label className={`${label} sm:col-span-2`}>{tx('Hizmet', 'Service')} *
           <select value={service ?? ''} disabled={billed} onChange={e => setService(e.target.value ? Number(e.target.value) : null)} className={input}>
             <option value="">{tx('Seçin', 'Choose')}</option>
-            {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {services.map(s => <option key={s.id} value={s.id}>{tn(s.name)}</option>)}
           </select>
           {billed && <span className="text-[11px] font-normal text-muted">{tx('Borçlandırılmış abonelikte hizmet değişmez; bitirip yenisini açın.', 'A billed subscription keeps its service; end it and open a new one.')}</span>}
         </label>
