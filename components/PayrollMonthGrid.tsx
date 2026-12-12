@@ -433,7 +433,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         <span className="flex items-baseline gap-2 rounded-lg border border-line bg-white px-3 py-1.5"><span className="font-semibold text-muted">{tx('Personel', 'Employees')}</span><span className="font-bold tabular">{rows ? personnel.size : '—'}</span></span>
       </div>
     </div>
-    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
       <Stat label={tx('Toplam Maaş', 'Total salary')} value={<>{summaryAmount('salary')}{channelLines((line, c) => line.parts[c] ?? 0)}</>} />
       <Stat label={tx('Ödenen', 'Paid')} tint="#f4fbf6" value={<>{distributionAmount(line => line.paid)}
         {paidByCurrency.size > 0 && <span className="mt-1 block space-y-0.5 text-[11px] font-normal text-gray-600">
@@ -452,18 +452,20 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
           <button type="button" disabled={busy} onClick={() => void openSgkPay()}
             className="rounded-md bg-[#f3eef9] px-2 py-0.5 font-semibold text-[#644982] hover:bg-[#e8def5] disabled:opacity-50">{tx('SGK Öde', 'Pay')}</button>
         </span> : rows && sgk.size > 0 && <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-green-700"><PaymentDot paid />{tx('SGK ödendi', 'Paid')}</span>}</>} />
-      {([
-        ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#6d3a06]'],
-        ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#854823]'],
-      ] as const).map(([key, label, value, setValue, cardBg, tint]) => <Card key={key} className={`grid min-w-0 content-start gap-1.5 px-4 py-2.5 text-left ${cardBg}`}>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">
-          <span className="truncate" title={label}>{label}</span>
-          <input className={`${cell} min-w-0 w-full text-left tabular ${tint}`} inputMode="decimal" value={value}
-            placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
-        </label>
-        <Button type="button" className="justify-self-start !rounded-md !bg-[#fdefe5] !px-2 !py-1 !text-xs !text-[#87390b] hover:!bg-[#ffe1cd]"
-          disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
-      </Card>)}
+      <Card className="grid min-w-0 content-center gap-2 px-4 py-2.5 !bg-[#f5d5c0]">
+        {([
+          ['official_amount', tx('Şirket Sabiti', 'Company fixed'), officialInput, setOfficialInput, 'text-[#6d3a06]'],
+          ['sgk_cost', tx('SGK Primi', 'Social security'), sgkInput, setSgkInput, 'text-[#854823]'],
+        ] as const).map(([key, label, value, setValue, tint]) => <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1.5">
+          <label className="grid min-w-0 gap-0.5 text-xs font-medium">
+            <span className="truncate" title={label}>{label}</span>
+            <input className={`${cell} min-w-0 w-full text-left tabular !bg-[#fbece2] ${tint}`} inputMode="decimal" value={value}
+              placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
+          </label>
+          <Button type="button" className="!rounded-md !bg-[#fdefe5] !px-2 !py-1 !text-xs !text-[#87390b] hover:!bg-[#ffe1cd]"
+            disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
+        </div>)}
+      </Card>
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
