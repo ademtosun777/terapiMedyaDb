@@ -24,11 +24,11 @@ export type Payroll = {
   notes: string | null
 }
 export type PayrollPayment = {
-  id: number; component: Component; credited: number; settlement_delta: number
+  id: number; component: Component; credited: number; settlement_delta: number; delivered_at: string | null; advance: boolean
   expense: { expense_date: string; currency: string; amount: number; account_id: number; account: { name: string } | null }
 }
 
-export const PAYROLL_PAYMENT_FIELDS = 'id,component,credited,settlement_delta,expense:expenses!inner(expense_date,currency,amount,account_id,account:accounts(name))'
+export const PAYROLL_PAYMENT_FIELDS = 'id,component,credited,settlement_delta,delivered_at,advance,expense:expenses!inner(expense_date,currency,amount,account_id,account:accounts(name))'
 export const roundMoney = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100
 
 export function isArchivedPayrollPaid(row: Payroll) {

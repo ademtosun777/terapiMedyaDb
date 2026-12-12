@@ -6,7 +6,7 @@ import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Button, Card, Empty, Modal, Notice, PeriodPicker, Stat, THead, field, th } from '@/components/ui'
-import { BanknoteArrowUp, CircleX, FileText, Info, Undo2 } from 'lucide-react'
+import { BanknoteArrowUp, CircleX, FileText, HandCoins, Info, PackageCheck, Undo2 } from 'lucide-react'
 import { payrollMoney, monthLabel, num, parseAmount, shiftPeriod, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
@@ -19,7 +19,7 @@ type Row = { key: string; name: string; member: number | null; current: Payroll 
 type Draft = { amount: string; currency: string; insured: string; method: string; official: string; cash: string; sgk: string }
 type SharedAmounts = { official_amount: number; sgk_cost: number }
 type PayrollDefaults = SharedAmounts & { apply?: Partial<Record<keyof SharedAmounts, boolean>> }
-type PaymentRequest = { row: Payroll; component: Component; label: string; remaining: number; previousAccount?: number }
+type PaymentRequest = { row: Payroll; component: Component; label: string; remaining: number; previousAccount?: number; advance?: boolean }
 const amountText = (value: number | null | undefined) => value == null ? '' : num(Number(value))
 const cell = 'h-7 rounded-md border border-line bg-white px-1.5 text-xs focus:border-brand focus:outline-none'
 const employeeComponents = payrollComponents.filter(([component]) => component !== 'sgk')
@@ -174,6 +174,40 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       const line = totals.get(currency) ?? { salary: 0, sgk: 0 }
       totals.set(currency, { salary: line.salary + salary, sgk: line.sgk + sgk })
     }
+  }
+
+  const distribution = new Map<string, { cash: number; reserved: number; delivered: number; bank: number; bankPaid: number; advance: number }>()
+  for (const row of rows ?? []) {
+    const record = row.current
+    if (!record?.payment_method || isArchivedPayrollPaid(record)) continue
+    const line = distribution.get(record.currency) ?? { cash: 0, reserved: 0, delivered: 0, bank: 0, bankPaid: 0, advance: 0 }
+    line.cash += payrollTarget(record, 'cash')
+    line.bank += payrollTarget(record, 'official') + payrollTarget(record, 'transfer')
+    for (const item of loaded?.payments ?? []) {
+      if (item.payroll_id !== record.id || item.component === 'sgk') continue
+      const value = Number(item.credited) + Number(item.settlement_delta ?? 0)
+      if (item.advance) line.advance += value
+      if (item.component === 'cash') line[item.delivered_at ? 'delivered' : 'reserved'] += value
+      else line.bankPaid += value
+    }
+    distribution.set(record.currency, line)
+  }
+  const distributionAmount = (pick: (line: { cash: number; reserved: number; delivered: number; bank: number; bankPaid: number; advance: number }) => number) => {
+    if (!rows) return '—'
+    const values = [...distribution].filter(([, line]) => Math.abs(pick(line)) > 0.005)
+    if (!values.length) return payrollMoney(0, 'TRY')
+    return values.map(([currency, line]) => <span key={currency} className="block">{payrollMoney(roundMoney(pick(line)), currency)}</span>)
+  }
+
+  async function setDelivered(record: Payroll, delivered: boolean) {
+    if (busy) return
+    setBusy(true); setError(''); setMessage('')
+    const result = await supabase.rpc('set_payroll_cash_delivered', { p_payroll: record.id, p_delivered: delivered })
+    setBusy(false)
+    if (result.error) { setError(result.error.message); return }
+    refresh()
+    setMessage(delivered ? tx(`${record.employee_name}: elden maaş teslim edildi.`, `${record.employee_name}: cash salary handed over.`)
+      : tx(`${record.employee_name}: teslim geri alındı, para ayrılmış durumda.`, `${record.employee_name}: handover undone, cash stays reserved.`))
   }
 
   useEffect(() => {
@@ -375,6 +409,15 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
           disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
       </Card>)}
     </div>
+    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <Stat label={tx('Elden Ödenecek', 'Cash to pay')} tint="#fff6dc" value={distributionAmount(line => line.cash)} />
+      <Stat label={tx('Ayrıldı (teslim bekliyor)', 'Reserved (awaiting handover)')} tint="#fff0a8" value={distributionAmount(line => line.reserved)} />
+      <Stat label={tx('Elden Teslim Edildi', 'Cash handed over')} tint="#dcf5e6" value={distributionAmount(line => line.delivered)} />
+      <Stat label={tx('Elden Kalan (ayrılmadı)', 'Cash not reserved yet')} tint="#fdf1ec" value={distributionAmount(line => line.cash - line.reserved - line.delivered)} />
+      <Stat label={tx('Havale: Ödenen / Kalan', 'Transfers: paid / due')} tint="#e1ebfc" value={!rows ? '—' : [...distribution].filter(([, line]) => line.bank > 0.005).map(([currency, line]) =>
+        <span key={currency} className="block">{payrollMoney(roundMoney(line.bankPaid), currency)} / {payrollMoney(roundMoney(line.bank - line.bankPaid), currency)}</span>)} />
+      <Stat label={tx('Verilen Avans', 'Advances given')} tint="#f3eef9" value={distributionAmount(line => line.advance)} />
+    </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
         aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
@@ -502,7 +545,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       const prior = row.preference
                       const previousAccount = loaded?.payments.find(item => item.payroll_id === prior?.id && item.component === component)?.expense.account_id
                       const accountNames = [...new Set([...paymentTotals.values()].flatMap(({ name }) => name ? [name] : []))]
-                      return <div key={component} className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 py-0.5">
+                      const reserved = component === 'cash' && componentPayments.some(item => !item.delivered_at)
+                      const advanceTotal = roundMoney(componentPayments.reduce((sum, item) => sum + (item.advance ? Number(item.credited) : 0), 0))
+                      const done = remaining === 0 && !!last && !reserved
+                      return <div key={component} className={`-mx-1 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5 ${reserved ? 'bg-[#fff0a8]' : done ? 'bg-[#dcf5e6]' : ''}`}>
                         <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                         <div className="space-y-0.5">
                           <div className="flex min-w-0 items-center gap-x-1.5">
@@ -512,7 +558,15 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                               onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
                               <PaymentDot paid={false} /><span>{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
                               <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
-                            </button> : last && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>}
+                            </button> : last && !reserved && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{component === 'cash' ? tx('Teslim edildi', 'Handed over') : tx('Ödendi', 'Paid')}</span>}
+                            {reserved && <button type="button" disabled={busy}
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#f2c94c] px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:bg-[#e8b923] disabled:opacity-50"
+                              title={tx('Para ayrıldı. Kişiye verince tıklayın.', 'Cash reserved. Click once handed over.')}
+                              onClick={() => setDelivered(current, true)}><PackageCheck size={12} aria-hidden="true" />{tx('Ayrıldı · Teslim et', 'Reserved · Hand over')}</button>}
+                            {component === 'cash' && done && !componentPayments.every(item => item.advance) && <button type="button" disabled={busy}
+                              className="text-[11px] text-gray-500 hover:text-[#8a6d00] hover:underline disabled:opacity-50"
+                              title={tx('Teslimi geri al (para ayrılmış kalır)', 'Undo handover (cash stays reserved)')}
+                              onClick={() => setDelivered(current, false)}>{tx('teslimi geri al', 'undo')}</button>}
                             {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
                               {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}
                               <button type="button" disabled={busy}
@@ -523,6 +577,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                               </button>
                             </span>}
                           </div>
+                          {advanceTotal > 0 && <div className="text-[11px] font-semibold tabular text-[#644982]">{tx('Avans', 'Advance')} · {payrollMoney(advanceTotal, current.currency)}</div>}
                           {[...paymentTotals].map(([id, { name, amounts }]) => {
                             const values = [...amounts].sort(([a], [b]) => Number(b === 'TRY') - Number(a === 'TRY'))
                               .map(([currency, amount]) => payrollMoney(amount, currency))
@@ -535,8 +590,19 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       </div>
                     })}
                 </td>
-                <td className="w-20 min-w-20 border-l border-hairline px-2 py-1 text-center">
+                <td className="w-24 min-w-24 border-l border-hairline px-2 py-1 text-center">
                   <div className="inline-flex items-center gap-1">
+                    {current?.payment_method && !isArchivedPayrollPaid(current) && (() => {
+                      const component: Component | null = payrollRemaining(current, 'cash', payments) > 0 ? 'cash'
+                        : payrollRemaining(current, 'transfer', payments) > 0 ? 'transfer' : null
+                      if (!component) return null
+                      return <button type="button" disabled={busy}
+                        className="inline-flex rounded-md p-1.5 text-[#644982] hover:bg-[#f3eef9]"
+                        title={tx('Avans ver (maaştan düşer)', 'Give advance (deducted from salary)')} aria-label={`${row.name} · ${tx('Avans ver', 'Give advance')}`}
+                        onClick={() => setPayment({ row: current, component, label: tx('Maaş Avansı', 'Salary advance'), remaining: payrollRemaining(current, component, payments), advance: true })}>
+                        <HandCoins size={15} />
+                      </button>
+                    })()}
                     {current && <button type="button" disabled={busy}
                       className={`inline-flex rounded-md p-1.5 hover:bg-[#fff3df] hover:text-[#b56a19] ${current.notes ? 'text-[#b56a19]' : 'text-muted'}`}
                       title={current.notes || tx('Not ekle', 'Add note')} aria-label={`${row.name} · ${current.notes ? tx('Notu düzenle', 'Edit note') : tx('Not ekle', 'Add note')}`}
@@ -557,7 +623,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       <Pager page={currentPage} size={DEFAULT_PAGE_SIZE} total={visible.length} onPage={setPage} />
     </Card>
     {payment && <PayrollPaymentDialog {...payment} canSeeCash={me?.role === 'admin'} onClose={() => setPayment(null)}
-      onSaved={() => { setPayment(null); refresh(); setMessage(tx('Ödeme kaydedildi.', 'Payment recorded.')) }} />}
+      onSaved={() => { const wasAdvance = payment.advance; const wasCash = payment.component === 'cash'; setPayment(null); refresh()
+        setMessage(wasAdvance ? tx('Avans kaydedildi ve maaştan düşüldü.', 'Advance recorded and deducted from salary.')
+          : wasCash ? tx('Para kasadan ayrıldı. Teslim edince "Teslim et"e basın.', 'Cash reserved. Press "Hand over" once delivered.')
+          : tx('Ödeme kaydedildi.', 'Payment recorded.')) }} />}
     {note && <Modal title={`${note.row.employee_name} · ${tx('Maaş Notu', 'Payroll note')}`}
       onClose={() => { if (!busy) { setNote(null); setError('') } }}>
       <form className="space-y-3" onSubmit={event => { event.preventDefault(); void saveNote() }}>

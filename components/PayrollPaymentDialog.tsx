@@ -14,9 +14,9 @@ type Rate = { currency: string; rate_try: number; rate_date: string }
 type Count = { currency: string; counted_on: string; cash_count_lines: { denomination: number; pieces: number }[] }
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
 
-export function PayrollPaymentDialog({ row, component, label, remaining, previousAccount, canSeeCash, onClose, onSaved }: {
+export function PayrollPaymentDialog({ row, component, label, remaining, previousAccount, canSeeCash, advance = false, onClose, onSaved }: {
   row: Payroll; component: Component; label: string; remaining: number; previousAccount?: number
-  canSeeCash: boolean; onClose: () => void; onSaved: () => void
+  canSeeCash: boolean; advance?: boolean; onClose: () => void; onSaved: () => void
 }) {
   const { lang, tx } = useLang()
   const supabase = useMemo(() => createClient(), [])
@@ -157,7 +157,8 @@ export function PayrollPaymentDialog({ row, component, label, remaining, previou
       const result = await supabase.rpc('record_payroll_payment', {
         p_payroll: row.id, p_component: component, p_account: Number(selected), p_date: date, p_lines: lines,
         p_request: requestId.current,
-        p_allow_cash_rounding: canRound && acceptDifference,
+        p_allow_cash_rounding: !advance && canRound && acceptDifference,
+        p_advance: advance,
       })
       setBusy(false)
       if (result.error) { setError(result.error.message); return }
