@@ -392,10 +392,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       </fieldset>
     </div>
     <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-      <Stat label={tx('Toplam Maaş', 'Total salary')} tint="#eef5fa" value={summaryAmount('salary')} />
-      <Stat label={tx('Toplam SGK Gideri', 'Total social security cost')} tint="#f3eef9" value={summaryAmount('sgk')} />
-      <Stat label={tx('Toplam Maliyet', 'Total cost')} tint="#fdf1ec" value={summaryAmount('combined')} />
-      <Stat label={tx('Personel Sayısı', 'Employee count')} tint="#eef6ee" value={rows ? personnel.size : '—'} />
+      <Stat label={tx('Toplam Maaş', 'Total salary')} value={summaryAmount('salary')} />
+      <Stat label={tx('Toplam SGK Gideri', 'Total social security cost')} value={summaryAmount('sgk')} />
+      <Stat label={tx('Toplam Maliyet', 'Total cost')} value={summaryAmount('combined')} />
+      <Stat label={tx('Personel Sayısı', 'Employee count')} value={rows ? personnel.size : '—'} />
       {([
         ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#6d3a06]'],
         ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#854823]'],
@@ -410,13 +410,13 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       </Card>)}
     </div>
     <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-      <Stat label={tx('Elden Ödenecek', 'Cash to pay')} tint="#fff6dc" value={distributionAmount(line => line.cash)} />
-      <Stat label={tx('Ayrıldı (teslim bekliyor)', 'Reserved (awaiting handover)')} tint="#fff0a8" value={distributionAmount(line => line.reserved)} />
-      <Stat label={tx('Elden Teslim Edildi', 'Cash handed over')} tint="#dcf5e6" value={distributionAmount(line => line.delivered)} />
-      <Stat label={tx('Elden Kalan (ayrılmadı)', 'Cash not reserved yet')} tint="#fdf1ec" value={distributionAmount(line => line.cash - line.reserved - line.delivered)} />
-      <Stat label={tx('Havale: Ödenen / Kalan', 'Transfers: paid / due')} tint="#e1ebfc" value={!rows ? '—' : [...distribution].filter(([, line]) => line.bank > 0.005).map(([currency, line]) =>
+      <Stat label={tx('Elden Ödenecek', 'Cash to pay')} value={distributionAmount(line => line.cash)} />
+      <Stat label={tx('Ayrıldı (teslim bekliyor)', 'Reserved (awaiting handover)')} value={distributionAmount(line => line.reserved)} />
+      <Stat label={tx('Elden Teslim Edildi', 'Cash handed over')} value={distributionAmount(line => line.delivered)} />
+      <Stat label={tx('Elden Kalan (ayrılmadı)', 'Cash not reserved yet')} value={distributionAmount(line => line.cash - line.reserved - line.delivered)} />
+      <Stat label={tx('Havale: Ödenen / Kalan', 'Transfers: paid / due')} value={!rows ? '—' : [...distribution].filter(([, line]) => line.bank > 0.005).map(([currency, line]) =>
         <span key={currency} className="block">{payrollMoney(roundMoney(line.bankPaid), currency)} / {payrollMoney(roundMoney(line.bank - line.bankPaid), currency)}</span>)} />
-      <Stat label={tx('Verilen Avans', 'Advances given')} tint="#f3eef9" value={distributionAmount(line => line.advance)} />
+      <Stat label={tx('Verilen Avans', 'Advances given')} value={distributionAmount(line => line.advance)} />
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
@@ -548,8 +548,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       const reserved = component === 'cash' && componentPayments.some(item => !item.delivered_at)
                       const advanceTotal = roundMoney(componentPayments.reduce((sum, item) => sum + (item.advance ? Number(item.credited) : 0), 0))
                       const done = remaining === 0 && !!last && !reserved
-                      return <div key={component} className={`-mx-1 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5 ${reserved ? 'bg-[#fff0a8]' : done ? 'bg-[#dcf5e6]' : ''}`}>
-                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+                      return <div key={component} className={`-mx-1 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5`}>
+                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${reserved ? 'bg-[#f7df7a] text-[#5a4300]' : done ? 'bg-[#c6efd6] text-[#14633a]' : payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                         <div className="space-y-0.5">
                           <div className="flex min-w-0 items-center gap-x-1.5">
                             {remaining > 0 ? <button type="button"
@@ -560,7 +560,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                               <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
                             </button> : last && !reserved && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{component === 'cash' ? tx('Teslim edildi', 'Handed over') : tx('Ödendi', 'Paid')}</span>}
                             {reserved && <button type="button" disabled={busy}
-                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#f2c94c] px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:bg-[#e8b923] disabled:opacity-50"
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:bg-bg disabled:opacity-50"
                               title={tx('Para ayrıldı. Kişiye verince tıklayın.', 'Cash reserved. Click once handed over.')}
                               onClick={() => setDelivered(current, true)}><PackageCheck size={12} aria-hidden="true" />{tx('Ayrıldı · Teslim et', 'Reserved · Hand over')}</button>}
                             {component === 'cash' && done && !componentPayments.every(item => item.advance) && <button type="button" disabled={busy}

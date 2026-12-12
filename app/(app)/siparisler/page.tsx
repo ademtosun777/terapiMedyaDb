@@ -46,6 +46,20 @@ function OrdersList() {
   const [page, setPage] = useState(0)
   const [count, setCount] = useState(0)
   const [totals, setTotals] = useState<Totals[]>([])
+  const [rates, setRates] = useState<Record<string, number>>({})
+  const rateKey = totals.map(t => t.currency).filter(c => c !== 'TRY').sort().join(',')
+  useEffect(() => {
+    if (!rateKey) return
+    let live = true
+    supabase.from('exchange_rates').select('currency,rate_try,rate_date').in('currency', rateKey.split(','))
+      .order('rate_date', { ascending: false }).limit(200).then(({ data }) => {
+        if (!live || !data) return
+        const next: Record<string, number> = {}
+        for (const row of data) if (next[row.currency] === undefined) next[row.currency] = Number(row.rate_try)
+        setRates(next)
+      })
+    return () => { live = false }
+  }, [rateKey, supabase])
   const [entity, setEntity] = useState('')
   const [service, setService] = useState('')
   const [currency, setCurrency] = useState('')
@@ -137,37 +151,36 @@ function OrdersList() {
       {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
 
       {tab === 'planned' ? <PlannedOrders canEdit={finance} onConverted={text => { setMessage(text); setTab('orders'); refresh() }} /> : <>
-        <Card className="mb-3 grid overflow-hidden sm:grid-cols-[minmax(9rem,auto)_1fr]">
-          <div className="border-b border-line px-4 py-3 sm:border-r sm:border-b-0" style={{ background: TINT.orders }}>
-            <p className="text-xs font-semibold text-gray-600">{tx('Sipariş sayısı', 'Order count')}</p>
-            <p className="mt-1 text-xl font-bold tabular">{count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}</p>
-            <p className="mt-0.5 text-[11px] text-gray-600">{tx('Seçili filtreye göre', 'Based on current filters')}</p>
+        {(() => {
+          const sorted = [...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency))
+          const rate = (c: string) => c === 'TRY' ? 1 : rates[c]
+          const missing = sorted.some(t => !rate(t.currency))
+          const sum = (pick: (t: Totals) => number) => sorted.reduce((acc, t) => acc + pick(t) * (rate(t.currency) ?? 0), 0)
+          const Line = ({ label, value, className = '' }: { label: string; value: string; className?: string }) =>
+            <div className="flex justify-between gap-3"><span className="text-gray-500">{label}</span><span className={`tabular ${className}`}>{value}</span></div>
+          const Box = ({ title, total, subtotal, open, cost, currency, accent }: { title: string; total: number; subtotal: number; open: number; cost: number; currency: string; accent?: boolean }) => {
+            const profit = subtotal - cost
+            return <div className={`min-w-[11rem] flex-1 rounded-xl border px-3 py-2 text-[11px] ${accent ? 'border-[#5b45a8]/30 bg-[#f6f3fc]' : 'border-line bg-white'}`}>
+              <p className="text-[11px] font-semibold text-gray-600">{title}</p>
+              <p className="mb-1 text-base font-bold tabular">{money(total, currency)}</p>
+              <Line label={tx('KDV hariç', 'Excl. VAT')} value={money(subtotal, currency)} />
+              <Line label={tx('Kalan', 'Open')} value={money(open, currency)} className={open > 0.05 ? 'font-semibold text-orange-800' : ''} />
+              {finance && <Line label={tx('Maliyet', 'Cost')} value={money(cost, currency)} className="text-[#2f80d8]" />}
+              {finance && <Line label={tx('Kâr', 'Profit')} value={money(profit, currency)} className={`font-semibold ${profit > 0.005 ? 'text-green-700' : profit < -0.005 ? 'text-red-700' : 'text-gray-500'}`} />}
+            </div>
+          }
+          return <div className="mb-3 flex flex-wrap gap-2">
+            <div className="min-w-[9rem] rounded-xl border border-line px-3 py-2" style={{ background: TINT.orders }}>
+              <p className="text-[11px] font-semibold text-gray-600">{tx('Sipariş sayısı', 'Order count')}</p>
+              <p className="text-base font-bold tabular">{count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}</p>
+              <p className="text-[11px] text-gray-600">{tx('Seçili filtreye göre', 'Based on current filters')}</p>
+            </div>
+            {sorted.map(t => <Box key={t.currency} title={t.currency} currency={t.currency} total={Number(t.total)} subtotal={Number(t.subtotal)}
+              open={Number(t.remaining ?? 0)} cost={Number(t.cost)} />)}
+            {sorted.length > 1 && <Box accent currency="TRY" title={missing ? tx('TRY karşılığı (kur bekleniyor)', 'TRY equivalent (loading rates)') : tx('Toplam · TRY karşılığı (güncel kur)', 'Total · TRY equivalent (latest rate)')}
+              total={sum(t => Number(t.total))} subtotal={sum(t => Number(t.subtotal))} open={sum(t => Number(t.remaining ?? 0))} cost={sum(t => Number(t.cost))} />}
           </div>
-          <div className="min-w-0 overflow-x-auto px-4 py-2">
-            {totals.length ? <table className="w-full text-sm tabular">
-              <thead><tr className="text-left text-[11px] font-semibold text-gray-600">
-                <th className="py-1 pr-4">{tx('Para birimi', 'Currency')}</th>
-                <th className="py-1 pr-4 text-right">{tx('Toplam (KDV dahil)', 'Total (incl. VAT)')}</th>
-                <th className="py-1 pr-4 text-right">{tx('KDV hariç', 'Excl. VAT')}</th>
-                <th className="py-1 pr-4 text-right">{tx('Kalan', 'Open')}</th>
-                {finance && <th className="py-1 pr-4 text-right">{tx('Maliyet', 'Cost')}</th>}
-                {finance && <th className="py-1 text-right">{tx('Kâr', 'Profit')}</th>}
-              </tr></thead>
-              <tbody>{[...totals].sort((a, b) => CUR_ORDER(a.currency) - CUR_ORDER(b.currency)).map(t => {
-                const profit = Number(t.subtotal) - Number(t.cost)
-                const open = Number(t.remaining ?? 0)
-                return <tr key={t.currency} className="border-t border-hairline">
-                  <td className="py-1 pr-4 font-semibold">{t.currency}</td>
-                  <td className="py-1 pr-4 text-right font-bold">{money(t.total, t.currency)}</td>
-                  <td className="py-1 pr-4 text-right text-gray-700">{money(t.subtotal, t.currency)}</td>
-                  <td className={`py-1 pr-4 text-right ${open > 0.05 ? 'font-semibold text-orange-800' : 'text-gray-500'}`}>{money(open, t.currency)}</td>
-                  {finance && <td className="py-1 pr-4 text-right text-[#2f80d8]">{money(t.cost, t.currency)}</td>}
-                  {finance && <td className={`py-1 text-right font-semibold ${profit > 0.005 ? 'text-green-700' : profit < -0.005 ? 'text-red-700' : 'text-gray-500'}`}>{money(profit, t.currency)}</td>}
-                </tr>
-              })}</tbody>
-            </table> : <p className="py-1 text-sm text-muted">—</p>}
-          </div>
-        </Card>
+        })()}
         <div className="mb-3"><DateRangeFilter value={range} onChange={r => change(() => setRange(r))} /></div>
 
         <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
