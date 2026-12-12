@@ -178,6 +178,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
 
   const distribution = new Map<string, { due: number; paid: number; parts: Record<string, number>; paidParts: Record<string, number> }>()
   const paidByCurrency = new Map<string, number>()
+  const sgk = new Map<string, { due: number; paid: number }>()
   for (const row of rows ?? []) {
     const record = row.current
     if (!record?.payment_method || isArchivedPayrollPaid(record)) continue
@@ -187,7 +188,11 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       line.due += value
       line.parts[component] = (line.parts[component] ?? 0) + value
     }
+    const sgkLine = sgk.get(record.currency) ?? { due: 0, paid: 0 }
+    sgkLine.due += Number(record.sgk_cost ?? 0)
+    sgk.set(record.currency, sgkLine)
     for (const item of loaded?.payments ?? []) {
+      if (item.payroll_id === record.id && item.component === 'sgk') sgkLine.paid += Number(item.credited) + Number(item.settlement_delta ?? 0)
       if (item.payroll_id !== record.id || item.component === 'sgk') continue
       line.paid += Number(item.credited) + Number(item.settlement_delta ?? 0)
       line.paidParts[item.component] = (line.paidParts[item.component] ?? 0) + Number(item.credited) + Number(item.settlement_delta ?? 0)
@@ -210,6 +215,27 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
           <span className="tabular">{payrollMoney(value, currency)}</span>
         </span>)}
     </span>)
+
+  const [sgkPay, setSgkPay] = useState<{ accounts: { id: number; name: string }[]; account: string; date: string } | null>(null)
+  const sgkOpen = [...sgk].reduce((sum, [, line]) => sum + Math.max(0, line.due - line.paid), 0)
+  const sgkDeadline = shiftPeriod(period, 1).slice(0, 8) + '26'
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
+  async function openSgkPay() {
+    setError('')
+    const result = await supabase.from('accounts').select('id,name,kind,entities!inner(name)').eq('active', true).eq('kind', 'bank').eq('entities.name', 'Terapi Medya').order('name')
+    if (result.error) { setError(result.error.message); return }
+    const accounts = (result.data ?? []).map(item => ({ id: Number(item.id), name: String(item.name) }))
+    setSgkPay({ accounts, account: String(accounts[0]?.id ?? ''), date: today })
+  }
+  async function paySgk() {
+    if (!sgkPay || busy) return
+    setBusy(true); setError('')
+    const result = await supabase.rpc('pay_payroll_sgk_month', { p_period: period, p_account: Number(sgkPay.account), p_date: sgkPay.date })
+    setBusy(false)
+    if (result.error) { setError(result.error.message); return }
+    setSgkPay(null); refresh()
+    setMessage(tx(`SGK ödemesi kaydedildi: ${payrollMoney(Number(result.data), 'TRY')}`, `Social security payment recorded: ${payrollMoney(Number(result.data), 'TRY')}`))
+  }
 
   async function setDelivered(record: Payroll, delivered: boolean) {
     if (busy) return
@@ -402,8 +428,12 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       <fieldset disabled={busy || changed.length > 0} className="disabled:opacity-50">
         <PeriodPicker value={period} firstYear={2022} onChange={value => { setPeriod(value); setPage(0); setFocusedRecord(null); setDrafts({}); setApplied({}); setError(''); setMessage('') }} />
       </fieldset>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="flex items-baseline gap-2 rounded-lg border border-line bg-white px-3 py-1.5"><span className="font-semibold text-muted">{tx('Toplam Maliyet', 'Total cost')}</span><span className="font-bold tabular">{summaryAmount('combined')}</span></span>
+        <span className="flex items-baseline gap-2 rounded-lg border border-line bg-white px-3 py-1.5"><span className="font-semibold text-muted">{tx('Personel', 'Employees')}</span><span className="font-bold tabular">{rows ? personnel.size : '—'}</span></span>
+      </div>
     </div>
-    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
       <Stat label={tx('Toplam Maaş', 'Total salary')} value={<>{summaryAmount('salary')}{channelLines((line, c) => line.parts[c] ?? 0)}</>} />
       <Stat label={tx('Ödenen', 'Paid')} tint="#f4fbf6" value={<>{distributionAmount(line => line.paid)}
         {paidByCurrency.size > 0 && <span className="mt-1 block space-y-0.5 text-[11px] font-normal text-gray-600">
@@ -412,9 +442,16 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         </span>}</>} />
       <Stat label={tx('Kalan', 'Remaining')} tint="#fff8f0" value={<>{distributionAmount(line => line.due - line.paid)}
         {channelLines((line, c) => Math.max(0, (line.parts[c] ?? 0) - (line.paidParts[c] ?? 0)))}</>} />
-      <Stat label={tx('Toplam SGK Gideri', 'Total social security cost')} value={summaryAmount('sgk')} />
-      <Stat label={tx('Toplam Maliyet', 'Total cost')} value={summaryAmount('combined')} />
-      <Stat label={tx('Personel Sayısı', 'Employee count')} value={rows ? personnel.size : '—'} />
+      <Stat label={tx('SGK Gideri', 'Social security cost')} tint={sgkOpen > 0.005 && today > sgkDeadline ? '#fdeeee' : '#f7f4fb'} value={<>{summaryAmount('sgk')}
+        {[...sgk].filter(([, line]) => line.due > 0.005).map(([currency, line]) => <span key={currency} className="mt-1 block space-y-0.5 text-[11px] font-normal">
+          <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Ödenen', 'Paid')}</span><span className="tabular text-green-700">{payrollMoney(roundMoney(line.paid), currency)}</span></span>
+          <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Kalan', 'Remaining')}</span><span className={`tabular ${line.due - line.paid > 0.005 ? 'font-semibold text-orange-800' : 'text-gray-500'}`}>{payrollMoney(roundMoney(Math.max(0, line.due - line.paid)), currency)}</span></span>
+        </span>)}
+        {sgkOpen > 0.005 ? <span className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-normal">
+          <span className={today > sgkDeadline ? 'font-semibold text-red-700' : 'text-gray-600'}>{tx('Son gün', 'Due')} {sgkDeadline.split('-').reverse().join('.')}</span>
+          <button type="button" disabled={busy} onClick={() => void openSgkPay()}
+            className="rounded-md bg-[#f3eef9] px-2 py-0.5 font-semibold text-[#644982] hover:bg-[#e8def5] disabled:opacity-50">{tx('SGK Öde', 'Pay')}</button>
+        </span> : rows && sgk.size > 0 && <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-green-700"><PaymentDot paid />{tx('SGK ödendi', 'Paid')}</span>}</>} />
       {([
         ['official_amount', tx('Şirket Hesabından', 'From company account'), officialInput, setOfficialInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#6d3a06]'],
         ['sgk_cost', tx('SGK Primi', 'Social security contribution'), sgkInput, setSgkInput, '!bg-[#f5d5c0]', '!bg-[#fbece2] text-[#854823]'],
@@ -640,6 +677,22 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         setMessage(wasAdvance ? tx('Avans kaydedildi ve maaştan düşüldü.', 'Advance recorded and deducted from salary.')
           : wasCash ? tx('Para kasadan ayrıldı. Teslim edince "Teslim et"e basın.', 'Cash reserved. Press "Hand over" once delivered.')
           : tx('Ödeme kaydedildi.', 'Payment recorded.')) }} />}
+    {sgkPay && <Modal title={`${monthLabel(period, lang)} · ${tx('SGK Ödemesi', 'Social security payment')}`} onClose={() => { if (!busy) setSgkPay(null) }}>
+      <form className="space-y-3" onSubmit={event => { event.preventDefault(); void paySgk() }}>
+        <p className="text-sm">{tx('Ödenecek tutar', 'Amount')}: <b className="tabular">{payrollMoney(roundMoney(sgkOpen), 'TRY')}</b></p>
+        <label className="grid gap-1 text-sm">{tx('Ödeme hesabı', 'Payment account')}
+          <select className={field} value={sgkPay.account} disabled={busy} onChange={event => setSgkPay({ ...sgkPay, account: event.target.value })}>
+            {sgkPay.accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+        <label className="grid gap-1 text-sm">{tx('Ödeme tarihi', 'Payment date')}
+          <input type="date" className={field} value={sgkPay.date} max={today} disabled={busy} onChange={event => setSgkPay({ ...sgkPay, date: event.target.value })} /></label>
+        {error && <Notice tone="red">{error}</Notice>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => setSgkPay(null)}>{tx('Vazgeç', 'Cancel')}</Button>
+          <Button type="submit" disabled={busy || !sgkPay.account || !sgkPay.date}>{tx('Ödemeyi Kaydet', 'Record payment')}</Button>
+        </div>
+      </form>
+    </Modal>}
     {note && <Modal title={`${note.row.employee_name} · ${tx('Maaş Notu', 'Payroll note')}`}
       onClose={() => { if (!busy) { setNote(null); setError('') } }}>
       <form className="space-y-3" onSubmit={event => { event.preventDefault(); void saveNote() }}>
