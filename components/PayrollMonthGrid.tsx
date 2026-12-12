@@ -564,24 +564,24 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                     disabled={busy || !editable} placeholder="—" aria-label={`${row.name} · ${label}`}
                     onChange={event => setCell(row, key, event.target.value)} />
                 </td>)}
-                <td className="min-w-[21rem] px-2 py-1 text-xs">
+                <td className="relative min-w-[22rem] py-1 pl-2 pr-7 text-xs">
                   {current?.payment_method && payments.length === 0 && <button type="button" disabled={busy}
-                    className="float-right rounded p-1 text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
+                    className="absolute right-1 top-1 rounded p-1 text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
                     title={tx('Planı sil', 'Delete plan')}
                     aria-label={`${row.name} · ${tx('Planı sil', 'Delete plan')}`}
                     onClick={() => setConfirm({ row: current })}><CircleX size={13} aria-hidden="true" /></button>}
                   {current && !drafts[row.key] && isArchivedPayrollPaid(current) ?
                     <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
-                    : drafts[row.key] || !current?.payment_method ? (computed.valid ? <p className="flex flex-wrap gap-x-2 gap-y-1 tabular text-gray-600">
+                    : drafts[row.key] || !current?.payment_method ? (computed.valid ? <div className="tabular text-gray-600">
                       {([
                         ['official', tx('Şirket Hesabından', 'From company account'), computed.official_amount],
                         ['transfer', tx('Hesaba Havale', 'Bank transfer'), computed.bank_amount - computed.official_amount],
                         ['cash', tx('Nakit Ödeme', 'Cash payment'), computed.cash_amount],
-                      ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <span key={key}>
-                        <span className={`rounded-md px-1.5 py-0.5 ${payrollPaymentColors[key].badge}`}>{label}</span>
-                        {' · '}{payrollMoney(amount, draft.currency)}
-                      </span>)}
-                    </p> : <span className="text-muted">—</span>) : employeeComponents.map(([component, tr, en]) => {
+                      ] as const).filter(([, , amount]) => amount > 0.005).map(([key, label, amount]) => <div key={key} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-2 py-0.5">
+                        <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-center text-[11px] ${payrollPaymentColors[key].badge}`}>{label}</span>
+                        <span>{payrollMoney(amount, draft.currency)}</span>
+                      </div>)}
+                    </div> : <span className="text-muted">—</span>) : employeeComponents.map(([component, tr, en]) => {
                       if (payrollTarget(current, component) <= 0) return null
                       const remaining = payrollRemaining(current, component, payments)
                       const componentPayments = payments.filter(item => item.component === component)
@@ -597,8 +597,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       const accountNames = [...new Set([...paymentTotals.values()].flatMap(({ name }) => name ? [name] : []))]
                       const reserved = component === 'cash' && componentPayments.some(item => !item.delivered_at)
                       const advanceTotal = roundMoney(componentPayments.reduce((sum, item) => sum + (item.advance ? Number(item.credited) : 0), 0))
-                      return <div key={component} className={`-mx-1 grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5`}>
-                        <span className={`w-fit rounded-md px-1.5 py-0.5 text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
+                      return <div key={component} className={`-mx-1 grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 rounded-md px-1 py-0.5`}>
+                        <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-center text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                         <div className="space-y-0.5">
                           <div className="flex min-w-0 items-center gap-x-1.5">
                             {remaining > 0 ? <button type="button"
