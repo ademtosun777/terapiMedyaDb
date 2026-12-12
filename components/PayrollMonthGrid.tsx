@@ -176,27 +176,25 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     }
   }
 
-  const distribution = new Map<string, { cash: number; reserved: number; delivered: number; bank: number; bankPaid: number; advance: number }>()
+  const distribution = new Map<string, { due: number; paid: number }>()
+  const paidByCurrency = new Map<string, number>()
   for (const row of rows ?? []) {
     const record = row.current
     if (!record?.payment_method || isArchivedPayrollPaid(record)) continue
-    const line = distribution.get(record.currency) ?? { cash: 0, reserved: 0, delivered: 0, bank: 0, bankPaid: 0, advance: 0 }
-    line.cash += payrollTarget(record, 'cash')
-    line.bank += payrollTarget(record, 'official') + payrollTarget(record, 'transfer')
+    const line = distribution.get(record.currency) ?? { due: 0, paid: 0 }
+    line.due += employeeComponents.reduce((sum, [component]) => sum + payrollTarget(record, component), 0)
     for (const item of loaded?.payments ?? []) {
       if (item.payroll_id !== record.id || item.component === 'sgk') continue
-      const value = Number(item.credited) + Number(item.settlement_delta ?? 0)
-      if (item.advance) line.advance += value
-      if (item.component === 'cash') line[item.delivered_at ? 'delivered' : 'reserved'] += value
-      else line.bankPaid += value
+      line.paid += Number(item.credited) + Number(item.settlement_delta ?? 0)
+      paidByCurrency.set(item.expense.currency, (paidByCurrency.get(item.expense.currency) ?? 0) + Number(item.expense.amount))
     }
     distribution.set(record.currency, line)
   }
-  const distributionAmount = (pick: (line: { cash: number; reserved: number; delivered: number; bank: number; bankPaid: number; advance: number }) => number) => {
+  const distributionAmount = (pick: (line: { due: number; paid: number }) => number) => {
     if (!rows) return '—'
     const values = [...distribution].filter(([, line]) => Math.abs(pick(line)) > 0.005)
     if (!values.length) return payrollMoney(0, 'TRY')
-    return values.map(([currency, line]) => <span key={currency} className="block">{payrollMoney(roundMoney(pick(line)), currency)}</span>)
+    return values.map(([currency, line]) => <span key={currency} className="block">{payrollMoney(roundMoney(Math.max(0, pick(line))), currency)}</span>)
   }
 
   async function setDelivered(record: Payroll, delivered: boolean) {
@@ -409,14 +407,13 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
           disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
       </Card>)}
     </div>
-    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-      <Stat label={tx('Elden Ödenecek', 'Cash to pay')} value={distributionAmount(line => line.cash)} />
-      <Stat label={tx('Ayrıldı (teslim bekliyor)', 'Reserved (awaiting handover)')} value={distributionAmount(line => line.reserved)} />
-      <Stat label={tx('Elden Teslim Edildi', 'Cash handed over')} value={distributionAmount(line => line.delivered)} />
-      <Stat label={tx('Elden Kalan (ayrılmadı)', 'Cash not reserved yet')} value={distributionAmount(line => line.cash - line.reserved - line.delivered)} />
-      <Stat label={tx('Havale: Ödenen / Kalan', 'Transfers: paid / due')} value={!rows ? '—' : [...distribution].filter(([, line]) => line.bank > 0.005).map(([currency, line]) =>
-        <span key={currency} className="block">{payrollMoney(roundMoney(line.bankPaid), currency)} / {payrollMoney(roundMoney(line.bank - line.bankPaid), currency)}</span>)} />
-      <Stat label={tx('Verilen Avans', 'Advances given')} value={distributionAmount(line => line.advance)} />
+    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+      <Stat label={tx('Ödenmesi Gereken', 'To pay')} value={distributionAmount(line => line.due)} />
+      <Stat label={tx('Ödenen', 'Paid')} value={distributionAmount(line => line.paid)} />
+      <Stat label={tx('Kalan', 'Remaining')} value={distributionAmount(line => line.due - line.paid)} />
+      <Stat label={tx('Ödenen (para birimi bazında)', 'Paid by currency')} value={!rows ? '—' : paidByCurrency.size
+        ? [...paidByCurrency].sort(([x], [y]) => Number(y === 'TRY') - Number(x === 'TRY')).map(([currency, amount]) =>
+          <span key={currency} className="block">{payrollMoney(roundMoney(amount), currency)}</span>) : payrollMoney(0, 'TRY')} />
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
