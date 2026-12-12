@@ -150,7 +150,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
   const paymentMethods = {
     transfer: tx('Hesaba Havale', 'Bank transfer'),
     cash: tx('Nakit Ödeme', 'Cash payment'),
-    mixed: tx('Hesaba Havale + Nakit', 'Bank transfer + Cash'),
+    mixed: tx('Havale + Nakit', 'Transfer + Cash'),
   }
   const ordered = sort.key === 'roster' ? visible : sortRows(visible, sort, (row, key) => {
     if (key === 'member') return row.member
