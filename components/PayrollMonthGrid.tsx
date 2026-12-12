@@ -505,7 +505,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
               <th className={th}>{tx('Nakit Ödeme', 'Cash payment')}</th>
               <SortTh k="sgk" sort={sort} onSort={sortColumn}>{tx('SGK Masrafı', 'Social security cost')}</SortTh>
               <th className={th}>{tx('Ödeme Tercihi | Ödeme Yap', 'Payment Preference | Make Payment')}</th>
-              <th scope="col" className="w-20 min-w-20 border-l border-hairline px-2 py-2 text-center">{tx('İşlemler', 'Actions')}</th>
+              <th scope="col" className="w-24 min-w-24 border-l border-hairline px-2 py-2 text-right">{tx('İşlemler', 'Actions')}</th>
             </THead>
             <tbody>{tableRows.map(row => {
               const draft = drafts[row.key] ?? initial(row, previousMonth, suggestions)
@@ -642,8 +642,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                       </div>
                     })}
                 </td>
-                <td className="w-24 min-w-24 border-l border-hairline px-2 py-1 text-center">
-                  <div className="inline-flex items-center gap-1">
+                <td className="w-24 min-w-24 border-l border-hairline px-2 py-1 text-right">
+                  <div className="flex items-center justify-end gap-1">
                     {current?.payment_method && !isArchivedPayrollPaid(current) && (() => {
                       const component: Component | null = payrollRemaining(current, 'cash', payments) > 0 ? 'cash'
                         : payrollRemaining(current, 'transfer', payments) > 0 ? 'transfer' : null
