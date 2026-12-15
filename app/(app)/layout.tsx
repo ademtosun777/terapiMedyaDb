@@ -44,7 +44,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
   {
     title: ['Ayarlar', 'Settings'], items: [
       { href: '/ekip', label: ['Terapi Team', 'Terapi Team'], icon: UsersRound, tint: TINT.team, roles: ['admin'] },
-      { href: '/kullanicilar', label: ['Roller', 'Roles'], icon: ListChecks, tint: TINT.users, roles: ['admin'] },
+      { href: '/kullanicilar', label: ['Kullanıcılar & Roller', 'Users & Roles'], icon: ListChecks, tint: TINT.users, roles: ['admin'] },
       { href: '/tanimlar', label: ['Admin', 'Admin'], icon: Settings, tint: TINT.definitions, roles: ['admin'] },
     ]
   },
