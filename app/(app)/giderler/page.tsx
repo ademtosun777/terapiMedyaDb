@@ -3,7 +3,7 @@
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Pencil } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { fmtDate, useLang } from '@/lib/i18n'
@@ -36,6 +36,15 @@ export default function ExpensesPage() {
   const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([])
   const [editing, setEditing] = useState<ExpenseRow | 'new' | null>(null)
   const [message, setMessage] = useState('')
+  async function removeExpense(r: ExpenseRow) {
+    if (!window.confirm(tx(`#${r.legacy_id ?? r.id} · ${r.category} · ${money(r.amount, r.currency)} gideri silinsin mi? Bu işlem geri alınamaz; tutar hesaba geri döner.`,
+      `Delete expense #${r.legacy_id ?? r.id} · ${r.category} · ${money(r.amount, r.currency)}? This cannot be undone; the amount returns to the account.`))) return
+    setMessage(''); setError('')
+    const { data, error } = await supabase.from('expenses').delete().eq('id', r.id).select('id')
+    if (error) { setError(error.message); return }
+    if (!data?.length) { setError(tx('Silinemedi: bu işlem için yetkiniz yok.', 'Not deleted: you are not allowed to do this.')); return }
+    setMessage(tx('Gider silindi.', 'Expense deleted.')); setLoading(true); setReload(x => x + 1)
+  }
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -167,6 +176,8 @@ export default function ExpensesPage() {
                     <td className="px-2 py-2 text-right">
                       <button onClick={() => { setMessage(''); setEditing(r) }} aria-label={tx('Düzenle', 'Edit')} title={tx('Düzenle', 'Edit')}
                         className="p-1.5 rounded-lg hover:bg-brand-soft text-muted hover:text-brand"><Pencil size={15} /></button>
+                      {me?.role === 'admin' && <button onClick={() => void removeExpense(r)} aria-label={tx('Sil', 'Delete')} title={tx('Sil', 'Delete')}
+                        className="p-1.5 rounded-lg hover:bg-red-50 text-muted hover:text-red-600"><Trash2 size={15} /></button>}
                     </td>
                   )}
                 </tr>
