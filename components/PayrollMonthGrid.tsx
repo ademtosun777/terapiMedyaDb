@@ -6,7 +6,7 @@ import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Button, Card, Empty, Modal, Notice, PeriodPicker, Stat, THead, field, th } from '@/components/ui'
-import { BanknoteArrowUp, CircleX, FileText, HandCoins, Info, PackageCheck, Undo2 } from 'lucide-react'
+import { CircleX, FileText, HandCoins, Info, Undo2 } from 'lucide-react'
 import { payrollMoney, monthLabel, num, parseAmount, shiftPeriod, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
@@ -544,6 +544,11 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                   </td>
                 })}
                 <td className="border-x border-[#efd4be] bg-[#fff4e9] px-2 py-1"><div className="flex items-center gap-1">
+                  {current?.payment_method && (() => {
+                    const paid = isArchivedPayrollPaid(current) || fullyPaid(current, payments)
+                    const reserved = payments.some(item => item.component === 'cash' && !item.delivered_at)
+                    return <span title={reserved ? tx('Ayrıldı, teslim edilmedi', 'Reserved, not handed over') : paid ? tx('Ödendi', 'Paid') : tx('Açık', 'Open')}><PaymentDot paid={paid} reserved={reserved} /></span>
+                  })()}
                   <input className={`${cell} w-[5.25rem] text-right tabular`} inputMode="decimal" value={draft.amount} disabled={busy}
                     aria-label={`${row.name} · ${tx('Maaş', 'Salary')}`} onChange={event => setCell(row, 'amount', event.target.value)} />
                   <span className="text-[10px] text-gray-600">{draft.currency === 'TRY' ? '₺' : draft.currency}</span>
@@ -571,7 +576,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                     aria-label={`${row.name} · ${tx('Planı sil', 'Delete plan')}`}
                     onClick={() => setConfirm({ row: current })}><CircleX size={13} aria-hidden="true" /></button>}
                   {current && !drafts[row.key] && isArchivedPayrollPaid(current) ?
-                    <span className="inline-flex items-center gap-1.5"><PaymentDot paid />{tx('Ödendi', 'Paid')}</span>
+                    <span className="inline-flex rounded-md bg-[#c6efd6] px-1.5 py-0.5 text-[11px] font-semibold text-[#14633a]">{tx('Ödendi', 'Paid')}</span>
                     : drafts[row.key] || !current?.payment_method ? (computed.valid ? <div className="tabular text-gray-600">
                       {([
                         ['official', tx('Şirket Hesabından', 'From company account'), computed.official_amount],
@@ -601,23 +606,21 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                         <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-center text-[11px] ${payrollPaymentColors[component].badge}`}>{tx(tr, en)}</span>
                         <div className="space-y-0.5">
                           <div className="flex min-w-0 items-center gap-x-1.5">
-                            {remaining > 0 ? <button type="button"
-                              className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-left hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                            {remaining > 0 ? <button type="button" disabled={busy}
+                              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-50 bg-[#fbd5d5] text-[#8f1d1d]"
                               title={tx('Ödeme Yap', 'Make Payment')} aria-label={`${row.name} · ${tx(tr, en)} · ${tx('Ödeme Yap', 'Make Payment')}`}
                               onClick={() => setPayment({ row: current, component, label: tx(tr, en), remaining, previousAccount })}>
-                              <PaymentDot paid={false} /><span>{last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}</span>
-                              <BanknoteArrowUp size={14} className="shrink-0 text-[#b56a19]" aria-hidden="true" />
-                            </button> : last && !reserved && (component === 'cash' && !componentPayments.every(item => item.advance)
-                              ? <button type="button" disabled={busy}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#c6efd6] px-1.5 py-0.5 text-[11px] font-semibold text-[#14633a] hover:opacity-80 disabled:opacity-50"
+                              {last ? tx('Kalan', 'Due') : tx('Ödenmedi', 'Unpaid')} · {payrollMoney(remaining, current.currency)}
+                            </button> : reserved ? <button type="button" disabled={busy}
+                              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-50 bg-[#f7df7a] text-[#5a4300]"
+                              title={tx('Para ayrıldı. Kişiye verince tıklayın; "Ödendi" olur.', 'Cash reserved. Click once handed over.')}
+                              onClick={() => setDelivered(current, true)}>{tx('Ayrıldı', 'Reserved')}</button>
+                            : last && (component === 'cash' && !componentPayments.every(item => item.advance)
+                              ? <button type="button" disabled={busy} className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-50 bg-[#c6efd6] text-[#14633a]"
                                 title={tx('Teslim edildi. Geri almak için tıklayın.', 'Handed over. Click to undo.')}
                                 onClick={() => { if (window.confirm(tx(`${current.employee_name}: teslim geri alınsın mı? Para "Ayrıldı" olarak kalır.`, `${current.employee_name}: undo handover? Cash stays reserved.`))) void setDelivered(current, false) }}>
-                                <PackageCheck size={12} aria-hidden="true" />{tx('Teslim edildi', 'Handed over')}</button>
-                              : <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"><PaymentDot paid />{component === 'cash' ? tx('Teslim edildi', 'Handed over') : tx('Ödendi', 'Paid')}</span>)}
-                            {reserved && <button type="button" disabled={busy}
-                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#f7df7a] px-1.5 py-0.5 text-[11px] font-semibold text-[#5a4300] hover:opacity-80 disabled:opacity-50"
-                              title={tx('Para ayrıldı. Kişiye verince tıklayın; "Teslim edildi" olur.', 'Cash reserved. Click once handed over.')}
-                              onClick={() => setDelivered(current, true)}>{tx('Ayrıldı', 'Reserved')}</button>}
+                                {tx('Ödendi', 'Paid')}</button>
+                              : <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-50 bg-[#c6efd6] text-[#14633a]">{tx('Ödendi', 'Paid')}</span>)}
                             
 {last && <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-gray-600">
                               {!!accountNames.length && <span className="truncate" title={accountNames.join(' · ')}>({accountNames.join(' · ')})</span>}
