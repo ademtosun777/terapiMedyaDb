@@ -227,6 +227,16 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     const accounts = (result.data ?? []).map(item => ({ id: Number(item.id), name: String(item.name) }))
     setSgkPay({ accounts, account: String(accounts[0]?.id ?? ''), date: today })
   }
+  const sgkPaid = [...sgk].some(([, line]) => line.paid > 0.005)
+  async function reverseSgk() {
+    if (busy || !window.confirm(tx(`${monthLabel(period, lang)} SGK ödemeleri geri alınsın mı? Gider kayıtları silinir, tutar hesaba geri döner.`, `Reverse social security payments for ${monthLabel(period, lang)}? Expenses are deleted and the amount returns to the account.`))) return
+    setBusy(true); setError(''); setMessage('')
+    const result = await supabase.rpc('reverse_payroll_sgk_month', { p_period: period })
+    setBusy(false)
+    if (result.error) { setError(result.error.message); return }
+    refresh()
+    setMessage(tx('SGK ödemesi geri alındı.', 'Social security payment reversed.'))
+  }
   async function paySgk() {
     if (!sgkPay || busy) return
     setBusy(true); setError('')
@@ -451,7 +461,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
           <span className={today > sgkDeadline ? 'font-bold text-red-700' : 'font-semibold text-red-700'}>{today > sgkDeadline ? tx('Gecikti! ', 'Overdue! ') : ''}{tx('Son gün', 'Due')} {sgkDeadline.split('-').reverse().join('.')}</span>
           <button type="button" disabled={busy} onClick={() => void openSgkPay()}
             className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white shadow-sm hover:bg-red-700 disabled:opacity-50">{tx('SGK Öde', 'Pay')}</button>
-        </span> : rows && sgk.size > 0 && <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-green-700"><PaymentDot paid />{tx('SGK ödendi', 'Paid')}</span>}</>} />
+        </span> : rows && sgk.size > 0 && <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-green-700"><PaymentDot paid />{tx('SGK ödendi', 'Paid')}</span>}
+        {sgkPaid && <button type="button" disabled={busy} onClick={() => void reverseSgk()}
+          className="mt-1 inline-flex items-center gap-1 text-[11px] font-normal text-gray-600 hover:text-red-700 hover:underline disabled:opacity-50">
+          <Undo2 size={11} aria-hidden="true" />{tx('SGK ödemesini geri al', 'Reverse payment')}</button>}</>} />
       <Card className="grid min-w-0 content-center gap-2 px-4 py-2.5 !bg-[#f5d5c0]">
         {([
           ['official_amount', tx('Şirket Sabiti', 'Company fixed'), officialInput, setOfficialInput, 'text-[#6d3a06]'],
