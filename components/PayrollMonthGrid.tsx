@@ -442,15 +442,15 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         </span>}</>} />
       <Stat label={tx('Kalan', 'Remaining')} tint="#fff8f0" value={<>{distributionAmount(line => line.due - line.paid)}
         {channelLines((line, c) => Math.max(0, (line.parts[c] ?? 0) - (line.paidParts[c] ?? 0)))}</>} />
-      <Stat label={tx('SGK Gideri', 'Social security cost')} tint={sgkOpen > 0.005 && today > sgkDeadline ? '#fdeeee' : '#f7f4fb'} value={<>{summaryAmount('sgk')}
+      <Stat label={tx('SGK Gideri', 'Social security cost')} tint={sgkOpen > 0.005 ? '#fdeaea' : '#f7f4fb'} textColor={sgkOpen > 0.005 ? '#8f1d1d' : undefined} value={<>{summaryAmount('sgk')}
         {[...sgk].filter(([, line]) => line.due > 0.005).map(([currency, line]) => <span key={currency} className="mt-1 block space-y-0.5 text-[11px] font-normal">
           <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Ödenen', 'Paid')}</span><span className="tabular text-green-700">{payrollMoney(roundMoney(line.paid), currency)}</span></span>
-          <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Kalan', 'Remaining')}</span><span className={`tabular ${line.due - line.paid > 0.005 ? 'font-semibold text-orange-800' : 'text-gray-500'}`}>{payrollMoney(roundMoney(Math.max(0, line.due - line.paid)), currency)}</span></span>
+          <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Kalan', 'Remaining')}</span><span className={`tabular ${line.due - line.paid > 0.005 ? 'text-sm font-extrabold text-red-700' : 'text-gray-500'}`}>{payrollMoney(roundMoney(Math.max(0, line.due - line.paid)), currency)}</span></span>
         </span>)}
         {sgkOpen > 0.005 ? <span className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-normal">
-          <span className={today > sgkDeadline ? 'font-semibold text-red-700' : 'text-gray-600'}>{tx('Son gün', 'Due')} {sgkDeadline.split('-').reverse().join('.')}</span>
+          <span className={today > sgkDeadline ? 'font-bold text-red-700' : 'font-semibold text-red-700'}>{today > sgkDeadline ? tx('Gecikti! ', 'Overdue! ') : ''}{tx('Son gün', 'Due')} {sgkDeadline.split('-').reverse().join('.')}</span>
           <button type="button" disabled={busy} onClick={() => void openSgkPay()}
-            className="rounded-md bg-[#f3eef9] px-2 py-0.5 font-semibold text-[#644982] hover:bg-[#e8def5] disabled:opacity-50">{tx('SGK Öde', 'Pay')}</button>
+            className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white shadow-sm hover:bg-red-700 disabled:opacity-50">{tx('SGK Öde', 'Pay')}</button>
         </span> : rows && sgk.size > 0 && <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-green-700"><PaymentDot paid />{tx('SGK ödendi', 'Paid')}</span>}</>} />
       <Card className="grid min-w-0 content-center gap-2 px-4 py-2.5 !bg-[#f5d5c0]">
         {([
