@@ -141,7 +141,8 @@ export default function CustomerCard() {
           </div>
           <div className="flex-1 min-w-[240px]">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold">{c.name} <span className="font-semibold text-gray-400">#{c.id}</span></h1>
+              <h1 className="text-xl font-bold">{c.name}</h1>
+              <span className="text-xs text-gray-400 tabular">#{c.id}</span>
               {!c.active && <Badge>{tx('pasif', 'inactive')}</Badge>}
               {c.e_invoice && <Badge tone="blue">e-Fatura</Badge>}
               {c.e_archive && <Badge tone="blue">e-Arşiv</Badge>}
