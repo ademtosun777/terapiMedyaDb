@@ -108,7 +108,7 @@ export default function PersonCard({ params }: { params: Promise<{ id: string }>
                       <td className="px-3 py-2">
                         <Link href={'/musteriler/' + f.id} className={`font-semibold hover:text-brand ${f.active ? '' : 'text-muted'}`}>{f.name}</Link>
                         <div className="mt-0.5 flex gap-1">
-                          {f.is_primary && <Badge tone="brand">{tx('Ana yetkili', 'Primary contact')}</Badge>}
+                          {f.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}
                           {!f.active && <Badge>{tx('Pasif', 'Inactive')}</Badge>}
                         </div>
                       </td>
