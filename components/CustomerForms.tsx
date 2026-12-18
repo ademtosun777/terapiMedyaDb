@@ -18,7 +18,7 @@ export type CompanyRow = {
 }
 export type ContactRow = {
   id: number; full_name: string; phone: string | null; email: string | null; notes: string | null
-  is_primary: boolean; company_count: number
+  is_primary: boolean; is_accounting?: boolean; is_authorized?: boolean; company_count: number
 }
 
 const friendly = (msg: string, tx: (a: string, b: string) => string) =>
@@ -169,6 +169,8 @@ export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false
   const [email, setEmail] = useState(contact?.email ?? '')
   const [notes, setNotes] = useState(contact?.notes ?? '')
   const [primary, setPrimary] = useState(contact?.is_primary ?? !hasPrimary)
+  const [accounting, setAccounting] = useState(contact?.is_accounting ?? false)
+  const [authorized, setAuthorized] = useState(contact?.is_authorized ?? false)
   const [existing, setExisting] = useState<{ id: number; full_name: string; phone: string | null }[]>([])
   const [linkId, setLinkId] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -206,8 +208,8 @@ export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false
     }
     await setMainOnly()
     const link = editing
-      ? await supabase.from('company_contacts').update({ is_primary: primary }).eq('company_id', companyId).eq('contact_id', contactId!)
-      : await supabase.from('company_contacts').insert({ company_id: companyId, contact_id: contactId!, is_primary: primary })
+      ? await supabase.from('company_contacts').update({ is_primary: primary, is_accounting: accounting, is_authorized: authorized }).eq('company_id', companyId).eq('contact_id', contactId!)
+      : await supabase.from('company_contacts').insert({ company_id: companyId, contact_id: contactId!, is_primary: primary, is_accounting: accounting, is_authorized: authorized })
     setSaving(false)
     if (link.error) return setError(link.error.code === '23505' ? tx('Bu kişi zaten bu müşteriye bağlı.', 'This person is already linked to this customer.') : link.error.message)
     onSaved(editing ? tx('Kişi güncellendi.', 'Contact updated.') : tx('Kişi eklendi.', 'Contact added.'))
@@ -292,10 +294,11 @@ export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false
           )}
         </>
       )}
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} />
-        {tx('Firma Ana Yetkilisi', 'Primary Company Contact')}
-      </label>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} />{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={authorized} onChange={e => setAuthorized(e.target.checked)} />{tx('Firma Yetkilisi', 'Company Contact')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={accounting} onChange={e => setAccounting(e.target.checked)} />{tx('Muhasebe', 'Accounting')}</label>
+      </div>
       {error && <Notice tone="red">{error}</Notice>}
     </Modal>
   )

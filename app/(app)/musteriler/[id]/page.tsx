@@ -141,7 +141,7 @@ export default function CustomerCard() {
           </div>
           <div className="flex-1 min-w-[240px]">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold">{c.name}</h1>
+              <h1 className="text-xl font-bold">{c.name} <span className="font-semibold text-gray-400">#{c.id}</span></h1>
               {!c.active && <Badge>{tx('pasif', 'inactive')}</Badge>}
               {c.e_invoice && <Badge tone="blue">e-Fatura</Badge>}
               {c.e_archive && <Badge tone="blue">e-Arşiv</Badge>}
@@ -292,7 +292,7 @@ export default function CustomerCard() {
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
             {data.contacts.map(k => (
               <div key={k.id} className="px-4 py-2.5 group">
-                <p className="font-semibold flex items-center gap-1.5"><Link className="hover:text-brand" href={'/yetkililer/' + k.id}>{k.full_name}</Link> {k.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}
+                <p className="font-semibold flex items-center gap-1.5"><Link className="hover:text-brand" href={'/yetkililer/' + k.id}>{k.full_name}</Link> {k.is_primary && <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge>}{k.is_authorized && <Badge tone="blue">{tx('Firma Yetkilisi', 'Company Contact')}</Badge>}{k.is_accounting && <Badge tone="green">{tx('Muhasebe', 'Accounting')}</Badge>}
                   {finance && <button onClick={() => { setContactForm(k); setMessage(null) }} aria-label={tx('Düzenle', 'Edit')}
                     className="ml-auto p-1 rounded-lg text-muted hover:text-brand hover:bg-brand-soft"><Pencil size={13} /></button>}</p>
                 {k.phone && <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5"><Phone size={12} /> {k.phone}</p>}
