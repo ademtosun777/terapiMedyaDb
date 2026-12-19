@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Activity, AlertTriangle, BarChart3, ChartPie, Trophy } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowRight, BarChart3, ChartPie, Trophy } from 'lucide-react'
 import { AccountBalanceTotal, useAccountRates } from '@/components/AccountBalanceTotal'
 import { DashboardArea, DashboardPie } from '@/components/DashboardCharts'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
@@ -15,6 +15,7 @@ import { money, shiftPeriod, TINT } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
 import { OrderTotalsCard } from '@/components/OrderTotalsCard'
+import { receivableAmount, type Receivable, type ReceivableKind } from '@/lib/receivables'
 import { createClient } from '@/lib/supabase/client'
 
 type Metric = 'revenue' | 'cost' | 'expense' | 'salary' | 'collected' | 'ad_budget'
@@ -44,6 +45,7 @@ export default function Dashboard() {
   const [entity, setEntity] = useState('')
   const [reportCurrency, setReportCurrency] = useState('TRY')
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
+  const [receivables, setReceivables] = useState<Receivable[] | null>(null)
   const [result, setResult] = useState<{ key: string; data: Summary | null; error: string } | null>(null)
   const exchange = useAccountRates(me?.role !== 'reklamci')
   const reportRate = exchange.rates?.find(rate => rate.currency === reportCurrency)
@@ -53,6 +55,11 @@ export default function Dashboard() {
   const error = result?.key === key ? result.error : ''
 
   useEffect(() => { if (me?.role === 'reklamci') router.replace('/reklam') }, [me, router])
+
+  useEffect(() => {
+    if (!me?.role || me.role === 'reklamci') return
+    supabase.rpc('receivables_split').then(({ data }) => setReceivables((data as Receivable[]) ?? []))
+  }, [me, supabase])
 
   useEffect(() => {
     supabase.from('entities').select('id, name').order('id').then(({ data }) => setEntities(data ?? []))
@@ -108,6 +115,10 @@ export default function Dashboard() {
     const amount = (name: Metric) => bucket?.get(name) ?? 0
     return { period, value: metric === 'profit' ? amount('revenue') - amount('cost') - amount('expense') : amount(metric) }
   })
+  const receivableRows = (receivables ?? []).filter(row => !entity || String(row.entity_id) === entity)
+  const tryRate = (code: string) => code === 'TRY' ? 1 : Number(exchange.rates?.find(rate => rate.currency === code)?.rate_try) || 0
+  const receivableTotal = (kind: ReceivableKind) => receivableRows.reduce((sum, row) => sum + receivableAmount(row, kind) * tryRate(row.currency), 0) / (divisor ?? 1)
+  const receivableCount = (kind: ReceivableKind) => new Set(receivableRows.filter(row => receivableAmount(row, kind) >= 1).map(row => row.company_id)).size
   const counts = (count: number) => count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')
   const showBalance = me?.role === 'admin' || me?.role === 'user'
 
@@ -158,6 +169,15 @@ export default function Dashboard() {
         <Stat label={tx('Yönetilen Reklam Bütçesi', 'Managed Ad Budget')} value={format(value('ad_budget'))} hint={nativeHint('ad_budget')} />
         <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
         <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="color-mix(in srgb, #fbecee var(--tm), transparent)" textColor="color-mix(in srgb, #8d4650 var(--im), #fff)" hint={nativeHint('overdue')} />
+      </div>
+      <div className="mb-5 grid gap-3 sm:grid-cols-2">
+        {([['elden', tx('Elden alınacak', 'Cash to collect'), tx('Ödeme planına ve faturasız siparişlere göre', 'By collection plan and non-invoiced orders')],
+          ['faturali', tx('Faturalı alınacak', 'Invoiced to collect'), tx('Faturalı ve tevkifatlı açık tutarlar', 'Open invoiced and withholding amounts')]] as const).map(([kind, label, hint]) =>
+          <Link key={kind} href={`/alinacaklar?tur=${kind}`} className="group rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
+            <p className="flex items-center justify-between text-xs font-semibold text-muted">{label}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
+            <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal(kind)) : '—'}</p>
+            <p className="mt-0.5 text-xs text-muted">{receivables ? tx(`${receivableCount(kind)} müşteri · `, `${receivableCount(kind)} customers · `) : ''}{hint}</p>
+          </Link>)}
       </div>
       <OrderTotalsCard from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
       {divisor && <>
