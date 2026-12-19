@@ -116,7 +116,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </Suspense>
         </nav>
         {/* Theme switch: sun = classic (light), moon = Koyu-modern (dark). */}
-        <div className={`flex flex-shrink-0 border-t border-line py-2 ${sidebarOpen ? 'justify-end px-4' : 'justify-center'}`}>
+        <div className={`flex flex-shrink-0 py-2 ${sidebarOpen ? 'justify-start px-4' : 'justify-center'}`}>
           <button type="button" role="switch" aria-checked={theme === 'ember'}
             aria-label={theme === 'ember' ? tx('Açık temaya geç', 'Switch to light theme') : tx('Koyu temaya geç', 'Switch to dark theme')}
             title={theme === 'ember' ? tx('Koyu-modern tema', 'Dark modern theme') : tx('Klasik tema', 'Classic theme')}
