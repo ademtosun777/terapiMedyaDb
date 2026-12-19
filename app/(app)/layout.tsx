@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sparkles, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
+import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sun, Moon, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -109,12 +109,27 @@ function Shell({ children }: { children: React.ReactNode }) {
             : !isMobile && <img src={theme === 'ember' ? '/terapi-logo-sm-light.png' : '/terapi-logo-sm.png'} alt="Terapi Medya" width={32} height={32} className="shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>
-        <nav className="flex-1 py-4 overflow-y-auto">
+        <nav className="flex-1 py-2 overflow-y-auto">
           {/* usePathname() streams in behind a boundary. */}
           <Suspense fallback={null}>
             <NavGroups groups={groups} lang={lang} sidebarOpen={sidebarOpen} onNavigate={() => isMobile && setSidebarOpen(false)} />
           </Suspense>
         </nav>
+        {/* Theme switch: sun = classic (light), moon = Koyu-modern (dark). */}
+        <div className={`flex flex-shrink-0 border-t border-line py-2 ${sidebarOpen ? 'justify-end px-4' : 'justify-center'}`}>
+          <button type="button" role="switch" aria-checked={theme === 'ember'}
+            aria-label={theme === 'ember' ? tx('Açık temaya geç', 'Switch to light theme') : tx('Koyu temaya geç', 'Switch to dark theme')}
+            title={theme === 'ember' ? tx('Koyu-modern tema', 'Dark modern theme') : tx('Klasik tema', 'Classic theme')}
+            onClick={() => setTheme(theme === 'ember' ? 'classic' : 'ember')}
+            className={`relative flex h-8 shrink-0 items-center rounded-full border border-line bg-bg p-1 ${sidebarOpen ? 'w-16' : 'w-12'}`}>
+            <Sun size={14} aria-hidden="true" className="absolute left-2 text-muted" />
+            <Moon size={14} aria-hidden="true" className="absolute right-2 text-muted" />
+            <span className={`relative z-10 grid size-6 place-items-center rounded-full bg-brand shadow transition-transform duration-300 ${theme === 'ember' ? (sidebarOpen ? 'translate-x-8' : 'translate-x-4') : 'translate-x-0'}`}
+              style={{ color: 'var(--on-brand)' }}>
+              {theme === 'ember' ? <Moon size={13} aria-hidden="true" /> : <Sun size={13} aria-hidden="true" />}
+            </span>
+          </button>
+        </div>
       </aside>
 
       {/* Main */}
@@ -159,10 +174,6 @@ function Shell({ children }: { children: React.ReactNode }) {
                     className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-brand-soft">
                     <UserRound size={16} /> {tx('Profilim', 'My profile')}
                   </Link>
-                  <button onClick={() => setTheme(theme === 'ember' ? 'classic' : 'ember')}
-                    className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-ink hover:bg-brand-soft">
-                    <Sparkles size={16} /> {theme === 'ember' ? tx('Klasik tema', 'Classic theme') : tx('Koyu-modern tema', 'Dark modern theme')}
-                  </button>
                   <button onClick={logout} className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-brand hover:bg-brand-soft">
                     <LogOut size={16} /> {tx('Çıkış Yap', 'Log out')}
                   </button>
