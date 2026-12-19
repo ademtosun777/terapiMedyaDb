@@ -176,11 +176,7 @@ export default function Dashboard() {
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
       </div>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, #f1f1f14a var(--tm), #39292059), color-mix(in srgb, #df792e var(--tm), #d96b2a5c))' }}>
-          <p className="text-xs font-semibold" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{tx('Toplam alacak', 'Total receivables')}</p>
-          <p className="mt-1 text-2xl font-bold tabular" style={{ color: 'color-mix(in srgb, #eaeaea var(--im), #ededed)' }}>{format(value('receivable'))}</p>
-          {nativeHint('receivable') && <p className="mt-1 text-[11px]" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{nativeHint('receivable')}</p>}
-        </div>
+
         <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Elden', 'Debtors - Cash')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
           <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
@@ -191,6 +187,11 @@ export default function Dashboard() {
           <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('faturali')) : '—'}</p>
           <p className="mt-1 text-xs text-muted">{receivables ? tx(`${receivableCount('faturali')} müşteri · `, `${receivableCount('faturali')} customers · `) : ''}{tx('Faturalı ve tevkifatlı', 'Invoiced and withholding')}</p>
         </Link>
+        <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, #f1f1f14a var(--tm), #39292059), color-mix(in srgb, #df792e var(--tm), #d96b2a5c))' }}>
+          <p className="text-xs font-semibold" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{tx('Toplam alacak', 'Total receivables')}</p>
+          <p className="mt-1 text-2xl font-bold tabular" style={{ color: 'color-mix(in srgb, #eaeaea var(--im), #ededed)' }}>{format(value('receivable'))}</p>
+          {nativeHint('receivable') && <p className="mt-1 text-[11px]" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{nativeHint('receivable')}</p>}
+        </div>
         <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
       </div>
       {divisor && <>
@@ -199,13 +200,13 @@ export default function Dashboard() {
           <DashboardPie title={tx('Kâr / Gider', 'Profit / Expenses')} currency={reportCurrency}
             message={chartProfit < 0 ? tx('Net zarar, pasta dilimi olarak gösterilmez.', 'A net loss is excluded from the chart slices.') : undefined}
             slices={[{ label: chartProfit < 0 ? tx('Net zarar', 'Net loss') : tx('Net kâr', 'Net profit'), value: chartProfit, color: green },
-              { label: tx('Gider', 'Expenses'), value: chartValue('expense'), color: orange }]} />
+            { label: tx('Gider', 'Expenses'), value: chartValue('expense'), color: orange }]} />
           <DashboardPie title={tx('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} currency={reportCurrency}
             slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: 'color-mix(in srgb, #245B78 var(--im), #fff)' },
-              { label: tx('Faturasız', 'Non-invoiced'), value: chartValue('non_invoiced'), color: '#F29B49' }]} />
+            { label: tx('Faturasız', 'Non-invoiced'), value: chartValue('non_invoiced'), color: '#F29B49' }]} />
           <DashboardPie title={tx('Ödenen / Ödenmeyen', 'Paid / Unpaid')} currency={reportCurrency}
             slices={[{ label: tx('Ödenen', 'Paid'), value: chartValue('paid'), color: green },
-              { label: tx('Ödenmeyen', 'Unpaid'), value: chartValue('unpaid'), color: orange }]} />
+            { label: tx('Ödenmeyen', 'Unpaid'), value: chartValue('unpaid'), color: orange }]} />
         </div>
         <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><Activity size={15} className="text-brand" />{tx('Aylık performans', 'Monthly performance')}</h2>
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
