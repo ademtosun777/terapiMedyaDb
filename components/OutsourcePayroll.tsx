@@ -91,7 +91,7 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
   }
 
   return <>
-    <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
       <PeriodPicker value={period} firstYear={2022} onChange={value => { setPeriod(value); setError('') }} />
       <FilterSelect className={field} value={selection} onChange={value => setSelection(value)} aria-label={tx('Dış kaynak', 'Vendor')}>
         <option value="">{tx('Tüm dış kaynaklar', 'All vendors')}</option>

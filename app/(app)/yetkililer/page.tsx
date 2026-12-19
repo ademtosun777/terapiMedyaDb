@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/client'
 
 type Company = { id: number; name: string }
 type LinkRow = {
-  company_id: number; contact_id: number; is_primary: boolean
+  company_id: number; contact_id: number; is_primary: boolean; is_accounting: boolean; is_authorized: boolean
   contact: Omit<ContactRow, 'is_primary' | 'company_count'>
 }
 type Editor = { companyId: number; contact?: ContactRow; removeOnly?: boolean }
@@ -28,7 +28,8 @@ export default function ContactsPage() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [links, setLinks] = useState<LinkRow[]>([])
   const [query, setQuery] = useState('')
-  const [companyId, setCompanyId] = useState('')
+  const [companyId] = useState('')
+  const [position, setPosition] = useState('')
   const [choosing, setChoosing] = useState(false)
   const [candidate, setCandidate] = useState('')
   const [editing, setEditing] = useState<Editor | null>(null)
@@ -42,7 +43,7 @@ export default function ContactsPage() {
     let live = true
     Promise.all([
       supabase.from('companies').select('id,name').order('name'),
-      supabase.from('company_contacts').select('company_id,contact_id,is_primary,contact:contacts!inner(id,full_name,phone,email,notes)').order('company_id').order('contact_id'),
+      supabase.from('company_contacts').select('company_id,contact_id,is_primary,is_accounting,is_authorized,contact:contacts!inner(id,full_name,phone,email,notes)').order('company_id').order('contact_id'),
     ]).then(([firms, people]) => {
       if (!live) return
       setError(firms.error?.message ?? people.error?.message ?? '')
@@ -66,7 +67,7 @@ export default function ContactsPage() {
 
   const search = query.trim().toLocaleLowerCase(lang)
   const filtered = links.filter(row =>
-    (!companyId || String(row.company_id) === companyId)
+    (!position || (position === 'primary' ? row.is_primary : position === 'accounting' ? row.is_accounting : row.is_authorized))
     && (!search || [row.contact.full_name, row.contact.phone, row.contact.email, names.get(row.company_id)]
       .some(value => value?.toLocaleLowerCase(lang).includes(search))),
   )
@@ -83,12 +84,14 @@ export default function ContactsPage() {
     </PageHeader>
     {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
-    <div className="mb-3 flex flex-wrap gap-2">
+    <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
       <input type="search" autoComplete="off" className={field + ' min-w-56 flex-1'} value={query} onChange={e => setQuery(e.target.value)}
         aria-label={tx('Yetkili ara', 'Search contacts')} placeholder={tx('Ad, firma, telefon veya e-posta ara', 'Search name, company, phone or email')} />
-      <FilterSelect className={field + ' max-w-full'} value={companyId} onChange={value => setCompanyId(value)} aria-label={tx('Müşteri', 'Customer')}>
-        <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
-        {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+      <FilterSelect className={field + ' max-w-full'} value={position} onChange={value => setPosition(value)} aria-label={tx('Firma pozisyonu', 'Company position')}>
+        <option value="">{tx('Tüm pozisyonlar', 'All positions')}</option>
+        <option value="primary">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</option>
+        <option value="authorized">{tx('Firma Yetkilisi', 'Company Contact')}</option>
+        <option value="accounting">{tx('Muhasebe', 'Accounting')}</option>
       </FilterSelect>
     </div>
     <Card className="overflow-x-auto">
@@ -103,7 +106,7 @@ export default function ContactsPage() {
             <SortTh k="primary" sort={sort} onSort={toggle} className={th + ' [&>button]:text-left'}>{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</SortTh>
             {finance && <th className={th}><span className="sr-only">{tx('Düzenle', 'Edit')}</span></th>}
           </THead>
-          <PagedRows key={[query, companyId, sort.key, sort.dir].join('|')} rows={rows} columns={finance ? 7 : 6} render={row => (
+          <PagedRows key={[query, position, sort.key, sort.dir].join('|')} rows={rows} columns={finance ? 7 : 6} render={row => (
             <tr key={row.company_id + ':' + row.contact_id} className="border-t border-hairline hover:bg-bg">
               <td className="px-3 py-2 text-xs tabular text-muted whitespace-nowrap">#{row.contact_id}</td>
               <td className="px-3 py-2 font-semibold"><Link className="hover:text-brand" href={'/yetkililer/' + row.contact_id}>{row.contact.full_name}</Link></td>
