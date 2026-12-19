@@ -135,22 +135,20 @@ export default function Dashboard() {
   return <>
     <PageHeader title={tx('Genel Bakış', 'Dashboard')} subtitle={tx('Seçili dönem ve şirkete göre işin özeti. Tutarlar seçili para biriminde, güncel kurla.', 'A summary of the business for the chosen period and company, in the chosen currency at the latest rate.')}
       filter={<DateRangeFilter value={range} onChange={setRange} />}>
+      <RatesCard inline />
+      {me?.role === 'muhasebe' && <select value={reportCurrency} onChange={event => setReportCurrency(event.target.value)} className={field} aria-label={tx('Rapor para birimi', 'Report currency')}>
+        {currencies.map(code => <option key={code}>{code}</option>)}
+      </select>}
       <FilterSelect value={entity} onChange={value => setEntity(value)} className={field} aria-label={tx('Şirket', 'Company')}>
         <option value="">{tx('Tüm şirketler', 'All companies')}</option>
         {entities.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </FilterSelect>
     </PageHeader>
     {error && <Notice tone="red">{error}</Notice>}
-    <div className="mb-4 grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-4 grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
       {showBalance && <AccountBalanceTotal compact showDetails={false} currency={reportCurrency} exchange={exchange}
         onCurrency={setReportCurrency} />}
-      <RatesCard compact currencyControl={me?.role === 'muhasebe' && (
-        <select value={reportCurrency} onChange={event => setReportCurrency(event.target.value)} className={field}
-          aria-label={tx('Rapor para birimi', 'Report currency')}>
-          {currencies.map(code => <option key={code}>{code}</option>)}
-        </select>
-      )} />
-      <Card className="grid min-w-0 grid-cols-2 gap-px overflow-hidden !bg-line">
+      <Card className="grid min-w-0 grid-cols-3 gap-px overflow-hidden !bg-line">
         {([
           [tx('Aktif Terapi Team', 'Active Terapi Team'), data?.active_team],
           [tx('Toplam müşteri', 'Total customers'), data?.customer_count],
@@ -165,7 +163,7 @@ export default function Dashboard() {
           </div>
         ))}
       </Card>
-      <OrderTotalsCard className="h-full" from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
+      <OrderTotalsCard className="h-full md:col-span-2 xl:col-span-1" currency={reportCurrency} from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
     </div>
     {!data && !error && <Empty>{tx('Genel bakış yükleniyor…', 'Loading dashboard…')}</Empty>}
     {data && <>
@@ -178,7 +176,7 @@ export default function Dashboard() {
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
       </div>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="var(--brand)" textColor="#2a160a" hint={nativeHint('receivable')} />
+        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="linear-gradient(135deg, color-mix(in srgb, #fde3cf var(--tm), #39292059), color-mix(in srgb, #f8c39c var(--tm), #c5500c5c))" textColor="color-mix(in srgb, #7a3712 var(--im), #ffd9bd)" hint={nativeHint('receivable')} />
         <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Elden', 'Debtors - Cash')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
           <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>

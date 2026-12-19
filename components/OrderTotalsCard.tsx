@@ -2,22 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
-import { FilterSelect } from '@/components/FilterSelect'
-import { Card, field } from '@/components/ui'
+import { Card } from '@/components/ui'
 import { money } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/client'
 
 type Totals = { currency: string; total: number; subtotal: number; remaining: number | null; cost: number }
 
-/** All orders converted to one currency at the latest rate, with its own currency picker. */
-export function OrderTotalsCard({ from, to, entity, rates, finance, className = '' }: {
+/** All orders converted to one currency at the latest rate in the dashboard currency. */
+export function OrderTotalsCard({ from, to, entity, rates, finance, className = '', currency }: {
   from: string | null; to: string | null; entity: string
-  rates: { currency: string; rate_try: number | string }[] | null | undefined; finance: boolean; className?: string
+  rates: { currency: string; rate_try: number | string }[] | null | undefined; finance: boolean; className?: string; currency: string
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx } = useLang()
-  const [currency, setCurrency] = useState('TRY')
   const [result, setResult] = useState<{ key: string; rows: Totals[] } | null>(null)
   const key = JSON.stringify([from, to, entity])
 
@@ -38,17 +36,13 @@ export function OrderTotalsCard({ from, to, entity, rates, finance, className = 
   const subtotal = sum(row => Number(row.subtotal))
   const cost = sum(row => Number(row.cost))
   const profit = subtotal - cost
-  const codes = ['TRY', ...(rates ?? []).map(rate => rate.currency).filter(code => code !== 'TRY')]
 
   return <Card className={`p-4 ${className}`}>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <ClipboardList size={16} className="text-brand" aria-hidden="true" />
       <p className="text-sm font-semibold">{tx('Siparişler · toplam (güncel kur)', 'Orders · total (latest rate)')}</p>
-      <FilterSelect className={`${field} ml-auto w-28`} value={currency} onChange={setCurrency} aria-label={tx('Para birimi', 'Currency')}>
-        {codes.map(code => <option key={code}>{code}</option>)}
-      </FilterSelect>
     </div>
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-2">
       {([
         [tx('Toplam (KDV dahil)', 'Total (incl. VAT)'), sum(row => Number(row.total)), 'text-ink'],
         [tx('KDV hariç', 'Excl. VAT'), subtotal, 'text-ink'],

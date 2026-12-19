@@ -12,7 +12,7 @@ const SHOWN = ['USD', 'EUR', 'GBP', 'AED']
 const isWeekday = () => { const d = new Date().getDay(); return d !== 0 && d !== 6 }
 
 /** Latest TCMB rates. For admin/muhasebe it pulls today's file once when it is missing. */
-export function RatesCard({ compact = false, currencyControl }: { compact?: boolean; currencyControl?: React.ReactNode } = {}) {
+export function RatesCard({ compact = false, inline = false, currencyControl }: { compact?: boolean; inline?: boolean; currencyControl?: React.ReactNode } = {}) {
   const supabase = useMemo(() => createClient(), [])
   const { me } = useMe()
   const { lang, tx } = useLang()
@@ -50,6 +50,16 @@ export function RatesCard({ compact = false, currencyControl }: { compact?: bool
   }, [me, rows.length, latest, today])
 
   const current = SHOWN.map(c => ({ c, now: rows.find(r => r.currency === c), prev: rows.filter(r => r.currency === c)[1] }))
+
+  const number = (v: number) => v.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (inline) return (
+    <div className="flex h-9 items-center gap-3 rounded-xl border border-line px-3 text-xs" title={latest ? tx(`TCMB döviz alış · ${fmtDate(latest, lang)}`, `TCMB forex buying · ${fmtDate(latest, lang)}`) : undefined}>
+      <TrendingUp size={14} className="text-brand" aria-hidden="true" />
+      {current.map(({ c, now }) => <span key={c} className="whitespace-nowrap"><span className="text-muted">{c}</span> <span className="font-semibold tabular">{now ? number(Number(now.rate_try)) : '—'}</span></span>)}
+      {canFinance(me?.role) && <button onClick={refresh} disabled={busy} aria-label={tx('Kurları güncelle', 'Refresh rates')} title={tx('Kurları güncelle', 'Refresh rates')} className="text-muted hover:text-brand disabled:opacity-50">
+        <RefreshCw size={13} className={busy ? 'animate-spin' : ''} /></button>}
+    </div>
+  )
 
   return (
     <Card title={compact ? tx('TCMB kurları', 'TCMB rates') : tx('TCMB kurları (döviz alış)', 'TCMB rates (forex buying)')}
