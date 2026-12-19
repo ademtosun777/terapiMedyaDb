@@ -223,9 +223,6 @@ export default function DebtStatement() {
               ) : open.map(t => (
                 <div key={t.currency} className="rounded-xl px-4 py-3 mb-2" style={{ background: SOFT }}>
                   <p className="text-2xl font-bold tabular" style={{ color: '#C2410C' }}>{money(t.remaining, t.currency)}</p>
-                  {Number(t.overdue ?? 0) > 0.05 && (
-                    <p className="text-xs mt-0.5" style={{ color: '#B91C1C' }}>{tx('Vadesi geçen', 'Overdue')}: {money(t.overdue, t.currency)}</p>
-                  )}
                 </div>
               ))}
               {data.advance.map(a => (
