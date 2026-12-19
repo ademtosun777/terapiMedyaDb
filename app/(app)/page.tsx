@@ -180,12 +180,12 @@ export default function Dashboard() {
         <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
         <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Elden', 'Debtors - Cash')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
-          <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
+          <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
           <p className="mt-1 text-xs text-muted">{receivables ? tx(`${receivableCount('elden')} müşteri · `, `${receivableCount('elden')} customers · `) : ''}{tx('Plana ve faturasız siparişlere göre', 'By plan and non-invoiced orders')}</p>
         </Link>
         <Link href="/alinacaklar?tur=faturali" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Faturalı', 'Debtors - Invoiced')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
-          <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal('faturali')) : '—'}</p>
+          <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('faturali')) : '—'}</p>
           <p className="mt-1 text-xs text-muted">{receivables ? tx(`${receivableCount('faturali')} müşteri · `, `${receivableCount('faturali')} customers · `) : ''}{tx('Faturalı ve tevkifatlı', 'Invoiced and withholding')}</p>
         </Link>
         <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />

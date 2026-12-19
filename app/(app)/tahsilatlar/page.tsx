@@ -174,7 +174,7 @@ export default function PaymentsPage() {
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-xs">{(row.account as unknown as { name: string } | null)?.name ?? '—'}</td>
-                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold">{money(row.amount, row.currency, false)}</td>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold text-green-700">{money(row.amount, row.currency, false)}</td>
                     <td className="px-3 py-2 text-xs text-muted">{row.notes} {row.is_legacy && <Badge>{tx('Eski kayıt', 'Legacy')}</Badge>}</td>
                     {finance && <td className="px-2 py-2 text-right whitespace-nowrap">
                       <button type="button" onClick={() => setEditing(row.id)} className="p-1.5 rounded-lg text-muted hover:text-brand"

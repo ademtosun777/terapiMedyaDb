@@ -84,7 +84,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
         <p className="text-xs text-muted">{rows ? tx(`${visible.length} müşteri`, `${visible.length} customers`) : '—'}</p>
       </div>
       <div className="flex flex-wrap gap-1.5">{(totals.length ? totals : [['TRY', 0] as [string, number]]).map(([currency, amount]) =>
-        <span key={currency} className="rounded-lg border border-line bg-orange-50 px-3 py-1 text-sm font-semibold tabular text-ink">{money(amount, currency, false)}</span>)}</div>
+        <span key={currency} className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-sm font-semibold tabular text-red-700">{money(amount, currency, false)}</span>)}</div>
     </div>
     <div className="overflow-x-auto">
       {!rows ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !sorted.length ? <Empty>{tx('Borçlu yok.', 'No debtors.')}</Empty> :
@@ -98,7 +98,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
             {sorted.map(row => <tr key={`${row.company_id}-${row.entity_id}-${row.currency}`} className="border-t border-hairline">
               <td className="px-3 py-2"><Link href={`/musteriler/${row.company_id}`} className="font-semibold hover:text-brand hover:underline">{row.company}</Link></td>
               <td className={`whitespace-nowrap px-3 py-2 tabular ${row.oldest_due && row.oldest_due.slice(0, 10) < today ? 'text-red-700' : ''}`}>{date(row.oldest_due)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular">{money(receivableAmount(row, kind), row.currency, false)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular text-red-700">{money(receivableAmount(row, kind), row.currency, false)}</td>
             </tr>)}
           </tbody>
         </table>}
