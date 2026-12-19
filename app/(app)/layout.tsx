@@ -104,7 +104,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="side-head flex items-center justify-start px-4 flex-shrink-0 border-b border-line" style={{ height: 69 }}>
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
-            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={208} height={52} className="logo-img shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
+            ? <img src={theme === 'ember' ? '/terapi-logo-side-light.png' : '/terapi-logo-side.png'} alt="Terapi Medya" width={208} height={52} className="shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
             : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="logo-img shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>

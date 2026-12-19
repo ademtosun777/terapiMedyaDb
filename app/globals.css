@@ -167,7 +167,7 @@ html[data-theme="ember"] {
   font-family: var(--font-manrope), system-ui, sans-serif;
 }
 html[data-theme="ember"] body {
-  background: radial-gradient(ellipse 60% 55% at 55% 90%, #6e3514 0%, #271911 45%, #0d0b0a 80%) fixed, #0d0b0a;
+  background: radial-gradient(ellipse 60% 55% at 55% 90%, #6b3a1c 0%, #3a2c22 40%, #272521 75%) fixed, #272521;
 }
 html[data-theme="ember"] .app-shell { background: transparent; isolation: isolate; }
 html[data-theme="ember"] .app-shell::before {
