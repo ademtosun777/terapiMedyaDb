@@ -160,7 +160,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                   </Link>
                   <button onClick={() => setTheme(theme === 'ember' ? 'classic' : 'ember')}
                     className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-ink hover:bg-brand-soft">
-                    <Sparkles size={16} /> {theme === 'ember' ? tx('Klasik tema', 'Classic theme') : tx('Şeffaf · Turuncu ışık teması', 'Glass · Orange glow theme')}
+                    <Sparkles size={16} /> {theme === 'ember' ? tx('Klasik tema', 'Classic theme') : tx('Koyu-modern tema', 'Dark modern theme')}
                   </button>
                   <button onClick={logout} className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-brand hover:bg-brand-soft">
                     <LogOut size={16} /> {tx('Çıkış Yap', 'Log out')}

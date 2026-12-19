@@ -117,7 +117,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 input[type="search"]::-webkit-search-cancel-button:hover { background-color: #E8673A; }
 
-/* ───────── Ember theme (Şeffaf · Turuncu ışık) ─────────
+/* ───────── Ember theme (Koyu-modern) ─────────
    Classic stays as is: --tm and --im are 100%, so color-mix() gives the original colours. */
 :root { --tm: 100%; --im: 100%; --on-brand: #fff; --c-red: #EF4444; --c-green: #16A34A; --c-orange: #C2410C; --c-gray: #8A8A8A; --c-text2: #4A4A4A; }
 
