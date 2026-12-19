@@ -492,7 +492,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
       </Card>
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <input type="search" autoComplete="off" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
+      <input type="search" autoComplete="off" className={`${field} w-full sm:w-80`} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
         aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
       <select className={`${field} w-auto`} value={department} aria-label={tx('Departman', 'Department')}
         onChange={event => { setDepartment(event.target.value); setPage(0) }}>
