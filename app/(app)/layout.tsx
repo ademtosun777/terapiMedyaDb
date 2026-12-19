@@ -100,6 +100,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           position: isMobile ? 'fixed' : 'relative',
           zIndex: isMobile ? 30 : 'auto',
           overflow: 'hidden',
+          ...(isMobile && !sidebarOpen ? { visibility: 'hidden' as const, borderWidth: 0, boxShadow: 'none', margin: 0 } : {}),
         }}>
         {/* Same height as the header (68 px + 1 px border) so the two bottom lines meet.
             Logos start 16 px from the left, on the same line as the menu icons (32 px wide). */}
