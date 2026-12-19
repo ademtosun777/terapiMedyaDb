@@ -176,7 +176,11 @@ export default function Dashboard() {
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
       </div>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="linear-gradient(135deg, color-mix(in srgb, #fde3cf var(--tm), #39292059), color-mix(in srgb, #f8c39c var(--tm), #c5500c5c))" textColor="color-mix(in srgb, #7a3712 var(--im), #ffd9bd)" hint={nativeHint('receivable')} />
+        <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, #f1f1f14a var(--tm), #39292059), color-mix(in srgb, #df792e var(--tm), #d96b2a5c))' }}>
+          <p className="text-xs font-semibold" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{tx('Toplam alacak', 'Total receivables')}</p>
+          <p className="mt-1 text-2xl font-bold tabular" style={{ color: 'color-mix(in srgb, #eaeaea var(--im), #ededed)' }}>{format(value('receivable'))}</p>
+          {nativeHint('receivable') && <p className="mt-1 text-[11px]" style={{ color: 'color-mix(in srgb, #7a3712 var(--im), #ffd9bd)' }}>{nativeHint('receivable')}</p>}
+        </div>
         <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Elden', 'Debtors - Cash')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
           <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
