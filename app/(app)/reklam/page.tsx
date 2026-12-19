@@ -363,7 +363,7 @@ function StaffAdSpendPanel() {
                 const state = saving[s.id]
                 const missing = !sp && draft === undefined
                 return (
-                  <tr key={s.id} className={`border-t border-hairline ${locked ? 'bg-gray-50 text-muted' : missing ? 'bg-red-50/50' : ''}`}>
+                  <tr key={s.id} className={`border-t border-hairline ${locked ? 'bg-gray-50' : missing ? 'bg-red-50/50' : ''}`}>
                     <td className="px-4 py-2">
                       <Link href={`/musteriler/${s.company_id}`} className="text-ink hover:text-brand hover:underline">{s.companies.name}</Link>
                     </td>

@@ -258,3 +258,10 @@ html[data-theme="ember"] .debt-box {
   box-shadow: inset 0 0 0 1px rgba(245,170,120,.40), 0 8px 24px rgba(228,122,60,.18);
 }
 html[data-theme="ember"] .debt-box :is(p, span) { color: inherit !important; }
+
+/* Koyu-modern: table header rows stand apart from the body, without shouting. */
+html[data-theme="ember"] thead tr {
+  background: rgba(255, 240, 225, .075) !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 220, 190, .16);
+}
+html[data-theme="ember"] thead th { color: #e9dccf; font-weight: 600; }
