@@ -83,7 +83,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
         <p className="text-sm font-bold">{kind === 'elden' ? tx('Elden borçlular', 'Cash debtors') : tx('Faturalı borçlular', 'Invoiced debtors')}</p>
         <p className="text-xs text-muted">{rows ? tx(`${visible.length} müşteri`, `${visible.length} customers`) : '—'}</p>
       </div>
-      <p className="text-sm text-muted">{tx('Toplam', 'Total')} {totals.length ? totals.map(([currency, amount], i) =>
+      <p className="rounded-lg border border-line bg-orange-50 px-3 py-1 text-sm">{totals.length ? totals.map(([currency, amount], i) =>
         <span key={currency} className="font-semibold tabular text-ink">{i ? ' · ' : ''}{money(amount, currency, false)}</span>) : <span className="font-semibold">0</span>}</p>
     </div>
     <div className="overflow-x-auto">
