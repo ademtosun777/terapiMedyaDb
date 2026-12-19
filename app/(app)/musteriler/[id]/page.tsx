@@ -133,7 +133,7 @@ export default function CustomerCard() {
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-white border border-line">
-        <div className="rounded-t-2xl px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, #fdf1ec 100%)` }}>
+        <div className="rounded-t-2xl px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, color-mix(in srgb, #fdf1ec var(--tm), transparent) 100%)` }}>
           <Link href="/musteriler" className="p-1 rounded-lg hover:bg-white/70 mt-1" title={tx('Müşteriler', 'Customers')}><ArrowLeft size={18} /></Link>
           <div className="w-12 h-12 rounded-xl flex items-center justify-center text-base font-bold text-white flex-shrink-0"
             style={{ background: c.active ? 'var(--brand)' : 'var(--muted)' }}>

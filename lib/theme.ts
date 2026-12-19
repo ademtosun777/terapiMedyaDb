@@ -26,4 +26,4 @@ export function useTheme() {
 }
 
 /** Runs before the first paint so the chosen theme never flashes. */
-export const THEME_SCRIPT = `try{if(localStorage.getItem('${KEY}')==='classic')document.documentElement.dataset.theme='classic'}catch(e){}`
+export const THEME_SCRIPT = `try{if(localStorage.getItem('${KEY}')==='classic'||location.pathname.startsWith('/rapor'))document.documentElement.dataset.theme='classic'}catch(e){}`
