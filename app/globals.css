@@ -291,3 +291,7 @@ html[data-theme="ember"] :is(.glass-soft, .bg-white.rounded-2xl.border:not(:has(
 }
 /* A faint orange glow around the side menu. */
 html[data-theme="ember"] .app-side { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(240,130,60,.12), 0 0 38px -6px rgba(240,130,60,.28) !important; }
+/* Mobile: the open side menu covers the page, so it must not be see-through. */
+@media (max-width: 767px) {
+  html[data-theme="ember"] .app-side { background: #2b2825 !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
