@@ -11,17 +11,12 @@ import { AdPricingEditor } from '@/components/AdPricingEditor'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Check, Lock, Loader2, Pencil, Plus, RefreshCw, Search, UserRound } from 'lucide-react'
+import { Check, Lock, Loader2, Pencil, Plus, RefreshCw, Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
 import { TINT, money, monthLabel, num, parseAmount, shiftPeriod } from '@/lib/format'
 import { Button, Card, Empty, Modal, Notice, PageHeader, PeriodPicker, field } from '@/components/ui'
-
-const managerIconColors = [
-  '#b65c32', '#426caa', '#7455a6', '#357a63', '#ae4b78', '#8c6b28',
-  '#26788c', '#9b504c', '#5965a8', '#65803f', '#955786', '#536e71',
-]
 
 type Sub = {
   id: number
@@ -200,9 +195,6 @@ function StaffAdSpendPanel() {
 
   const adTypes = [...new Set(subs.map(s => s.services.name))].sort((a, b) => a.localeCompare(b, lang))
   const searchTerms = search.toLocaleLowerCase('tr').trim().split(/\s+/).filter(Boolean)
-  const managerIds = [...new Set(subs.flatMap(sub => sub.team_members && sub.responsible_id != null ? [sub.responsible_id] : []))]
-    .sort((a, b) => a - b)
-  const managerColors = new Map(managerIds.map((id, index) => [id, managerIconColors[index % managerIconColors.length]]))
   const visible = subs.filter(s =>
     searchTerms.every(term => `${s.companies.name} ${s.services.name} ${s.team_members?.full_name ?? ''}`.toLocaleLowerCase('tr').includes(term)) &&
     (!adType || s.services.name === adType) &&
@@ -377,10 +369,7 @@ function StaffAdSpendPanel() {
                     </td>
                     <td className="px-3 py-2">{s.services.name}</td>
                     {finance && <td className="px-3 py-2">
-                      {s.team_members ? <span className="inline-flex items-center gap-1.5" style={{ color: managerColors.get(s.responsible_id ?? -1) }}>
-                        <UserRound size={14} className="shrink-0" aria-hidden="true" />
-                        {s.team_members.full_name}
-                      </span> : '—'}
+                      {s.team_members?.full_name ?? '—'}
                     </td>}
                     <td className="px-3 py-2 whitespace-nowrap tabular">
                       {s.ads_pricing === 'commission' ? `%${num(Number(s.ratio ?? 0) * 100).replace(/,00$/, '')}` : '—'}
