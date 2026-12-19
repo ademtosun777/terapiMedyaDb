@@ -119,7 +119,7 @@ export function CustomerForm({ company, onClose, onSaved }: {
           <input value={website} onChange={e => setWebsite(e.target.value)} placeholder="ornekklinik.com" className={`${field} w-full mt-1`} />
         </label>
       </div>
-      <div className="rounded-xl bg-red-50 p-3 space-y-3">
+      <div className="rounded-xl bg-blue-50 p-3 space-y-3">
         <p className="text-xs font-semibold text-muted">{tx('Fatura bilgileri', 'Invoice details')}</p>
         <label className={label}>{tx('Ticari unvan', 'Legal name')}
           <input value={legalName} onChange={e => setLegalName(e.target.value)} className={`${field} w-full mt-1 bg-white`} />

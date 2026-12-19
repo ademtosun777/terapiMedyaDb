@@ -99,7 +99,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
         <button type="button" onClick={exportJpg} disabled={!sorted.length} title={tx('JPG indir', 'Download JPG')} aria-label={tx('JPG indir', 'Download JPG')}
           className="grid size-8 place-items-center rounded-lg border border-line text-muted hover:text-brand disabled:opacity-40"><Download size={15} /></button>
         {(totals.length ? totals : [['TRY', 0] as [string, number]]).map(([currency, amount]) =>
-        <span key={currency} className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-sm font-semibold tabular text-red-700">{money(amount, currency, false)}</span>)}</div>
+          <span key={currency} className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-sm font-semibold tabular text-red-700">{money(amount, currency, false)}</span>)}</div>
     </div>
     <div className="overflow-x-auto">
       {!rows ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !sorted.length ? <Empty>{tx('Borçlu yok.', 'No debtors.')}</Empty> :
@@ -112,7 +112,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
           <tbody>
             {sorted.map(row => <tr key={`${row.company_id}-${row.entity_id}-${row.currency}`} className="border-t border-hairline">
               <td className="px-3 py-2"><Link href={`/musteriler/${row.company_id}`} className="font-semibold hover:text-brand hover:underline">{row.company}</Link></td>
-              <td className={`whitespace-nowrap px-3 py-2 tabular ${row.oldest_due && row.oldest_due.slice(0, 10) < today ? 'text-red-700' : ''}`}>{date(row.oldest_due)}</td>
+              <td className={`whitespace-nowrap px-3 py-2 tabular ${row.oldest_due && row.oldest_due.slice(0, 10) < today ? 'text-light' : ''}`}>{date(row.oldest_due)}</td>
               <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular text-red-700">{money(receivableAmount(row, kind), row.currency, false)}</td>
             </tr>)}
           </tbody>
