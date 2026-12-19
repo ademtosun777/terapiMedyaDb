@@ -70,6 +70,7 @@ export function shiftPeriod(period: string, offset: number) {
 const INVOICE: Record<string, [string, string]> = {
   faturali: ['Faturalı %20', 'Invoiced 20%'],
   tevkifatli: ['Tevkifatlı %14', 'Withholding 14%'],
+  ihracat: ['Faturalı %0 · Yurt dışı', 'Invoiced 0% · Abroad'],
   faturasiz: ['Faturasız', 'No invoice'],
 }
 export const invoiceLabel = (type: string, lang: Lang) => INVOICE[type]?.[lang === 'en' ? 1 : 0] ?? type

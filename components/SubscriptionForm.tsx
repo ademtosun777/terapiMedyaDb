@@ -185,7 +185,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
         </label>
         <label className={label}>{tx('Fatura tipi', 'Invoice type')}
           <select value={type} onChange={e => setInvoiceType(e.target.value)} className={input}>
-            {['faturali', 'tevkifatli', 'faturasiz'].filter(t => !(ads && t === 'faturali')).map(t => <option key={t} value={t}>{invoiceLabel(t, lang)}</option>)}
+            {['faturali', 'tevkifatli', 'ihracat', 'faturasiz'].filter(t => !(ads && t === 'faturali')).map(t => <option key={t} value={t}>{invoiceLabel(t, lang)}</option>)}
           </select>
         </label>
         <label className={label}>{tx('Şirket', 'Company')}

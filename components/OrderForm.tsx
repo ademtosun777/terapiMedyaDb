@@ -34,7 +34,7 @@ export async function loadOrder(supabase: ReturnType<typeof createClient>, id: n
   return { ...o, company: o.companies.name, paid: Number(b?.paid ?? 0), from_billing: o.billing_run_id != null }
 }
 
-const RATE: Record<string, number> = { faturali: 20, tevkifatli: 14, faturasiz: 0 }
+const RATE: Record<string, number> = { faturali: 20, tevkifatli: 14, ihracat: 0, faturasiz: 0 }
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
 const today = () => new Date().toLocaleDateString('sv-SE')
 
@@ -228,7 +228,7 @@ export function OrderForm({ order, companyId, deleteOnly = false, onClose, onSav
             </label>
             <label className={`${label} col-span-2 sm:col-span-1`}>{tx('Fatura tipi', 'Invoice type')}
               <select value={effectiveType} onChange={e => setInvoiceType(e.target.value)} className={input}>
-                {['faturali', 'tevkifatli', 'faturasiz'].filter(t => !(serviceKind === 'ads' && t === 'faturali'))
+                {['faturali', 'tevkifatli', 'ihracat', 'faturasiz'].filter(t => !(serviceKind === 'ads' && t === 'faturali'))
                   .map(t => <option key={t} value={t}>{invoiceLabel(t, lang)}</option>)}
               </select>
             </label>

@@ -20,7 +20,7 @@ import { CompanyPicker } from '@/components/OrderForm'
 
 type Plan = {
   id: number; company_id: number; service_id: number; entity_id: number; planned_date: string; currency: string
-  amount: number; est_cost: number; invoice_type: 'faturali' | 'tevkifatli' | 'faturasiz'; description: string | null
+  amount: number; est_cost: number; invoice_type: 'faturali' | 'tevkifatli' | 'ihracat' | 'faturasiz'; description: string | null
   status: 'planned' | 'converted' | 'cancelled'; order_id: number | null; responsible_id: number | null
   companies: { name: string }; services: { name: string }
 }
@@ -203,7 +203,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
         <label className={label}>{tx('Tahmini tutar (KDV hariç)', 'Estimate (excl. VAT)')} *<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} /></label>
         <label className={label}>{tx('Tahmini maliyet', 'Est. cost')}<input inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} /></label>
         <label className={label}>{tx('Fatura', 'Invoice')}<select value={invoice} onChange={e => setInvoice(e.target.value as Plan['invoice_type'])} className={input}>
-          <option value="faturasiz">{tx('Faturasız', 'Not invoiced')}</option><option value="faturali">{tx('Faturalı %20', 'Invoiced 20%')}</option><option value="tevkifatli">{tx('Tevkifatlı %14', 'Withholding 14%')}</option></select></label>
+          <option value="faturasiz">{tx('Faturasız', 'Not invoiced')}</option><option value="faturali">{tx('Faturalı %20', 'Invoiced 20%')}</option><option value="tevkifatli">{tx('Tevkifatlı %14', 'Withholding 14%')}</option><option value="ihracat">{tx('Faturalı %0 · Yurt dışı', 'Invoiced 0% · Abroad')}</option></select></label>
         <label className={label}>{tx('Şirket', 'Company')}<select value={entity} onChange={e => setEntity(Number(e.target.value))} className={input}>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
         <label className={`${label} col-span-2`}>{tx('Sorumlu', 'Responsible')}<select value={responsible} onChange={e => setResponsible(e.target.value)} className={input}>
