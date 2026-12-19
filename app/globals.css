@@ -189,7 +189,7 @@ html[data-theme="ember"] input[type="checkbox"]:is(:checked, :indeterminate) { b
 /* Floating side menu and a see-through header. */
 html[data-theme="ember"] .app-side { margin: 12px 0 12px 12px; height: calc(100% - 24px) !important; border-radius: 24px; border: 1px solid var(--line); }
 html[data-theme="ember"] .app-side .side-head { border-bottom-color: transparent; }
-html[data-theme="ember"] .app-header { background: transparent; backdrop-filter: none; border-bottom-color: transparent; }
+html[data-theme="ember"] .app-header { margin: 12px 12px 0 12px; border-radius: 24px; border: 1px solid var(--line); background-color: var(--glass); }
 html[data-theme="ember"] .nav-ico { background: rgba(255,240,225,.06) !important; }
 html[data-theme="ember"] .nav-active .nav-ico { background: rgba(42,22,10,.14) !important; }
 html[data-theme="ember"] .logo-img { filter: brightness(0) invert(.92) sepia(.25); }
