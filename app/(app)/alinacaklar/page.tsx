@@ -40,7 +40,7 @@ function Receivables() {
     && (!needle || row.company.toLocaleLowerCase('tr').includes(needle)))
 
   return <>
-    <PageHeader title={tx('Alınacaklar', 'Receivables')}
+    <PageHeader title={tx('Borçlu Listesi', 'Debtors')}
       subtitle={tx('Ödeme planı olan müşterilerde plandaki ayrıma, diğerlerinde siparişin fatura türüne göre hesaplanır.', 'Split by the collection plan where a customer has one, otherwise by each order’s invoice type.')} />
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
@@ -62,28 +62,32 @@ function Receivables() {
   </>
 }
 
+function kindTotals(rows: Receivable[], kind: ReceivableKind) {
+  const visible = rows.filter(row => receivableAmount(row, kind) >= 1)
+  const totals = new Map<string, number>()
+  for (const row of visible) totals.set(row.currency, (totals.get(row.currency) ?? 0) + receivableAmount(row, kind))
+  return { count: visible.length, totals: [...totals].sort(([a], [b]) => Number(b === 'TRY') - Number(a === 'TRY')) }
+}
+
 function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows: Receivable[] | null; highlight: boolean }) {
   const { tx } = useLang()
   const { sort, toggle } = useSort<'company' | 'amount' | 'oldest_due'>({ key: 'amount', dir: 'desc' })
   const visible = (rows ?? []).filter(row => receivableAmount(row, kind) >= 1)
-  const totals = new Map<string, number>()
-  for (const row of visible) totals.set(row.currency, (totals.get(row.currency) ?? 0) + receivableAmount(row, kind))
+  const { totals } = kindTotals(rows ?? [], kind)
   const sorted = sortRows(visible, sort, (row, key) => key === 'amount' ? receivableAmount(row, kind) : row[key])
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
   const date = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('.') : '—'
   return <Card className={`overflow-hidden ${highlight ? '!border-brand' : ''}`}>
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2">
       <div>
-        <p className="text-sm font-bold">{kind === 'elden' ? tx('Elden alınacaklar', 'Cash receivables') : tx('Faturalı alınacaklar', 'Invoiced receivables')}</p>
+        <p className="text-sm font-bold">{kind === 'elden' ? tx('Elden borçlular', 'Cash debtors') : tx('Faturalı borçlular', 'Invoiced debtors')}</p>
         <p className="text-xs text-muted">{rows ? tx(`${visible.length} müşteri`, `${visible.length} customers`) : '—'}</p>
       </div>
-      <div className="text-right">
-        {[...totals].sort(([a], [b]) => Number(b === 'TRY') - Number(a === 'TRY')).map(([currency, amount]) =>
-          <p key={currency} className="text-lg font-bold tabular text-orange-800">{money(amount, currency, false)}</p>)}
-      </div>
+      <p className="text-sm text-muted">{tx('Toplam', 'Total')} {totals.length ? totals.map(([currency, amount], i) =>
+        <span key={currency} className="font-semibold tabular text-ink">{i ? ' · ' : ''}{money(amount, currency, false)}</span>) : <span className="font-semibold">0</span>}</p>
     </div>
     <div className="overflow-x-auto">
-      {!rows ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !sorted.length ? <Empty>{tx('Alınacak yok.', 'Nothing to collect.')}</Empty> :
+      {!rows ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : !sorted.length ? <Empty>{tx('Borçlu yok.', 'No debtors.')}</Empty> :
         <table className="w-full text-sm">
           <THead tint={TINT.payments}>
             <SortTh k="company" sort={sort} onSort={toggle} firstDir="asc">{tx('Müşteri', 'Customer')}</SortTh>
