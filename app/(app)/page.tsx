@@ -202,7 +202,7 @@ export default function Dashboard() {
             slices={[{ label: chartProfit < 0 ? tx('Net zarar', 'Net loss') : tx('Net kâr', 'Net profit'), value: chartProfit, color: green },
             { label: tx('Gider', 'Expenses'), value: chartValue('expense'), color: orange }]} />
           <DashboardPie title={tx('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} currency={reportCurrency}
-            slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: 'color-mix(in srgb, #245B78 var(--im), #fff)' },
+            slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: 'color-mix(in srgb, #312c2cff var(--im), #8695e7ff)' },
             { label: tx('Faturasız', 'Non-invoiced'), value: chartValue('non_invoiced'), color: '#F29B49' }]} />
           <DashboardPie title={tx('Ödenen / Ödenmeyen', 'Paid / Unpaid')} currency={reportCurrency}
             slices={[{ label: tx('Ödenen', 'Paid'), value: chartValue('paid'), color: green },
