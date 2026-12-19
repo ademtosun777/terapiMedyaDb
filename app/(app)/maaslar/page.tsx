@@ -10,7 +10,7 @@ import { PayrollStatements } from '@/components/PayrollStatements'
 import { OutsourcePayroll } from '@/components/OutsourcePayroll'
 import { DashboardArea } from '@/components/DashboardCharts'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
-import { Button, Card, Empty, Modal, Notice, PageHeader, Stat, THead, field } from '@/components/ui'
+import { Button, Card, Empty, Modal, Notice, Stat, THead, field } from '@/components/ui'
 import { payrollMoney, monthLabel, num, parseAmount, periodOf, TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { PAYROLL_HISTORY_START, payrollChartPoints } from '@/lib/payroll'
@@ -31,8 +31,8 @@ export default function PayrollPage() {
   const [payrollRevision, setPayrollRevision] = useState(0)
 
   return <div className="payroll-page min-w-0">
-    <PageHeader title={tx('Maaşlar', 'Payroll')} />
     <div className="mb-3 flex flex-wrap items-center gap-2">
+      <h1 className="mr-2 text-xl leading-tight font-bold text-ink">{tx('Maaşlar', 'Payroll')}</h1>
       <div id="payroll-toolbar" className="contents" />
       <div className="ml-auto flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {([

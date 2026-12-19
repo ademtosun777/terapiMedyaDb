@@ -20,7 +20,7 @@ import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
-import { AccordionCard, Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, th } from '@/components/ui'
+import { AccordionCard, Badge, Button, Card, Empty, Modal, Notice, THead, th } from '@/components/ui'
 
 type Statement = {
   company: (CompanyRow & { sector: string | null; source: string | null; city: string | null; country: string | null; first_order: string | null }) | null
@@ -141,7 +141,6 @@ export default function CustomerCard() {
           </div>
           <div className="flex-1 min-w-[240px]">
             <div className="flex flex-wrap items-center gap-2">
-              <PageHeader title={tx('Müşteri Cari Kartı', 'Customer Account')} />
               <h1 className="text-xl font-bold">{c.name}</h1>
               <span className="text-xs text-gray-400 tabular">#{c.id}</span>
               {!c.active && <Badge>{tx('pasif', 'inactive')}</Badge>}

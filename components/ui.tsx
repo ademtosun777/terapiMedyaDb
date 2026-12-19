@@ -1,42 +1,21 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthLabel, shiftPeriod } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 
 // Shared pieces in Bondlio's look: white rounded-2xl cards with a warm border,
 // bold titles, orange primary buttons, pastel table headers.
 
-const noop = () => () => {}
-
-const subscribeWide = (callback: () => void) => {
-  const query = window.matchMedia('(min-width: 1024px)')
-  query.addEventListener('change', callback)
-  return () => query.removeEventListener('change', callback)
-}
-
-/** Page title goes into the top bar; buttons stay on the page. On wide screens the subtitle becomes an ⓘ tooltip. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
-  const slot = useSyncExternalStore(noop, () => document.getElementById('page-title'), () => null)
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia('(min-width: 1024px)').matches, () => false)
-  const heading = <h1 className="flex min-w-0 shrink-0 items-center gap-1.5 text-lg leading-tight font-bold text-ink">
-    <span className="truncate">{title}</span>
-    {subtitle && wide && <span title={subtitle} aria-label={subtitle} className="cursor-help text-muted"><Info size={14} /></span>}
-  </h1>
-  if (slot && (!subtitle || wide) && !children) return createPortal(heading, slot)
   return (
-    <>
-      {slot && createPortal(heading, slot)}
-      <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div>
-          {!slot && heading}
-          {subtitle && !wide && <p className="text-xs text-muted">{subtitle}</p>}
-        </div>
-        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    <div className="mb-3 flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div>
+        <h1 className="text-xl leading-tight font-bold text-ink">{title}</h1>
+        {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
       </div>
-    </>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
   )
 }
 
