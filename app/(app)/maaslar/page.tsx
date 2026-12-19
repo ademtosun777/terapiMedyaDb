@@ -32,7 +32,8 @@ export default function PayrollPage() {
 
   return <div className="payroll-page min-w-0">
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <h1 className="mr-2 text-xl leading-tight font-bold text-ink">{tx('Maaşlar', 'Payroll')}</h1>
+      <div className="mr-2"><h1 className="text-xl leading-tight font-bold text-ink">{tx('Maaşlar', 'Payroll')}</h1>
+        <p className="text-xs text-muted">{tx('Aylık maaş planı, ödemeler ve SGK.', 'Monthly payroll plan, payments and social security.')}</p></div>
       <div id="payroll-toolbar" className="contents" />
       <div className="ml-auto flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {([

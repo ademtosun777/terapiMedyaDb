@@ -98,7 +98,12 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title={tx('Giderler', 'Expenses')}
-      >
+        subtitle={tx('Maaş, vergi, kira ve diğer şirket giderleri. Tutarlar TL karşılığıyla toplanır.', 'Salaries, taxes, rent and other company expenses, totalled in TRY.')}
+        filter={<DateRangeFilter value={range} onChange={r => {
+        const next = rangeDates(r)
+        if (from !== next.from || to !== next.to) setLoading(true)
+        setRange(r)
+      }} />}>
         {finance && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Gider ekle', 'Add expense')}</span></Button>}
       </PageHeader>
 
@@ -108,11 +113,6 @@ export default function ExpensesPage() {
       <SummaryStrip tint={TINT.expenses} title={tx('Gider Türlerine Göre', 'By Expense Type')}
         primary={{ label: tx('Toplam gider (TL)', 'Total expenses (TRY)'), value: money(totalTry, 'TRY', false), hint: tx(`${rows.length} kayıt`, `${rows.length} records`) }}
         items={byType.slice(0, 4).map(([label, value]) => ({ label, value: money(value, 'TRY', false) }))} />
-      <div className="mb-3"><DateRangeFilter value={range} onChange={r => {
-        const next = rangeDates(r)
-        if (from !== next.from || to !== next.to) setLoading(true)
-        setRange(r)
-      }} /></div>
 
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
         <div className="relative flex-1 min-w-52">

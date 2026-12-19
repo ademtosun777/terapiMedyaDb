@@ -120,7 +120,7 @@ export default function TeamPage() {
   }
 
   return <>
-    <PageHeader title="Terapi Team">
+    <PageHeader title="Terapi Team" subtitle={tx('Çalışanlar, departmanları ve maaş kartları. Pasif üyeler geçmiş kayıtlarda kalır.', 'Employees, their departments and payroll cards. Inactive members stay on past records.')}>
       <Button onClick={() => setEditing(emptyMember)}><span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Üye ekle', 'Add member')}</span></Button>
     </PageHeader>
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}

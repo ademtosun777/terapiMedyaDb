@@ -76,7 +76,7 @@ export default function ContactsPage() {
   })[key])
 
   return <>
-    <PageHeader title={tx('Yetkililer', 'Contacts')}>
+    <PageHeader title={tx('Yetkililer', 'Contacts')} subtitle={tx('Müşteri firmalardaki görüştüğümüz kişiler ve rolleri.', 'The people we deal with at customer companies, and their roles.')}>
       {finance && <Button disabled={loading || Boolean(error)} onClick={() => { setCandidate(companyId); setChoosing(true) }}>
         <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Yetkili ekle', 'Add contact')}</span>
       </Button>}

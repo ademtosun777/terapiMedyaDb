@@ -35,7 +35,7 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-4 max-w-xl">
-      <PageHeader title={tx('Profilim', 'My profile')} />
+      <PageHeader title={tx('Profilim', 'My profile')} subtitle={tx('Adın, dil tercihin ve şifren.', 'Your name, language and password.')} />
 
       <Card title={tx('Hesap bilgileri', 'Account details')} icon={<UserRound size={16} color="var(--brand)" />}>
         <div className="divide-y divide-line">

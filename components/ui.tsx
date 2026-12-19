@@ -7,11 +7,14 @@ import { useLang } from '@/lib/i18n'
 // Shared pieces in Bondlio's look: white rounded-2xl cards with a warm border,
 // bold titles, orange primary buttons, pastel table headers.
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+export function PageHeader({ title, subtitle, filter, children }: { title: string; subtitle?: string; filter?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mb-3 flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div>
-        <h1 className="text-xl leading-tight font-bold text-ink">{title}</h1>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-xl leading-tight font-bold text-ink">{title}</h1>
+          {filter}
+        </div>
         {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

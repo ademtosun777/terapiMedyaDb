@@ -70,11 +70,12 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
   for (const row of visible) totals.set(row.spend_currency, (totals.get(row.spend_currency) ?? 0) + Number(row.spend))
 
   return <>
-    <PageHeader title={ownHistory ? tx('Bütçe Geçmişim', 'My Budget History') : tx('Reklam Bütçeleri', 'Ad Budgets')} />
+    <PageHeader title={ownHistory ? tx('Bütçe Geçmişim', 'My Budget History') : tx('Reklam Bütçeleri', 'Ad Budgets')}
+      subtitle={tx('Aylara göre müşteri reklam bütçeleri ve platformlar.', 'Monthly customer ad budgets by platform.')}
+      filter={<DateRangeFilter value={range} onChange={setRange} />} />
     <SummaryStrip tint={TINT.ads} title={tx('Toplam reklam bütçesi', 'Total ad budget')}
       primary={{ label: tx('Kayıt sayısı', 'Entries'), value: rows ? visible.length : '—' }}
       items={[...totals].map(([currency, value]) => ({ label: currency, value: money(value, currency) }))} />
-    <div className="mb-3"><DateRangeFilter value={range} onChange={setRange} /></div>
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <div className="relative min-w-40 flex-1">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

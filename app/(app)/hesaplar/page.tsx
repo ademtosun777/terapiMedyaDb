@@ -114,7 +114,7 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHeader title={tx('Kasa & Hesaplar', 'Cash & Accounts')}>
+      <PageHeader title={tx('Kasa & Hesaplar', 'Cash & Accounts')} subtitle={tx('Kasa, banka ve şahsi hesapların bakiyesi ve hareketleri. Hesaplar arası transfer Virman ile yapılır.', 'Balances and movements of cash, bank and personal accounts. Move money between them with Transfer.')}>
         {finance && <Button variant="ghost" onClick={() => { setMessage(''); setForm('move') }}><span className="inline-flex items-center gap-1.5"><PlusCircle size={15} /> {tx('Kasa hareketi', 'Cash move')}</span></Button>}
         {finance && <Button onClick={() => startTransfer()}><span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={15} /> {tx('Virman', 'Transfer')}</span></Button>}
         {admin && <Button variant="ghost" onClick={() => { setMessage(''); setForm('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Yeni hesap', 'New account')}</span></Button>}

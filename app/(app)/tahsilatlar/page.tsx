@@ -122,7 +122,8 @@ export default function PaymentsPage() {
 
   return (
     <>
-      <PageHeader title={tx('Tahsilatlar', 'Payments')}>
+      <PageHeader title={tx('Tahsilatlar', 'Payments')} subtitle={tx('Müşterilerden gelen tüm ödemeler. Yeni tahsilat cari karttan da girilebilir.', 'All payments received from customers. New payments can also be entered from the account card.')}
+        filter={<DateRangeFilter value={range} onChange={value => { setRange(value); setPage(0) }} />}>
         {finance && <Button onClick={() => { setMessage(''); setPayer(customer); setPayerBalances(null); setAdding(true) }}>
           <span className="inline-flex items-center gap-1.5"><Plus size={15} />{tx('Tahsilat Ekle', 'Add Payment')}</span>
         </Button>}
@@ -131,7 +132,6 @@ export default function PaymentsPage() {
         primary={{ label: tx('Tahsilat sayısı', 'Payment count'), value: result?.count?.toLocaleString(locale(lang)) ?? '—', hint: tx('Seçili filtreye göre', 'Based on current filters') }}
         items={(totals?.rows ?? []).map(row => ({ label: row.currency, value: money(row.amount, row.currency), tone: 'green' }))}
         empty={totals ? '—' : tx('Yükleniyor…', 'Loading…')} />
-      <div className="mb-3"><DateRangeFilter value={range} onChange={value => { setRange(value); setPage(0) }} /></div>
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

@@ -235,8 +235,22 @@ function StaffAdSpendPanel() {
 
   return (
     <>
-      <PageHeader title={tx('Reklam Yönetim', 'Ad Management')} subtitle={tx('Her reklam hizmeti için seçili dönemde reklam bütçesini girin. Ücret otomatik hesaplanır.', 'Enter the ad budget for each service in the selected period. The fee is calculated automatically.')}>
-        <PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />
+      <PageHeader title={tx('Reklam Yönetim', 'Ad Management')} subtitle={tx('Her reklam hizmeti için seçili dönemde reklam bütçesini girin. Ücret otomatik hesaplanır.', 'Enter the ad budget for each service in the selected period. The fee is calculated automatically.')}
+        filter={<PeriodPicker value={period} onChange={p => { setLoading(true); setPeriod(p) }} />}>
+        <div className="flex flex-col items-end text-xs text-muted">
+          {([
+            [tx('Toplam Bütçe', 'Total Budget'), totals.budget],
+            [tx('Toplam Komisyon', 'Total Commission'), totals.commission],
+          ] as const).map(([label, amounts]) => (
+            <span key={label}>{label}: <b className="text-ink tabular">
+              {loading || amounts.size === 0 ? '—' : [...amounts].sort(([a], [b]) => a.localeCompare(b))
+                .map(([currency, amount]) => money(amount, currency, false)).join(' · ')}
+            </b></span>
+          ))}
+        </div>
+        <Button variant="ghost" type="button" title={tx('Tabloyu yenile', 'Refresh table')} disabled={loading || Object.values(saving).includes('saving')} onClick={refreshTable}>
+          <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} /></span>
+        </Button>
         {admin && <Button variant="ghost" onClick={() => { setAssignmentMessage(''); setAssigning(true) }}>
           {tx('Reklam Yöneticisi Ata', 'Assign Ad Manager')}
         </Button>}
@@ -315,20 +329,6 @@ function StaffAdSpendPanel() {
           <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} />
           {tx('Sadece girilmemişler', 'Only missing')}
         </label>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs text-muted">
-          {([
-            [tx('Toplam Bütçe', 'Total Budget'), totals.budget],
-            [tx('Toplam Komisyon', 'Total Commission'), totals.commission],
-          ] as const).map(([label, amounts]) => (
-            <span key={label}>{label}: <b className="text-ink tabular">
-              {loading || amounts.size === 0 ? '—' : [...amounts].sort(([a], [b]) => a.localeCompare(b))
-                .map(([currency, amount]) => money(amount, currency)).join(' · ')}
-            </b></span>
-          ))}
-        </div>
-        <Button variant="ghost" type="button" disabled={loading || Object.values(saving).includes('saving')} onClick={refreshTable}>
-          <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Tabloyu yenile', 'Refresh table')}</span>
-        </Button>
       </div>
 
       <Card className="overflow-x-auto">

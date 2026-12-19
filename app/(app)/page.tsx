@@ -14,6 +14,7 @@ import { Card, Empty, Notice, PageHeader, Stat, THead, field } from '@/component
 import { money, shiftPeriod, TINT } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
 import { useMe } from '@/lib/me'
+import { OrderTotalsCard } from '@/components/OrderTotalsCard'
 import { createClient } from '@/lib/supabase/client'
 
 type Metric = 'revenue' | 'cost' | 'expense' | 'salary' | 'collected' | 'ad_budget'
@@ -111,8 +112,8 @@ export default function Dashboard() {
   const showBalance = me?.role === 'admin' || me?.role === 'user'
 
   return <>
-    <PageHeader title={tx('Genel Bakış', 'Dashboard')}>
-      <DateRangeFilter value={range} onChange={setRange} />
+    <PageHeader title={tx('Genel Bakış', 'Dashboard')} subtitle={tx('Seçili dönem ve şirkete göre işin özeti. Tutarlar seçili para biriminde, güncel kurla.', 'A summary of the business for the chosen period and company, in the chosen currency at the latest rate.')}
+      filter={<DateRangeFilter value={range} onChange={setRange} />}>
       <FilterSelect value={entity} onChange={value => setEntity(value)} className={field} aria-label={tx('Şirket', 'Company')}>
         <option value="">{tx('Tüm şirketler', 'All companies')}</option>
         {entities.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -158,6 +159,7 @@ export default function Dashboard() {
         <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
         <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="color-mix(in srgb, #fbecee var(--tm), transparent)" textColor="color-mix(in srgb, #8d4650 var(--im), #fff)" hint={nativeHint('overdue')} />
       </div>
+      <OrderTotalsCard from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
       {divisor && <>
         <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><ChartPie size={15} className="text-brand" />{tx('Finansal dağılım', 'Financial breakdown')}</h2>
         <div className="mb-5 grid gap-3 lg:grid-cols-3">
