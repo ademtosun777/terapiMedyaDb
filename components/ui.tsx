@@ -1,5 +1,7 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthLabel, shiftPeriod } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
@@ -7,15 +9,24 @@ import { useLang } from '@/lib/i18n'
 // Shared pieces in Bondlio's look: white rounded-2xl cards with a warm border,
 // bold titles, orange primary buttons, pastel table headers.
 
+const noop = () => () => {}
+
+/** Page title goes into the top bar, next to the menu button (frees a row on every page). */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+  const slot = useSyncExternalStore(noop, () => document.getElementById('page-title'), () => null)
+  const heading = <h1 className="truncate text-lg leading-tight font-bold text-ink">{title}</h1>
+  if (slot && !subtitle && !children) return createPortal(heading, slot)
   return (
-    <div className="mb-3 flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div>
-        <h1 className="text-xl leading-tight font-bold text-ink">{title}</h1>
-        {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
+    <>
+      {slot && createPortal(heading, slot)}
+      <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div>
+          {!slot && heading}
+          {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+        </div>
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
-    </div>
+    </>
   )
 }
 
