@@ -546,7 +546,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                 && employeeComponents.every(([component]) => payrollRemaining(record, component, paymentRows) === 0)
               return <tr key={row.key} className={`border-t border-hairline ${drafts[row.key] ? 'bg-brand-soft/50' : ''}`}>
                 <td className="whitespace-nowrap px-2 py-1.5 tabular text-gray-600">{row.member ?? '—'}</td>
-                <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
+                <td className={`sticky left-0 z-10 min-w-56 px-3 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
                   <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
                     target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
                     <span title={tn(row.department) || undefined} className="whitespace-nowrap text-sm font-semibold">{row.name}</span>
