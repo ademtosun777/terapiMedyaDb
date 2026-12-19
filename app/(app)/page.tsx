@@ -87,9 +87,9 @@ export default function Dashboard() {
   }
 
   const value = (metric: Metric) => totals.get(metric) ?? 0
-  const format = (amount: number) => divisor ? money(amount, reportCurrency) : '—'
+  const format = (amount: number) => divisor ? money(amount, reportCurrency, false) : '—'
   const nativeHint = (metric: Metric) => [...(native.get(metric) ?? [])]
-    .sort(([a], [b]) => a.localeCompare(b)).map(([code, amount]) => money(amount, code)).join(' · ')
+    .sort(([a], [b]) => a.localeCompare(b)).map(([code, amount]) => money(amount, code, false)).join(' · ')
   const profit = value('revenue') - value('cost') - value('expense')
   const chartValue = (metric: Metric) => chartTotals.get(metric) ?? 0
   const chartProfit = chartValue('revenue') - chartValue('cost') - chartValue('expense')

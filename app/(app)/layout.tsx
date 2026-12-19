@@ -122,7 +122,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <button onClick={() => setSidebarOpen(v => !v)} aria-label={tx('Menü', 'Menu')} className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <div id="page-title" className="min-w-0 flex-1" />
+          <div id="page-title" className="flex min-w-0 flex-1 items-center" />
 
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0 bg-bg border border-line">
             {(['tr', 'en'] as const).map(l => (

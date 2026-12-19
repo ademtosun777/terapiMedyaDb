@@ -32,7 +32,7 @@ export function DashboardPie({ title, slices, currency, message }: {
         {slices.map(slice => <li key={slice.label} className="flex items-start gap-2">
           <span className="mt-1 size-2 shrink-0 rounded-full" style={{ background: slice.color }} />
           <span className="min-w-0">{slice.label}<small className="mt-0.5 block text-xs tabular text-gray-600">
-            {money(slice.value, currency)} {total > 0 && slice.value >= 0 ? `· ${percent.format(slice.value / total)}` : ''}
+            {money(slice.value, currency, false)} {total > 0 && slice.value >= 0 ? `· ${percent.format(slice.value / total)}` : ''}
           </small></span>
         </li>)}
       </ul>
@@ -68,7 +68,7 @@ export function DashboardArea({ title, color, points, currency, compact = false 
   return <Card className="p-4">
     <div className="flex flex-wrap items-start justify-between gap-1">
       <h3 className="text-sm font-medium">{title}</h3>
-      {selected && <p aria-live="polite" className="text-right text-xs text-gray-600">{monthLabel(selected.period, lang)} · <span className="tabular">{selected.value === null ? tx('Kayıt yok', 'No record') : money(selected.value, currency)}</span></p>}
+      {selected && <p aria-live="polite" className="text-right text-xs text-gray-600">{monthLabel(selected.period, lang)} · <span className="tabular">{selected.value === null ? tx('Kayıt yok', 'No record') : money(selected.value, currency, false)}</span></p>}
     </div>
     {points.length ? <>
       <svg className={`mt-3 block w-full ${compact ? 'h-24' : ''}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio={compact ? 'none' : undefined} role="img" aria-label={title}

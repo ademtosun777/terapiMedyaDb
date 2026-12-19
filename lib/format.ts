@@ -17,7 +17,8 @@ export function money(v: number | string | null | undefined, currency = 'TRY', d
 }
 
 export function payrollMoney(v: number | string | null | undefined, currency: string) {
-  return money(v, currency, currency === 'TRY' || !Number.isInteger(Number(v)))
+  if (v === null || v === undefined || v === '') return '—'
+  return money(Math.round(Number(v)), currency, false)
 }
 
 export function num(v: number | string | null | undefined) {

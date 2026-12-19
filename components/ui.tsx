@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import { monthLabel, shiftPeriod } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 
@@ -11,10 +11,24 @@ import { useLang } from '@/lib/i18n'
 
 const noop = () => () => {}
 
-/** Page title goes into the top bar, next to the menu button (frees a row on every page). */
+const subscribeWide = (callback: () => void) => {
+  const query = window.matchMedia('(min-width: 1024px)')
+  query.addEventListener('change', callback)
+  return () => query.removeEventListener('change', callback)
+}
+
+/** Page title (and, on wide screens, the page's buttons) go into the top bar next to the menu button. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
   const slot = useSyncExternalStore(noop, () => document.getElementById('page-title'), () => null)
-  const heading = <h1 className="truncate text-lg leading-tight font-bold text-ink">{title}</h1>
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia('(min-width: 1024px)').matches, () => false)
+  const heading = <h1 className="flex min-w-0 shrink-0 items-center gap-1.5 text-lg leading-tight font-bold text-ink">
+    <span className="truncate">{title}</span>
+    {subtitle && wide && <span title={subtitle} aria-label={subtitle} className="cursor-help text-muted"><Info size={14} /></span>}
+  </h1>
+  if (slot && wide) return createPortal(<div className="flex min-w-0 flex-1 items-center gap-3">
+    {heading}
+    {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
+  </div>, slot)
   if (slot && !subtitle && !children) return createPortal(heading, slot)
   return (
     <>

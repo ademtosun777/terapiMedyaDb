@@ -30,8 +30,10 @@ export default function PayrollPage() {
   const [payrollRevision, setPayrollRevision] = useState(0)
 
   return <div className="payroll-page min-w-0">
-    <PageHeader title={tx('Maaşlar', 'Payroll')}>
-      <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
+    <PageHeader title={tx('Maaşlar', 'Payroll')} />
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div id="payroll-toolbar" className="contents" />
+      <div className="ml-auto flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {([
           ['entry', tx('Aylık Giriş', 'Monthly Entry')],
           ['archive', tx('Maaş Arşivi', 'Payroll Archive')],
@@ -42,8 +44,8 @@ export default function PayrollPage() {
           className={`rounded-lg px-3 py-1.5 text-xs ${tab === value ? 'bg-brand text-white' : 'text-ink'}`}
           onClick={() => setTab(value)}>{label}</button>)}
       </div>
-    </PageHeader>
-    <div hidden={tab !== 'entry'}><Suspense fallback={null}><MonthlyPayrollEntry revision={payrollRevision} /></Suspense></div>
+    </div>
+    <div hidden={tab !== 'entry'}><Suspense fallback={null}><MonthlyPayrollEntry revision={payrollRevision} toolbar={tab === 'entry'} /></Suspense></div>
     {tab === 'archive' && <PayrollArchive key="archive" />}
     {tab === 'matrix' && <PayrollArchive key="matrix" matrix />}
     {tab === 'statements' && <PayrollStatements />}
@@ -52,14 +54,14 @@ export default function PayrollPage() {
   </div>
 }
 
-function MonthlyPayrollEntry({ revision }: { revision: number }) {
+function MonthlyPayrollEntry({ revision, toolbar }: { revision: number; toolbar: boolean }) {
   const params = useSearchParams()
   const requestedPeriod = params.get('donem') ?? ''
   const requestedRecord = Number(params.get('kayit'))
   const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 7)
   const period = /^\d{4}-(0[1-9]|1[0-2])-01$/.test(requestedPeriod) ? requestedPeriod : `${currentMonth}-01`
   const record = Number.isSafeInteger(requestedRecord) && requestedRecord > 0 ? requestedRecord : null
-  return <PayrollMonthGrid key={`${period}:${record}`} initialPeriod={period} initialRecord={record} outsourceRevision={revision} />
+  return <PayrollMonthGrid key={`${period}:${record}`} initialPeriod={period} initialRecord={record} outsourceRevision={revision} toolbar={toolbar} />
 }
 
 function PayrollArchive({ matrix = false }: { matrix?: boolean }) {

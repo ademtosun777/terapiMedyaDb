@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
@@ -115,9 +116,13 @@ function SalaryHistoryLine({ records, currency, period }: { records: Payroll[]; 
   </svg>
 }
 
-export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevision }: {
-  initialPeriod: string; initialRecord: number | null; outsourceRevision: number
+const noopSubscribe = () => () => {}
+
+export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevision, toolbar = true }: {
+  initialPeriod: string; initialRecord: number | null; outsourceRevision: number; toolbar?: boolean
 }) {
+  const toolbarSlot = useSyncExternalStore(noopSubscribe, () => document.getElementById('payroll-toolbar'), () => null)
+  const [department, setDepartment] = useState('')
   const { tx, lang, tn } = useLang()
   const { me } = useMe()
   const supabase = useMemo(() => createClient(), [])
@@ -145,7 +150,9 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
   const rows = loaded?.period === period ? loaded.rows : null
   const changed = (rows ?? []).filter(row => drafts[row.key])
   const visible = (rows ?? []).filter(row => (!focusedRecord || row.current?.id === focusedRecord)
+    && (!department || row.department === department)
     && row.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr').trim()))
+  const departments = [...new Set((rows ?? []).map(row => row.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / DEFAULT_PAGE_SIZE) - 1))
   const paymentMethods = {
     transfer: tx('Hesaba Havale', 'Bank transfer'),
@@ -433,8 +440,8 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     </span>)
   }
 
-  return <>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+  const toolbarContent = <>
+    <div className="flex flex-wrap items-center gap-2">
       <fieldset disabled={busy || changed.length > 0} className="disabled:opacity-50">
         <PeriodPicker value={period} firstYear={2022} onChange={value => { setPeriod(value); setPage(0); setFocusedRecord(null); setDrafts({}); setApplied({}); setError(''); setMessage('') }} />
       </fieldset>
@@ -443,6 +450,10 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         <span className="flex items-baseline gap-2 rounded-lg border border-line bg-white px-3 py-1.5"><span className="font-semibold text-muted">{tx('Personel', 'Employees')}</span><span className="font-bold tabular">{rows ? personnel.size : '—'}</span></span>
       </div>
     </div>
+  </>
+
+  return <>
+    {toolbar && (toolbarSlot ? createPortal(toolbarContent, toolbarSlot) : <div className="mb-3">{toolbarContent}</div>)}
     <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
       <Stat label={tx('Toplam Maaş', 'Total salary')} value={<>{summaryAmount('salary')}{channelLines((line, c) => line.parts[c] ?? 0)}</>} />
       <Stat label={tx('Ödenen', 'Paid')} tint="color-mix(in srgb, #f4fbf6 var(--tm), transparent)" value={<>{distributionAmount(line => line.paid)}
@@ -483,6 +494,11 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" autoComplete="off" className={field} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
         aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
+      <select className={`${field} w-auto`} value={department} aria-label={tx('Departman', 'Department')}
+        onChange={event => { setDepartment(event.target.value); setPage(0) }}>
+        <option value="">{tx('Tüm departmanlar', 'All departments')}</option>
+        {departments.map(name => <option key={name} value={name}>{tn(name)}</option>)}
+      </select>
       {focusedRecord && <Button variant="ghost" onClick={() => setFocusedRecord(null)}>{tx('Tüm personeli göster', 'Show all employees')}</Button>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {proposals.length > 0 && <Button variant="ghost" disabled={busy} onClick={() => setDrafts(current =>
@@ -533,7 +549,7 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
                 <td className={`sticky left-0 z-10 min-w-32 px-2 py-1.5 ${drafts[row.key] ? 'bg-brand-soft' : 'bg-white'}`}>
                   <Link href={`/rapor/maas/${row.member !== null ? 'ekip-' + row.member : 'arsiv-' + current?.id}`}
                     target="_blank" rel="noopener" className="flex w-full items-center justify-between gap-2 text-left hover:text-brand hover:underline">
-                    <span title={tn(row.department) || undefined}>{row.name}</span>
+                    <span title={tn(row.department) || undefined} className="whitespace-nowrap text-sm font-semibold">{row.name}</span>
                     <SalaryHistoryLine records={current ? [current, ...row.history] : row.history} currency={draft.currency} period={period} />
                   </Link>
                   {row.outsourceAmount != null && (!current || (current.currency === 'TRY' && Number(current.amount) !== row.outsourceAmount)) &&
