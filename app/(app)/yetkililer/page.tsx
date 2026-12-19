@@ -83,7 +83,7 @@ export default function ContactsPage() {
     {message && <div className="mb-3"><Notice tone="green">{message}</Notice></div>}
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
     <div className="mb-3 flex flex-wrap gap-2">
-      <input type="search" className={field + ' min-w-56 flex-1'} value={query} onChange={e => setQuery(e.target.value)}
+      <input type="search" autoComplete="off" className={field + ' min-w-56 flex-1'} value={query} onChange={e => setQuery(e.target.value)}
         aria-label={tx('Yetkili ara', 'Search contacts')} placeholder={tx('Ad, firma, telefon veya e-posta ara', 'Search name, company, phone or email')} />
       <select className={field + ' max-w-full'} value={companyId} onChange={e => setCompanyId(e.target.value)} aria-label={tx('Müşteri', 'Customer')}>
         <option value="">{tx('Tüm müşteriler', 'All customers')}</option>

@@ -60,7 +60,7 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted">{tx('Yeni klinik atandıysa listeyi yenile. Klinik hâlâ görünmüyorsa yöneticinden atama iste.', 'Refresh after a new clinic is assigned. If it is still missing, ask your admin to assign it.')}</p>
       <div className="flex flex-wrap gap-2">
-      <input type="search" className={field} value={search} onChange={event => setSearch(event.target.value)}
+      <input type="search" autoComplete="off" className={field} value={search} onChange={event => setSearch(event.target.value)}
         aria-label={tx('Klinik veya hizmet ara', 'Search clinic or service')} placeholder={tx('Klinik veya hizmet ara', 'Search clinic or service')} />
       <select className={field} value={adType} onChange={event => setAdType(event.target.value)} aria-label={tx('Reklam türü', 'Ad type')}>
         <option value="">{tx('Tüm reklam türleri', 'All ad types')}</option>

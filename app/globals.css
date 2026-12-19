@@ -100,3 +100,18 @@ input[type="checkbox"]:disabled {
   html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet tr { break-inside: avoid; }
 }
+
+/* Search boxes: always-visible clear (×) button once something is typed, like Bondlio. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  margin-left: 6px;
+  cursor: pointer;
+  border-radius: 9999px;
+  background: #9ca3af url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'><path d='M5 5l6 6M11 5l-6 6'/></svg>") center / 12px no-repeat;
+  opacity: 1;
+  pointer-events: auto;
+}
+input[type="search"]::-webkit-search-cancel-button:hover { background-color: #E8673A; }

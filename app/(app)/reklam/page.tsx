@@ -296,7 +296,7 @@ function StaffAdSpendPanel() {
         </span>
         <div className="relative min-w-56">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" className={`${field} w-full pl-9`} value={search} onChange={event => setSearch(event.target.value)}
+          <input type="search" autoComplete="off" className={`${field} w-full pl-9`} value={search} onChange={event => setSearch(event.target.value)}
             aria-label={tx('Müşteri, hizmet veya reklam yöneticisi ara', 'Search customer, service or ad manager')}
             placeholder={tx('Müşteri, hizmet veya reklam yöneticisi ara', 'Search customer, service or ad manager')} />
         </div>

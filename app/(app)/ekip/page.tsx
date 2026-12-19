@@ -137,7 +137,7 @@ export default function TeamPage() {
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <div className="relative min-w-48 flex-1">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input type="search" className={field + ' w-full pl-9'} value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}
+        <input type="search" autoComplete="off" className={field + ' w-full pl-9'} value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}
           aria-label={tx('Ekipte ara', 'Search team')} placeholder={tx('Ad, firma, departman veya telefon ara', 'Search name, company, department or phone')} />
       </div>
       <select className={field + ' min-w-44 max-w-full'} value={firm} onChange={e => { setFirm(e.target.value); setPage(0) }} aria-label={tx('Firma', 'Company')}>

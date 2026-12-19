@@ -124,7 +124,7 @@ export default function DefinitionsPage() {
             className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Yeni değer', 'New value')}</button>}>
           {meta.hint && <p className="px-4 pt-3 text-xs text-muted">{tx(...meta.hint)}</p>}
           <div className="flex flex-wrap gap-2 px-4 py-3">
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Ara…', 'Search…')} className={`${field} w-56`} />
+            <input type="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Ara…', 'Search…')} className={`${field} w-56`} />
             {meta.parent && (
               <select value={parentFilter} onChange={e => setParentFilter(e.target.value ? Number(e.target.value) : '')} className={field}>
                 <option value="">{tx('Tümü', 'All')}</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}

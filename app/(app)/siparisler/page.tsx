@@ -186,7 +186,7 @@ function OrdersList() {
         <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
           <div className="relative flex-1 min-w-52">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
+            <input type="search" autoComplete="off" value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
           </div>
           <select value={status} onChange={e => change(() => setStatus(e.target.value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
             <option value="">{tx('Tüm durumlar', 'All statuses')}</option>

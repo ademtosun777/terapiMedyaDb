@@ -166,7 +166,7 @@ export default function BillingPage() {
           <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
             <label className="relative min-w-48 flex-1">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-              <input type="search" value={search} onChange={e => setSearch(e.target.value)} className={field + ' w-full pl-9'}
+              <input type="search" autoComplete="off" value={search} onChange={e => setSearch(e.target.value)} className={field + ' w-full pl-9'}
                 aria-label={tx('Klinik ara', 'Search clinics')} placeholder={tx('Klinik ara', 'Search clinics')} />
             </label>
             <Button variant="ghost" disabled={running} onClick={() => { setLoading(true); setReload(r => r + 1) }}>

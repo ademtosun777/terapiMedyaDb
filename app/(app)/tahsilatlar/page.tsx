@@ -135,7 +135,7 @@ export default function PaymentsPage() {
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" className={field + ' w-full pl-9'} value={note} onChange={e => setNote(e.target.value)}
+          <input type="search" autoComplete="off" className={field + ' w-full pl-9'} value={note} onChange={e => setNote(e.target.value)}
             aria-label={tx('Ara: ID veya not…', 'Search: ID or note…')} placeholder={tx('Ara: ID veya not…', 'Search: ID or note…')} />
         </div>
         <div className="w-60">

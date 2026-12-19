@@ -306,7 +306,7 @@ function OutsourceEditor({ editor, vendors, members, subscriptions, period, sele
         </label>}
         {kind === 'recurring' && <div className="col-span-2 grid min-w-0 gap-1 text-sm">
           <label className="grid gap-1">{tx('Mevcut müşteri aboneliği', 'Existing customer subscription')}
-            <input type="search" className={field} value={subscriptionSearch} onChange={event => setSubscriptionSearch(event.target.value)}
+            <input type="search" autoComplete="off" className={field} value={subscriptionSearch} onChange={event => setSubscriptionSearch(event.target.value)}
               placeholder={tx('Müşteri veya hizmet ara', 'Search by customer or service')}
               onKeyDown={event => {
                 if (event.key !== 'Enter' || !terms.length) return

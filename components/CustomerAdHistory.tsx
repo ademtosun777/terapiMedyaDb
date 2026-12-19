@@ -77,7 +77,7 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <div className="relative min-w-40 flex-1">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)} className={field + ' w-full pl-9'}
+        <input type="search" autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} className={field + ' w-full pl-9'}
           aria-label={tx('Müşteri ara', 'Search customers')} placeholder={tx('Müşteri ara', 'Search customers')} />
       </div>
       <select aria-label={tx('Müşteri', 'Customer')} className={field} value={company} onChange={e => setCompany(e.target.value)}>
