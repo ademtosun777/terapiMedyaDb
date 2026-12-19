@@ -127,7 +127,7 @@ html[data-theme="ember"] {
   --brand: #ec9058; --brand-soft: rgba(236,144,88,.14); --on-brand: #2a160a;
   --ink: #f2ebe5; --muted: #a99c92; --line: rgba(255,235,215,.10); --row: rgba(255,235,215,.06); --bg: transparent;
   --c-red: #eeaaaa; --c-green: #a8dcb5; --c-orange: #f3bf98; --c-gray: #a99c92; --c-text2: #d9cfc7;
-  --glass: rgba(36,32,29,.42); --glass-strong: rgba(30,27,25,.82);
+  --glass: rgba(36,32,29,.42); --glass-strong: rgba(39,37,33,.96);
   --color-white: rgba(36,32,29,.42);
   --color-gray-50: rgba(255,240,225,.04); --color-gray-100: rgba(255,240,225,.07); --color-gray-200: rgba(255,240,225,.12); --color-gray-300: rgba(255,240,225,.20); --color-gray-400: #8f857d; --color-gray-500: #a39890; --color-gray-600: #bdb2a9; --color-gray-700: #d6ccc4; --color-gray-800: #e8e0d9; --color-gray-900: #f5efe9;
   --color-red-50: rgba(248,113,113,.10); --color-red-100: rgba(248,113,113,.16); --color-red-200: rgba(248,113,113,.24); --color-red-300: rgba(248,113,113,.40);
@@ -179,7 +179,9 @@ html[data-theme="ember"] :is(.bg-white, [class*="bg-white/"]) {
   background-color: var(--glass); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
 html[data-theme="ember"] .text-white { color: #fff; }
-html[data-theme="ember"] :is(.fixed, .absolute) :is(.bg-white) { background-color: var(--glass-strong); }
+/* Pop-ups (menus, dropdowns, modals) stay readable: nearly solid, still blurred. */
+html[data-theme="ember"] :is(.fixed, .absolute):is(.bg-white),
+html[data-theme="ember"] :is(.fixed, .absolute) :is(.bg-white) { background-color: var(--glass-strong); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
 html[data-theme="ember"] .shadow-lg, html[data-theme="ember"] .shadow-sm { --tw-shadow-color: rgba(0,0,0,.4); }
 html[data-theme="ember"] :is(.bg-brand) { color: var(--on-brand); }
 html[data-theme="ember"] :is(input, select, textarea):not([type="checkbox"]) { color: var(--ink); }
