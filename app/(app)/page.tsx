@@ -46,6 +46,7 @@ export default function Dashboard() {
   const [reportCurrency, setReportCurrency] = useState('TRY')
   const [entities, setEntities] = useState<{ id: number; name: string }[]>([])
   const [receivables, setReceivables] = useState<Receivable[] | null>(null)
+  const [grossResult, setGrossResult] = useState<{ key: string; rows: { currency: string; total: number }[] } | null>(null)
   const [result, setResult] = useState<{ key: string; data: Summary | null; error: string } | null>(null)
   const exchange = useAccountRates(me?.role !== 'reklamci')
   const reportRate = exchange.rates?.find(rate => rate.currency === reportCurrency)
@@ -55,6 +56,14 @@ export default function Dashboard() {
   const error = result?.key === key ? result.error : ''
 
   useEffect(() => { if (me?.role === 'reklamci') router.replace('/reklam') }, [me, router])
+
+  useEffect(() => {
+    if (!me?.role || me.role === 'reklamci') return
+    let live = true
+    supabase.rpc('orders_totals_by_currency', { p_from: from, p_to: to, p_entity: entity ? Number(entity) : null, p_service: null, p_status: null, p_q: null, p_currency: null })
+      .then(({ data }) => { if (live) setGrossResult({ key, rows: (data as { currency: string; total: number }[]) ?? [] }) })
+    return () => { live = false }
+  }, [entity, from, to, key, me, supabase])
 
   useEffect(() => {
     if (!me?.role || me.role === 'reklamci') return
@@ -118,6 +127,7 @@ export default function Dashboard() {
   const receivableRows = (receivables ?? []).filter(row => !entity || String(row.entity_id) === entity)
   const tryRate = (code: string) => code === 'TRY' ? 1 : Number(exchange.rates?.find(rate => rate.currency === code)?.rate_try) || 0
   const receivableTotal = (kind: ReceivableKind) => receivableRows.reduce((sum, row) => sum + receivableAmount(row, kind) * tryRate(row.currency), 0) / (divisor ?? 1)
+  const gross = grossResult?.key === key ? grossResult.rows.reduce((sum, row) => sum + Number(row.total) * tryRate(row.currency), 0) / (divisor ?? 1) : null
   const receivableCount = (kind: ReceivableKind) => new Set(receivableRows.filter(row => receivableAmount(row, kind) >= 1).map(row => row.company_id)).size
   const counts = (count: number) => count.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')
   const showBalance = me?.role === 'admin' || me?.role === 'user'
@@ -158,26 +168,27 @@ export default function Dashboard() {
     </div>
     {!data && !error && <Empty>{tx('Genel bakış yükleniyor…', 'Loading dashboard…')}</Empty>}
     {data && <>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={format(value('revenue'))} hint={nativeHint('revenue')} />
+      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={tx('Toplam gelir (KDV dahil)', 'Total income (incl. VAT)')} value={gross === null || !divisor ? '—' : format(gross)} hint={tx('Siparişlerin KDV dahil toplamı', 'Orders including VAT')} />
+        <Stat label={tx('Toplam ciro (KDV hariç)', 'Total revenue (excl. VAT)')} value={format(value('revenue'))} hint={nativeHint('revenue')} />
+        <Stat label={tx('Toplam gider', 'Total expenses')} value={format(value('expense'))} hint={tx(`Maaş ödemeleri: ${format(value('salary'))}`, `Salary payments: ${format(value('salary'))}`)} />
         <Stat label={tx('Net kâr (tahmini)', 'Net profit (estimate)')} value={format(profit)}
           tint={profit < 0 ? 'color-mix(in srgb, #fbebe7 var(--tm), transparent)' : 'color-mix(in srgb, #e4f3ea var(--tm), transparent)'} textColor={profit < 0 ? 'color-mix(in srgb, #863c34 var(--im), #fff)' : 'color-mix(in srgb, #235744 var(--im), #fff)'}
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
-        <Stat label={tx('Toplam gider', 'Total expenses')} value={format(value('expense'))} hint={nativeHint('expense')} />
-        <Stat label={tx('Maaş ödemeleri', 'Salary payments')} value={format(value('salary'))} hint={tx('Giderlerdeki Maaş kayıtları', 'Salary records in expenses')} />
-        <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
-        <Stat label={tx('Yönetilen Reklam Bütçesi', 'Managed Ad Budget')} value={format(value('ad_budget'))} hint={nativeHint('ad_budget')} />
-        <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
-        <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="color-mix(in srgb, #fbecee var(--tm), transparent)" textColor="color-mix(in srgb, #8d4650 var(--im), #fff)" hint={nativeHint('overdue')} />
       </div>
-      <div className="mb-5 grid gap-3 sm:grid-cols-2">
-        {([['elden', tx('Elden alınacak', 'Cash to collect'), tx('Ödeme planına ve faturasız siparişlere göre', 'By collection plan and non-invoiced orders')],
-          ['faturali', tx('Faturalı alınacak', 'Invoiced to collect'), tx('Faturalı ve tevkifatlı açık tutarlar', 'Open invoiced and withholding amounts')]] as const).map(([kind, label, hint]) =>
-          <Link key={kind} href={`/alinacaklar?tur=${kind}`} className="group rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
-            <p className="flex items-center justify-between text-xs font-semibold text-muted">{label}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
-            <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal(kind)) : '—'}</p>
-            <p className="mt-0.5 text-xs text-muted">{receivables ? tx(`${receivableCount(kind)} müşteri · `, `${receivableCount(kind)} customers · `) : ''}{hint}</p>
-          </Link>)}
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
+        <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
+          <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Elden alınacak', 'Cash to collect')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
+          <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
+          <p className="mt-1 text-xs text-muted">{receivables ? tx(`${receivableCount('elden')} müşteri · `, `${receivableCount('elden')} customers · `) : ''}{tx('Plana ve faturasız siparişlere göre', 'By plan and non-invoiced orders')}</p>
+        </Link>
+        <Link href="/alinacaklar?tur=faturali" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
+          <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Faturalı alınacak', 'Invoiced to collect')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
+          <p className="mt-1 text-2xl font-bold tabular text-orange-800">{receivables && divisor ? format(receivableTotal('faturali')) : '—'}</p>
+          <p className="mt-1 text-xs text-muted">{receivables ? tx(`${receivableCount('faturali')} müşteri · `, `${receivableCount('faturali')} customers · `) : ''}{tx('Faturalı ve tevkifatlı', 'Invoiced and withholding')}</p>
+        </Link>
+        <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
       </div>
       <OrderTotalsCard from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
       {divisor && <>

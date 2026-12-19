@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sun, Moon, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
+import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sun, Moon, HandCoins, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -30,6 +30,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
     title: ['Para', 'Money'], items: [
       { href: '/siparisler', label: ['Siparişler', 'Orders'], icon: ClipboardList, tint: TINT.orders, roles: ['admin', 'muhasebe', 'user'] },
       { href: '/tahsilatlar', label: ['Tahsilatlar', 'Payments'], icon: Wallet, tint: TINT.payments, roles: ['admin', 'muhasebe', 'user'] },
+      { href: '/alinacaklar', label: ['Alınacaklar', 'Receivables'], icon: HandCoins, tint: TINT.payments, roles: ['admin', 'muhasebe', 'user'] },
       { href: '/giderler', label: ['Giderler', 'Expenses'], icon: TrendingDown, tint: TINT.expenses, roles: ['admin', 'muhasebe', 'user'] },
 
       { href: '/hesaplar', label: ['Kasa & Hesaplar', 'Cash & Accounts'], icon: Landmark, tint: TINT.accounts, roles: ['admin', 'user'] },
@@ -235,7 +236,7 @@ function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
             return (
               <Link key={item.href} href={item.href} onClick={onNavigate}
                 title={sidebarOpen ? undefined : item.label[i]}
-                className={`${active ? 'nav-active ' : ''}flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all`}
+                className={`${active ? 'nav-active ' : ''}flex items-center gap-3 px-2 py-1 mx-2 rounded-xl mb-0.5 transition-all`}
                 style={active ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}
                 onMouseEnter={e => { if (!active) e.currentTarget.style.background = document.documentElement.dataset.theme === 'ember' ? 'rgba(255,240,225,.07)' : item.tint }}
                 onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}>
