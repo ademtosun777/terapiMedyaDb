@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Search } from 'lucide-react'
+import { Download, Search } from 'lucide-react'
+import { downloadDebtorJpg } from '@/lib/debtorImage'
 import { FilterSelect } from '@/components/FilterSelect'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { Card, Empty, Notice, PageHeader, THead, field } from '@/components/ui'
@@ -77,13 +78,27 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
   const sorted = sortRows(visible, sort, (row, key) => key === 'amount' ? receivableAmount(row, kind) : row[key])
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
   const date = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('.') : '—'
+  const title = kind === 'elden' ? tx('Elden borçlular', 'Cash debtors') : tx('Faturalı borçlular', 'Invoiced debtors')
+  function exportJpg() {
+    downloadDebtorJpg({
+      title,
+      subtitle: tx(`${sorted.length} müşteri · ${date(today)}`, `${sorted.length} customers · ${date(today)}`),
+      headers: [tx('Müşteri', 'Customer'), tx('En eski vade', 'Oldest due'), tx('Tutar', 'Amount')],
+      lines: sorted.map(row => ({ company: row.company, due: date(row.oldest_due), amount: money(receivableAmount(row, kind), row.currency, false), overdue: Boolean(row.oldest_due && row.oldest_due.slice(0, 10) < today) })),
+      totals: totals.map(([currency, amount]) => money(amount, currency, false)),
+      file: `${kind === 'elden' ? 'elden-borclular' : 'faturali-borclular'}-${today}.jpg`,
+    })
+  }
   return <Card className={`glass-table overflow-hidden ${highlight ? '!border-brand' : ''}`}>
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2">
       <div>
-        <p className="text-sm font-bold">{kind === 'elden' ? tx('Elden borçlular', 'Cash debtors') : tx('Faturalı borçlular', 'Invoiced debtors')}</p>
+        <p className="text-sm font-bold">{title}</p>
         <p className="text-xs text-muted">{rows ? tx(`${visible.length} müşteri`, `${visible.length} customers`) : '—'}</p>
       </div>
-      <div className="flex flex-wrap gap-1.5">{(totals.length ? totals : [['TRY', 0] as [string, number]]).map(([currency, amount]) =>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={exportJpg} disabled={!sorted.length} title={tx('JPG indir', 'Download JPG')} aria-label={tx('JPG indir', 'Download JPG')}
+          className="grid size-8 place-items-center rounded-lg border border-line text-muted hover:text-brand disabled:opacity-40"><Download size={15} /></button>
+        {(totals.length ? totals : [['TRY', 0] as [string, number]]).map(([currency, amount]) =>
         <span key={currency} className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-sm font-semibold tabular text-red-700">{money(amount, currency, false)}</span>)}</div>
     </div>
     <div className="overflow-x-auto">
