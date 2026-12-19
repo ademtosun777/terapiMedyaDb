@@ -190,7 +190,7 @@ export default function CustomerCard() {
                   </ul>
                 ) : <p className="mt-1 text-gray-600">{tx('Henüz sipariş yok.', 'No orders yet.')}</p>}
               </div>
-              <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
+              <div className={`w-fit max-w-full rounded-xl px-3 py-2 text-right ${open.length ? 'debt-box bg-[#ffcebd] text-[#C2410C]' : 'bg-green-50 text-green-800'}`}>
                 <p className="text-xs font-semibold">{tx('Toplam borç', 'Total due')}</p>
                 <p className="text-2xl sm:text-3xl font-bold leading-tight tabular">
                   {open.length ? open.map(b => money(b.remaining, b.currency)).join(' · ') : '0'}
