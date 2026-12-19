@@ -9,6 +9,7 @@ import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
 import { useLang, type Lang } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
+import { GlobalSearch } from '@/components/GlobalSearch'
 
 type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
 
@@ -122,7 +123,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <button onClick={() => setSidebarOpen(v => !v)} aria-label={tx('Menü', 'Menu')} className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <div className="flex-1" />
+          <div className="flex min-w-0 flex-1 px-1 sm:px-3"><GlobalSearch /></div>
 
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0 bg-bg border border-line">
             {(['tr', 'en'] as const).map(l => (
