@@ -105,7 +105,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
             ? <img src={theme === 'ember' ? '/terapi-logo-side-light.png' : '/terapi-logo-side.png'} alt="Terapi Medya" width={208} height={52} className="shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
-            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="logo-img shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
+            : !isMobile && <img src={theme === 'ember' ? '/terapi-logo-sm-light.png' : '/terapi-logo-sm.png'} alt="Terapi Medya" width={32} height={32} className="shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>
         <nav className="flex-1 py-4 overflow-y-auto">
