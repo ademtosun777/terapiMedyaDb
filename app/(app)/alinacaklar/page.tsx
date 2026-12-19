@@ -77,7 +77,7 @@ function ReceivableList({ kind, rows, highlight }: { kind: ReceivableKind; rows:
   const sorted = sortRows(visible, sort, (row, key) => key === 'amount' ? receivableAmount(row, kind) : row[key])
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
   const date = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('.') : '—'
-  return <Card className={`overflow-hidden ${highlight ? '!border-brand' : ''}`}>
+  return <Card className={`glass-table overflow-hidden ${highlight ? '!border-brand' : ''}`}>
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2">
       <div>
         <p className="text-sm font-bold">{kind === 'elden' ? tx('Elden borçlular', 'Cash debtors') : tx('Faturalı borçlular', 'Invoiced debtors')}</p>

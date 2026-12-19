@@ -265,3 +265,21 @@ html[data-theme="ember"] thead tr {
   box-shadow: inset 0 -1px 0 rgba(255, 220, 190, .16);
 }
 html[data-theme="ember"] thead th { color: #e9dccf; font-weight: 600; }
+
+/* Trial: frosted white glass on table cards (Borçlu Listesi). */
+html[data-theme="ember"] .glass-table {
+  background: linear-gradient(165deg, rgba(255,255,255,.12), rgba(255,255,255,.06) 45%, rgba(255,255,255,.04)), rgba(34,32,31,.55) !important;
+  backdrop-filter: blur(30px) saturate(55%); -webkit-backdrop-filter: blur(30px) saturate(55%);
+  border: 1px solid rgba(255,255,255,.14) !important; border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 16px 40px -16px rgba(0,0,0,.55);
+}
+html[data-theme="ember"] .glass-table thead tr { background: rgba(255,255,255,.06) !important; box-shadow: inset 0 -1px 0 rgba(255,255,255,.1) !important; }
+html[data-theme="ember"] .glass-table tbody tr { border-color: rgba(255,255,255,.07); }
+html[data-theme="ember"] .glass-table tbody tr:hover { background: rgba(255,255,255,.05); }
+/* Same frosted glass on the side menu and top bar. */
+html[data-theme="ember"] :is(.app-side, .app-header) {
+  background: linear-gradient(165deg, rgba(255,255,255,.12), rgba(255,255,255,.06) 45%, rgba(255,255,255,.04)), rgba(34,32,31,.55) !important;
+  backdrop-filter: blur(30px) saturate(55%); -webkit-backdrop-filter: blur(30px) saturate(55%);
+  border: 1px solid rgba(255,255,255,.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 16px 40px -16px rgba(0,0,0,.55);
+}
