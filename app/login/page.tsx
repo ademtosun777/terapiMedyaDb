@@ -35,7 +35,7 @@ export default function LoginPage() {
         <div className="absolute top-4 right-4 flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
           {(['tr', 'en'] as const).map(l => (
             <button key={l} type="button" onClick={() => setLang(l)} className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
-              style={{ background: lang === l ? 'var(--brand)' : 'transparent', color: lang === l ? '#fff' : 'var(--muted)' }}>
+              style={{ background: lang === l ? 'var(--brand)' : 'transparent', color: lang === l ? 'var(--on-brand)' : 'var(--muted)' }}>
               {l.toUpperCase()}
             </button>
           ))}

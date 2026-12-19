@@ -141,7 +141,7 @@ function OrdersList() {
         <div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
           {([['orders', 'Siparişler', 'Orders'], ['planned', 'Planlanan', 'Planned']] as const).map(([k, tr, en]) => (
             <button key={k} onClick={() => setTab(k)} className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={tab === k ? { background: 'var(--brand)', color: '#fff' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>{tx(tr, en)}</button>
+              style={tab === k ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>{tx(tr, en)}</button>
           ))}
         </div>
         {finance && tab === 'orders' && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}

@@ -136,7 +136,7 @@ export default function CustomersPage() {
         <div className="flex flex-wrap gap-1">
           {FILTERS.map(([k, tr, en]) => (
             <button key={k} onClick={() => changeFilter(() => setFilter(k))} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={filter === k ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
+              style={filter === k ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
               {tx(tr, en)}
             </button>
           ))}

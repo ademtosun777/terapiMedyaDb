@@ -119,15 +119,15 @@ input[type="search"]::-webkit-search-cancel-button:hover { background-color: #E8
 
 /* ───────── Ember theme (Koyu-modern) ─────────
    Classic stays as is: --tm and --im are 100%, so color-mix() gives the original colours. */
-:root { --tm: 100%; --im: 100%; --on-brand: #fff; --c-red: #EF4444; --c-green: #16A34A; --c-orange: #C2410C; --c-gray: #8A8A8A; --c-text2: #4A4A4A; }
+:root { --tm: 100%; --im: 100%; --solid-mix: 100%; --on-brand: #fff; --c-red: #EF4444; --c-green: #16A34A; --c-orange: #C2410C; --c-gray: #8A8A8A; --c-text2: #4A4A4A; }
 
 html[data-theme="ember"] {
   color-scheme: dark;
-  --tm: 12%; --im: 38%;
+  --tm: 12%; --im: 38%; --solid-mix: 62%;
   --brand: #ec9058; --brand-soft: rgba(236,144,88,.14); --on-brand: #2a160a;
   --ink: #f2ebe5; --muted: #a99c92; --line: rgba(255,235,215,.10); --row: rgba(255,235,215,.06); --bg: transparent;
   --c-red: #eeaaaa; --c-green: #a8dcb5; --c-orange: #f3bf98; --c-gray: #a99c92; --c-text2: #d9cfc7;
-  --glass: rgba(36,32,29,.42); --glass-strong: rgba(39,37,33,.96);
+  --glass: rgba(36,32,29,.42); --glass-strong: #2d2a26;
   --color-white: rgba(36,32,29,.42);
   --color-gray-50: rgba(255,240,225,.04); --color-gray-100: rgba(255,240,225,.07); --color-gray-200: rgba(255,240,225,.12); --color-gray-300: rgba(255,240,225,.20); --color-gray-400: #8f857d; --color-gray-500: #a39890; --color-gray-600: #bdb2a9; --color-gray-700: #d6ccc4; --color-gray-800: #e8e0d9; --color-gray-900: #f5efe9;
   --color-red-50: rgba(248,113,113,.10); --color-red-100: rgba(248,113,113,.16); --color-red-200: rgba(248,113,113,.24); --color-red-300: rgba(248,113,113,.40);
@@ -178,7 +178,9 @@ html[data-theme="ember"] .app-shell::before {
 html[data-theme="ember"] :is(.bg-white, [class*="bg-white/"]) {
   background-color: var(--glass); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
-html[data-theme="ember"] .text-white { color: #fff; }
+/* Never white text on orange or pastel fills: dark ink instead. */
+html[data-theme="ember"] .text-white { color: var(--on-brand); }
+html[data-theme="ember"] :is(.bg-brand, [style*="background: var(--brand)"], [style*="background:var(--brand)"]) { color: var(--on-brand) !important; }
 /* Pop-ups (menus, dropdowns, modals) stay readable: nearly solid, still blurred. */
 html[data-theme="ember"] :is(.fixed, .absolute):is(.bg-white),
 html[data-theme="ember"] :is(.fixed, .absolute) :is(.bg-white) { background-color: var(--glass-strong); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
@@ -198,60 +200,55 @@ html[data-theme="ember"] .logo-img { filter: brightness(0) invert(.92) sepia(.25
 /* Fixed-colour (arbitrary) classes become soft pastels. */
 /* In the first layer: an !important there beats Tailwind's !bg-[…] utilities. */
 @layer ember {
-html[data-theme="ember"] [class*="text-[#ad575e]"] { color: color-mix(in srgb, #ad575e 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#854823]"] { color: color-mix(in srgb, #854823 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fdf1ec]"] { background-color: color-mix(in srgb, #fdf1ec 24%, transparent) !important; }
-html[data-theme="ember"] [class*="border-[#5b45a8]"] { border-color: color-mix(in srgb, #5b45a8 25%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#f6f3fc]"] { background-color: color-mix(in srgb, #f6f3fc 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#2f80d8]"] { color: color-mix(in srgb, #2f80d8 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#5b45a8]"] { color: color-mix(in srgb, #5b45a8 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#ffcebd]"] { background-color: color-mix(in srgb, #ffcebd 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#C2410C]"] { color: color-mix(in srgb, #C2410C 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#783d24]"] { color: color-mix(in srgb, #783d24 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fce9e3]"] { background-color: color-mix(in srgb, #fce9e3 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#893e2d]"] { color: color-mix(in srgb, #893e2d 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#e3f2e8]"] { background-color: color-mix(in srgb, #e3f2e8 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#285a41]"] { color: color-mix(in srgb, #285a41 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#23665d]"] { color: color-mix(in srgb, #23665d 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fcf7f3]"] { background-color: color-mix(in srgb, #fcf7f3 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#547c68]"] { color: color-mix(in srgb, #547c68 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#f5d5c0]"] { background-color: color-mix(in srgb, #f5d5c0 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#6d3a06]"] { color: color-mix(in srgb, #6d3a06 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fbece2]"] { background-color: color-mix(in srgb, #fbece2 24%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#fdefe5]"] { background-color: color-mix(in srgb, #fdefe5 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#87390b]"] { color: color-mix(in srgb, #87390b 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#ffe1cd]"] { background-color: color-mix(in srgb, #ffe1cd 24%, transparent) !important; }
-html[data-theme="ember"] [class*="border-[#efd4be]"] { border-color: color-mix(in srgb, #efd4be 25%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#f9dfcb]"] { background-color: color-mix(in srgb, #f9dfcb 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#73431f]"] { color: color-mix(in srgb, #73431f 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fff4e9]"] { background-color: color-mix(in srgb, #fff4e9 24%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#c6efd6]"] { background-color: color-mix(in srgb, #c6efd6 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#14633a]"] { color: color-mix(in srgb, #14633a 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#fbd5d5]"] { background-color: color-mix(in srgb, #fbd5d5 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#8f1d1d]"] { color: color-mix(in srgb, #8f1d1d 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#f7df7a]"] { background-color: color-mix(in srgb, #f7df7a 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#5a4300]"] { color: color-mix(in srgb, #5a4300 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#b56a19]"] { color: color-mix(in srgb, #b56a19 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#644982]"] { color: color-mix(in srgb, #644982 40%, #fff) !important; }
-html[data-theme="ember"] [class*="text-[#3e597e]"] { color: color-mix(in srgb, #3e597e 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#efda91]"] { background-color: color-mix(in srgb, #efda91 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#483716]"] { color: color-mix(in srgb, #483716 40%, #fff) !important; }
-html[data-theme="ember"] [class*="border-[#e9bba0]"] { border-color: color-mix(in srgb, #e9bba0 25%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#fff1e7]"] { background-color: color-mix(in srgb, #fff1e7 24%, transparent) !important; }
-html[data-theme="ember"] [class*="border-[#f0d9ca]"] { border-color: color-mix(in srgb, #f0d9ca 25%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#fff8f3]"] { background-color: color-mix(in srgb, #fff8f3 24%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#896313]"] { background-color: color-mix(in srgb, #896313 55%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#d2e1d8]"] { background-color: color-mix(in srgb, #d2e1d8 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#085b17]"] { color: color-mix(in srgb, #085b17 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#d3a3d9]"] { background-color: color-mix(in srgb, #d3a3d9 24%, transparent) !important; }
-html[data-theme="ember"] [class*="text-[#32208d]"] { color: color-mix(in srgb, #32208d 40%, #fff) !important; }
-html[data-theme="ember"] [class*="bg-[#ffb870]"] { background-color: color-mix(in srgb, #ffb870 24%, transparent) !important; }
-html[data-theme="ember"] [class*="bg-[#f3eef9]"] { background-color: color-mix(in srgb, #f3eef9 24%, transparent) !important; }
-html[data-theme="ember"] [class*="hover:bg-[#fae2d4]"]:hover { background-color: color-mix(in srgb, #fae2d4 24%, transparent) !important; }
-html[data-theme="ember"] [class*="hover:text-[#8f5012]"]:hover { color: color-mix(in srgb, #8f5012 40%, #fff) !important; }
-html[data-theme="ember"] [class*="hover:bg-[#f3eef9]"]:hover { background-color: color-mix(in srgb, #f3eef9 24%, transparent) !important; }
-html[data-theme="ember"] [class*="hover:bg-[#fff3df]"]:hover { background-color: color-mix(in srgb, #fff3df 24%, transparent) !important; }
-html[data-theme="ember"] [class*="hover:text-[#b56a19]"]:hover { color: color-mix(in srgb, #b56a19 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#ad575e]"] { color: hsl(355 35% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#854823]"] { color: hsl(23 58% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#fdf1ec]"] { background-color: hsl(18 81% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="border-[#5b45a8]"] { border-color: hsl(253 42% 65% / .35) !important; }
+html[data-theme="ember"] [class*="bg-[#f6f3fc]"] { background-color: hsl(260 60% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#2f80d8]"] { color: hsl(211 68% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#5b45a8]"] { color: hsl(253 42% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#ffcebd]"] { background-color: hsl(15 100% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#C2410C]"] { color: hsl(17 70% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#783d24]"] { color: hsl(18 54% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#fce9e3]"] { background-color: hsl(14 81% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#893e2d]"] { color: hsl(11 51% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#e3f2e8]"] { background-color: hsl(140 40% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#285a41]"] { color: hsl(150 38% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#23665d]"] { color: hsl(172 49% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#fcf7f3]"] { background-color: hsl(27 60% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#547c68]"] { color: hsl(150 35% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#6d3a06]"] { color: hsl(30 70% 80%) !important; }
+html[data-theme="ember"] [class*="border-[#efd4be]"] { border-color: hsl(27 60% 65% / .35) !important; }
+html[data-theme="ember"] [class*="bg-[#f9dfcb]"] { background-color: hsl(26 79% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#73431f]"] { color: hsl(26 58% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#fff4e9]"] { background-color: hsl(30 100% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="bg-[#c6efd6]"] { background-color: hsl(143 56% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#14633a]"] { color: hsl(149 66% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#fbd5d5]"] { background-color: hsl(0 83% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#8f1d1d]"] { color: hsl(0 66% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#f7df7a]"] { background-color: hsl(48 89% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#5a4300]"] { color: hsl(45 70% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#b56a19]"] { color: hsl(31 70% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#644982]"] { color: hsl(268 35% 80%) !important; }
+html[data-theme="ember"] [class*="text-[#3e597e]"] { color: hsl(215 35% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#efda91]"] { background-color: hsl(47 75% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#483716]"] { color: hsl(40 53% 80%) !important; }
+html[data-theme="ember"] [class*="border-[#e9bba0]"] { border-color: hsl(22 62% 65% / .35) !important; }
+html[data-theme="ember"] [class*="bg-[#fff1e7]"] { background-color: hsl(25 100% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="border-[#f0d9ca]"] { border-color: hsl(24 56% 65% / .35) !important; }
+html[data-theme="ember"] [class*="bg-[#fff8f3]"] { background-color: hsl(25 100% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="bg-[#896313]"] { background-color: hsl(41 76% 70%) !important; }
+html[data-theme="ember"] [class*="bg-[#d2e1d8]"] { background-color: hsl(144 40% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#085b17]"] { color: hsl(131 70% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#d3a3d9]"] { background-color: hsl(293 42% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="text-[#32208d]"] { color: hsl(250 63% 80%) !important; }
+html[data-theme="ember"] [class*="bg-[#ffb870]"] { background-color: hsl(30 100% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="bg-[#f3eef9]"] { background-color: hsl(267 48% 62% / 0.18) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#fae2d4]"]:hover { background-color: hsl(22 79% 62% / 0.26) !important; }
+html[data-theme="ember"] [class*="hover:text-[#8f5012]"]:hover { color: hsl(30 70% 80%) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#f3eef9]"]:hover { background-color: hsl(267 48% 62% / 0.26) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#fff3df]"]:hover { background-color: hsl(37 100% 62% / 0.26) !important; }
+html[data-theme="ember"] [class*="hover:text-[#b56a19]"]:hover { color: hsl(31 70% 80%) !important; }
 }
 
 /* Customer card: total debt box in Terapi orange, pastel but eye-catching. */

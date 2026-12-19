@@ -53,7 +53,7 @@ export default function ProfilePage() {
         <div className="p-4 flex gap-2">
           {(['tr', 'en'] as const).map(l => (
             <button key={l} onClick={() => setLang(l)} className="px-4 py-2 rounded-xl text-sm font-semibold"
-              style={lang === l ? { background: 'var(--brand)', color: '#fff' } : { border: '1px solid #ede9e3', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
+              style={lang === l ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { border: '1px solid #ede9e3', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
               {l === 'tr' ? 'Türkçe' : 'English'}
             </button>
           ))}

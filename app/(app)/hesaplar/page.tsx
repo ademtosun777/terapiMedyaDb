@@ -178,7 +178,7 @@ export default function AccountsPage() {
             action={<div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
               {([['moves', tx('Hareketler', 'Movements'), ListOrdered], ['count', tx('Kasa sayımı', 'Cash count'), Coins], ['info', tx('Hesap bilgileri', 'Details'), Info]] as const).filter(([key]) => key !== 'count' || acc.kind === 'cash').map(([k, label, I]) => (
                 <button key={k} onClick={() => setTab(k)} className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-                  style={tab === k ? { background: 'var(--brand)', color: '#fff' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}><I size={13} /> {label}</button>
+                  style={tab === k ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}><I size={13} /> {label}</button>
               ))}
             </div>}>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
@@ -276,7 +276,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
         <div className="flex gap-1">
           {acc.lines.map(l => (
             <button key={l.currency} onClick={() => { if (l.currency !== currency) { setRows(null); setCurrency(l.currency) } }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={currency === l.currency ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{l.currency}</button>
+              style={currency === l.currency ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{l.currency}</button>
           ))}
         </div>
         <DateRangeFilter value={range} onChange={r => { setRows(null); setRange(r) }} />
@@ -422,7 +422,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
         <div className="flex flex-wrap items-center gap-2">
           {[...new Set([...currencies, 'TRY', 'USD', 'EUR', 'GBP', 'AED'])].map(c => (
             <button key={c} onClick={() => { setCurrency(c); setPieces({}) }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={currency === c ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{c}</button>
+              style={currency === c ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{c}</button>
           ))}
           <button onClick={fromLast} className="ml-auto text-xs text-brand hover:underline">{tx('Son sayımdan doldur', 'Fill from last count')}</button>
         </div>
@@ -737,7 +737,7 @@ function MoveForm({ accounts, tx, onClose, onSaved }: { accounts: Account[]; tx:
       <div className="flex gap-1 p-1 rounded-xl bg-bg w-fit">
         {([['in', tx('Giriş', 'In')], ['out', tx('Çıkış', 'Out')]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setDir(k)} className="px-4 py-1.5 rounded-lg text-sm font-semibold"
-            style={dir === k ? { background: k === 'in' ? 'var(--c-green)' : 'var(--c-red)', color: '#fff' } : {}}>{l}</button>
+            style={dir === k ? { background: k === 'in' ? 'var(--c-green)' : 'var(--c-red)', color: 'var(--on-brand)' } : {}}>{l}</button>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3">

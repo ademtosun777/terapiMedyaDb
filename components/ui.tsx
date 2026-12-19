@@ -172,7 +172,7 @@ export function Badge({ tone = 'gray', solid, children }: { tone?: keyof typeof 
   const c = PILL[tone]
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
-      style={solid ? { background: c, color: '#fff' } : { background: `${c}1f`, color: c }}>
+      style={solid ? { background: `color-mix(in srgb, ${c} var(--solid-mix), #fff)`, color: 'var(--on-brand)' } : { background: `color-mix(in srgb, ${c} 12%, transparent)`, color: `color-mix(in srgb, ${c} var(--solid-mix), #fff)` }}>
       {children}
     </span>
   )

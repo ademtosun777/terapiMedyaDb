@@ -43,7 +43,7 @@ export function DateRangeFilter({ value, onChange, allLabel }: {
       <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-white border border-line">
         {opts.map(([k, tr, en]) => (
           <button key={k} type="button" onClick={() => onChange({ ...value, kind: k })} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
-            style={value.kind === k ? { background: 'var(--brand)', color: '#fff' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>{tx(tr, en)}</button>
+            style={value.kind === k ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>{tx(tr, en)}</button>
         ))}
       </div>
       {value.kind === 'month' && <PeriodPicker value={value.month} onChange={m => onChange({ ...value, month: m })} />}
