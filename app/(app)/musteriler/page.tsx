@@ -128,7 +128,7 @@ export default function CustomersPage() {
         <Stat label={tx('Fatura bilgisi olan müşteri', 'Customers with billing details')} value={visible.filter(row => row.hasBillingDetails).length} />
       </div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3 border border-line">
+      <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" autoComplete="off" value={q} onChange={e => changeFilter(() => setQ(e.target.value))} placeholder={tx('Müşteri, kişi, unvan veya şehir ara', 'Search customer, person, legal name or city')} className={`${field} w-full pl-9`} />

@@ -131,7 +131,7 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
   }
 
   return <>
-    <div className="mb-3 flex flex-wrap gap-2">
+    <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-1">
         {matrix && <button type="button" disabled={Number(year) <= 2022} aria-label={tx('Önceki yıl', 'Previous year')}
           className="grid size-8 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] disabled:opacity-40"

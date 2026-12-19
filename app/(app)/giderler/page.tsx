@@ -114,7 +114,7 @@ export default function ExpensesPage() {
         primary={{ label: tx('Toplam gider (TL)', 'Total expenses (TRY)'), value: money(totalTry, 'TRY', false), hint: tx(`${rows.length} kayıt`, `${rows.length} records`) }}
         items={byType.slice(0, 4).map(([label, value]) => ({ label, value: money(value, 'TRY', false) }))} />
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2 border border-line">
+      <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Not, kalem veya kişi ara', 'Search note, item or person')} className={`${field} w-full pl-9`} />

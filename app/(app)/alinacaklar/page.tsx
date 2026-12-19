@@ -43,7 +43,7 @@ function Receivables() {
     <PageHeader title={tx('Borçlu Listesi', 'Debtors')}
       subtitle={tx('Ödeme planı olan müşterilerde plandaki ayrıma, diğerlerinde siparişin fatura türüne göre hesaplanır.', 'Split by the collection plan where a customer has one, otherwise by each order’s invoice type.')} />
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
-    <Card className="glass-soft mb-3 flex flex-wrap items-center gap-2 p-3">
+    <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <div className="relative min-w-56 flex-1">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input type="search" autoComplete="off" className={`${field} w-full pl-9`} value={query} onChange={event => setQuery(event.target.value)}

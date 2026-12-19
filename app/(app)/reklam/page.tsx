@@ -297,7 +297,7 @@ function StaffAdSpendPanel() {
       {noTeamMember && <div className="mb-4"><Notice tone="red">{tx('Hesabınız bir ekip üyesine bağlı değil. Admin Kullanıcılar ekranından bağlamalı.', 'Your account is not linked to a team member. An admin must link it on the Users screen.')}</Notice></div>}
       {error && <div className="mb-4"><Notice tone="red">{error}</Notice></div>}
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="bg-white rounded-2xl border border-line p-3 mb-3 flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2.5 py-1 text-xs tabular text-ink ${entered === subs.length && subs.length > 0 ? 'bg-green-100' : 'bg-amber-100'}`}>
           {entered} / {subs.length} {tx('girildi', 'entered')}
         </span>
