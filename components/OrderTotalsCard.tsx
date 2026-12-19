@@ -11,9 +11,9 @@ import { createClient } from '@/lib/supabase/client'
 type Totals = { currency: string; total: number; subtotal: number; remaining: number | null; cost: number }
 
 /** All orders converted to one currency at the latest rate, with its own currency picker. */
-export function OrderTotalsCard({ from, to, entity, rates, finance }: {
+export function OrderTotalsCard({ from, to, entity, rates, finance, className = '' }: {
   from: string | null; to: string | null; entity: string
-  rates: { currency: string; rate_try: number | string }[] | null | undefined; finance: boolean
+  rates: { currency: string; rate_try: number | string }[] | null | undefined; finance: boolean; className?: string
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx } = useLang()
@@ -40,7 +40,7 @@ export function OrderTotalsCard({ from, to, entity, rates, finance }: {
   const profit = subtotal - cost
   const codes = ['TRY', ...(rates ?? []).map(rate => rate.currency).filter(code => code !== 'TRY')]
 
-  return <Card className="mb-5 p-4">
+  return <Card className={`p-4 ${className}`}>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <ClipboardList size={16} className="text-brand" aria-hidden="true" />
       <p className="text-sm font-semibold">{tx('Siparişler · toplam (güncel kur)', 'Orders · total (latest rate)')}</p>
@@ -48,7 +48,7 @@ export function OrderTotalsCard({ from, to, entity, rates, finance }: {
         {codes.map(code => <option key={code}>{code}</option>)}
       </FilterSelect>
     </div>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
       {([
         [tx('Toplam (KDV dahil)', 'Total (incl. VAT)'), sum(row => Number(row.total)), 'text-ink'],
         [tx('KDV hariç', 'Excl. VAT'), subtotal, 'text-ink'],
@@ -59,7 +59,7 @@ export function OrderTotalsCard({ from, to, entity, rates, finance }: {
         ] : []),
       ] as [string, number, string][]).map(([label, value, tone]) => <div key={label}>
         <p className="text-xs text-gray-600">{label}</p>
-        <p className={`mt-0.5 text-lg font-bold tabular ${tone}`}>{show(value)}</p>
+        <p className={`mt-0.5 text-base font-bold tabular ${tone}`}>{show(value)}</p>
       </div>)}
     </div>
   </Card>

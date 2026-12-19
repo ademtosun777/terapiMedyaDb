@@ -141,7 +141,7 @@ export default function Dashboard() {
       </FilterSelect>
     </PageHeader>
     {error && <Notice tone="red">{error}</Notice>}
-    <div className={`mb-4 grid gap-3 md:grid-cols-2 ${showBalance ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>
+    <div className="mb-4 grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-4">
       {showBalance && <AccountBalanceTotal compact showDetails={false} currency={reportCurrency} exchange={exchange}
         onCurrency={setReportCurrency} />}
       <RatesCard compact currencyControl={me?.role === 'muhasebe' && (
@@ -150,7 +150,7 @@ export default function Dashboard() {
           {currencies.map(code => <option key={code}>{code}</option>)}
         </select>
       )} />
-      <Card className={`grid min-w-0 grid-cols-3 gap-px overflow-hidden !bg-line ${showBalance ? 'md:col-span-2 lg:col-span-1' : ''}`}>
+      <Card className="grid min-w-0 grid-cols-2 gap-px overflow-hidden !bg-line">
         {([
           [tx('Aktif Terapi Team', 'Active Terapi Team'), data?.active_team],
           [tx('Toplam müşteri', 'Total customers'), data?.customer_count],
@@ -165,6 +165,7 @@ export default function Dashboard() {
           </div>
         ))}
       </Card>
+      <OrderTotalsCard className="h-full" from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
     </div>
     {!data && !error && <Empty>{tx('Genel bakış yükleniyor…', 'Loading dashboard…')}</Empty>}
     {data && <>
@@ -177,7 +178,7 @@ export default function Dashboard() {
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
       </div>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
+        <Stat label={tx('Toplam alacak', 'Total receivables')} value={format(value('receivable'))} tint="var(--brand)" textColor="#2a160a" hint={nativeHint('receivable')} />
         <Link href="/alinacaklar?tur=elden" className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
           <p className="flex items-center justify-between text-xs font-semibold text-muted">{tx('Borçlular - Elden', 'Debtors - Cash')}<ArrowRight size={14} className="text-muted group-hover:text-brand" /></p>
           <p className="mt-1 text-2xl font-bold tabular text-red-700">{receivables && divisor ? format(receivableTotal('elden')) : '—'}</p>
@@ -190,7 +191,6 @@ export default function Dashboard() {
         </Link>
         <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
       </div>
-      <OrderTotalsCard from={from} to={to} entity={entity} rates={exchange.rates} finance={me?.role === 'admin' || me?.role === 'user' || me?.role === 'muhasebe'} />
       {divisor && <>
         <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><ChartPie size={15} className="text-brand" />{tx('Finansal dağılım', 'Financial breakdown')}</h2>
         <div className="mb-5 grid gap-3 lg:grid-cols-3">
