@@ -53,7 +53,7 @@ export function RatesCard({ compact = false, currencyControl }: { compact?: bool
 
   return (
     <Card title={compact ? tx('TCMB kurları', 'TCMB rates') : tx('TCMB kurları (döviz alış)', 'TCMB rates (forex buying)')}
-      icon={<TrendingUp size={16} color="#E8673A" />} tint="#e9fdfd" className={compact ? 'h-full min-w-0' : undefined}
+      icon={<TrendingUp size={16} color="var(--brand)" />} tint="color-mix(in srgb, #e9fdfd var(--tm), transparent)" className={compact ? 'h-full min-w-0' : undefined}
       action={<div className="flex flex-wrap items-center gap-2">
         {currencyControl}
         {canFinance(me?.role) && (
@@ -69,7 +69,7 @@ export function RatesCard({ compact = false, currencyControl }: { compact?: bool
             <div key={c} className={compact ? 'flex flex-wrap items-baseline justify-between gap-x-2 rounded-lg bg-bg px-2 py-1.5' : 'px-4 py-3'}>
               <p className="text-xs font-semibold text-muted">{c}</p>
               <p className={compact ? 'text-sm tabular' : 'text-lg font-bold tabular'}>{now ? Number(now.rate_try).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { minimumFractionDigits: 4 }) : '—'}</p>
-              {!compact && diff !== 0 && <p className="text-[11px] tabular" style={{ color: diff > 0 ? '#16A34A' : '#EF4444' }}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff).toLocaleString('tr-TR', { minimumFractionDigits: 4 })}</p>}
+              {!compact && diff !== 0 && <p className="text-[11px] tabular" style={{ color: diff > 0 ? 'var(--c-green)' : 'var(--c-red)' }}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff).toLocaleString('tr-TR', { minimumFractionDigits: 4 })}</p>}
             </div>
           )
         })}

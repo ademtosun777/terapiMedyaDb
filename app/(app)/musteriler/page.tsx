@@ -108,7 +108,7 @@ export default function CustomersPage() {
       {editing && <CustomerForm company={editing} onClose={() => setEditing(null)}
         onSaved={(_, text) => { setEditing(null); setMessage(text); setReload(x => x + 1) }} />}
       {deleting && (
-        <Modal title={tx('Müşteriyi sil', 'Delete customer')} onClose={() => setDeleting(null)} tint="#FEF2F2"
+        <Modal title={tx('Müşteriyi sil', 'Delete customer')} onClose={() => setDeleting(null)} tint="color-mix(in srgb, #FEF2F2 var(--tm), transparent)"
           footer={<div className="ml-auto flex gap-2">
             <Button variant="ghost" onClick={() => setDeleting(null)}>{tx('Vazgeç', 'Cancel')}</Button>
             <Button variant="danger" onClick={() => remove(deleting)}>{tx('Evet, sil', 'Yes, delete')}</Button>
@@ -136,7 +136,7 @@ export default function CustomersPage() {
         <div className="flex flex-wrap gap-1">
           {FILTERS.map(([k, tr, en]) => (
             <button key={k} onClick={() => changeFilter(() => setFilter(k))} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={filter === k ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB', color: '#4A4A4A' }}>
+              style={filter === k ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
               {tx(tr, en)}
             </button>
           ))}
@@ -177,12 +177,12 @@ export default function CustomersPage() {
                       <td className="px-3 py-2.5 text-center">{r.active_subscriptions > 0 ? <Badge tone="blue">{r.active_subscriptions}</Badge> : <span className="text-muted">—</span>}</td>
                       <td className="px-3 py-2.5 text-center text-xs tabular whitespace-nowrap" title={r.last_payment ? tx(`Son tahsilat ${fmtDate(r.last_payment, lang)}`, `Last payment ${fmtDate(r.last_payment, lang)}`) : undefined}>{r.order_count} / {r.payment_count}</td>
                       <td className="px-3 py-2.5 text-xs whitespace-nowrap">{fmtDate(r.last_order, lang)}</td>
-                      <td className="px-3 py-2.5 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.open_try) > 0 ? '#C2410C' : '#9CA3AF' }}>
+                      <td className="px-3 py-2.5 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.open_try) > 0 ? 'var(--c-orange)' : 'var(--muted)' }}>
                         {curs.length > 1 || (curs.length === 1 && curs[0][0] !== 'TRY')
                           ? curs.map(([c, v]) => <div key={c}>{money(v, c)}</div>)
                           : Number(r.open_try) > 0 ? money(r.open_try) : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular whitespace-nowrap" style={{ color: Number(r.overdue_try) > 0 ? '#EF4444' : '#9CA3AF' }}>
+                      <td className="px-3 py-2.5 text-right tabular whitespace-nowrap" style={{ color: Number(r.overdue_try) > 0 ? 'var(--c-red)' : 'var(--muted)' }}>
                         {Number(r.overdue_try) > 0 ? money(r.overdue_try) : '—'}
                       </td>
                       <td className="px-2 py-2.5 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
@@ -193,7 +193,7 @@ export default function CustomersPage() {
                               <File size={19} fill="currentColor" aria-hidden="true" />
                               <Check size={9} strokeWidth={3} aria-hidden="true" className="absolute top-[10px] text-white" />
                             </span>
-                            : <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi eksik', 'Billing details missing')}><FileMinus2 size={15} color="#9CA3AF" /></span>}
+                            : <span className="inline-flex items-center justify-center p-1.5" title={tx('Fatura bilgisi eksik', 'Billing details missing')}><FileMinus2 size={15} color="color-mix(in srgb, #9CA3AF var(--im), #fff)" /></span>}
                           {finance && (
                             <button onClick={() => openEdit(r.id)} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}
                               className="p-1.5 rounded-lg text-muted hover:text-brand hover:bg-white"><Pencil size={15} /></button>

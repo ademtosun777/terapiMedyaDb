@@ -212,5 +212,5 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
       </div>
   </>
 
-  return embedded ? content : <Card title={tx('Tahsilat ekle', 'Add payment')} icon={<Wallet size={16} color="#16A34A" />} tint={TINT.payments}>{content}</Card>
+  return embedded ? content : <Card title={tx('Tahsilat ekle', 'Add payment')} icon={<Wallet size={16} color="color-mix(in srgb, #16A34A var(--im), #fff)" />} tint={TINT.payments}>{content}</Card>
 }

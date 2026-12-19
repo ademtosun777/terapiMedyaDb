@@ -173,12 +173,12 @@ export default function AccountsPage() {
           </ul>
         </Card>
         {acc && (
-          <Card className="min-w-0" tint={TINT.accounts} icon={(() => { const I = ICON[acc.kind]; return <I size={16} color="#E8673A" /> })()}
+          <Card className="min-w-0" tint={TINT.accounts} icon={(() => { const I = ICON[acc.kind]; return <I size={16} color="var(--brand)" /> })()}
             title={<span>{acc.name} <span className="font-normal text-muted">· {acc.entity}</span></span>}
             action={<div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
               {([['moves', tx('Hareketler', 'Movements'), ListOrdered], ['count', tx('Kasa sayımı', 'Cash count'), Coins], ['info', tx('Hesap bilgileri', 'Details'), Info]] as const).filter(([key]) => key !== 'count' || acc.kind === 'cash').map(([k, label, I]) => (
                 <button key={k} onClick={() => setTab(k)} className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
-                  style={tab === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}><I size={13} /> {label}</button>
+                  style={tab === k ? { background: 'var(--brand)', color: '#fff' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}><I size={13} /> {label}</button>
               ))}
             </div>}>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
@@ -226,7 +226,7 @@ export default function AccountsPage() {
       {form === 'transfer' && <TransferForm source={transferSource} accounts={accounts.filter(a => a.active)} tx={tx} onClose={() => setForm(null)} onSaved={done} />}
       {form === 'move' && <MoveForm accounts={accounts.filter(a => a.active)} tx={tx} onClose={() => setForm(null)} onSaved={done} />}
       {form === 'new' && (
-        <Modal title={tx('Yeni hesap', 'New account')} icon={<Plus size={16} color="#E8673A" />} tint={TINT.accounts} onClose={() => setForm(null)} wide>
+        <Modal title={tx('Yeni hesap', 'New account')} icon={<Plus size={16} color="var(--brand)" />} tint={TINT.accounts} onClose={() => setForm(null)} wide>
           <AccountForm acc={null} canEdit tx={tx} onSaved={done} />
         </Modal>
       )}
@@ -276,7 +276,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
         <div className="flex gap-1">
           {acc.lines.map(l => (
             <button key={l.currency} onClick={() => { if (l.currency !== currency) { setRows(null); setCurrency(l.currency) } }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={currency === l.currency ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB' }}>{l.currency}</button>
+              style={currency === l.currency ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{l.currency}</button>
           ))}
         </div>
         <DateRangeFilter value={range} onChange={r => { setRows(null); setRange(r) }} />
@@ -294,7 +294,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
       {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Bu aralıkta hareket yok.', 'No movements in this range.')}</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
-            <THead tint="#faf7f2">
+            <THead tint="color-mix(in srgb, #faf7f2 var(--tm), transparent)">
               <SortTh k="date" sort={movementSort} onSort={movementToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="kind" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Hareket', 'Movement')}</SortTh><SortTh k="desc" sort={movementSort} onSort={movementToggle} firstDir="asc">{tx('Açıklama', 'Description')}</SortTh>
               <SortTh k="incoming" sort={movementSort} onSort={movementToggle} align="right">{tx('Giren', 'In')}</SortTh><SortTh k="outgoing" sort={movementSort} onSort={movementToggle} align="right">{tx('Çıkan', 'Out')}</SortTh><SortTh k="balance" sort={movementSort} onSort={movementToggle} align="right">{tx('Bakiye', 'Balance')}</SortTh>
               {onReassign && <th scope="col" className="px-2"><span className="sr-only">{tx('İşlemler', 'Actions')}</span></th>}
@@ -310,7 +310,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
                 <tr key={`${m.kind}-${m.ref_id}`} className="border-t border-hairline">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(m.day, lang)}</td>
                   <td className="px-3 py-2 whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                    {Number(m.amount_in) > 0 ? <ArrowDownLeft size={13} color="#16A34A" /> : <ArrowUpRight size={13} color="#EF4444" />}{label(m.kind)}</span></td>
+                    {Number(m.amount_in) > 0 ? <ArrowDownLeft size={13} color="color-mix(in srgb, #16A34A var(--im), #fff)" /> : <ArrowUpRight size={13} color="color-mix(in srgb, #EF4444 var(--im), #fff)" />}{label(m.kind)}</span></td>
                   <td className="px-3 py-2"><p>{m.description}</p>{m.notes && <p className="text-xs text-muted">{m.notes}</p>}</td>
                   <td className="px-3 py-2 text-right tabular text-green-600">{Number(m.amount_in) > 0 ? money(m.amount_in, currency) : ''}</td>
                   <td className="px-3 py-2 text-right tabular text-red-500">{Number(m.amount_out) > 0 ? money(m.amount_out, currency) : ''}</td>
@@ -422,12 +422,12 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
         <div className="flex flex-wrap items-center gap-2">
           {[...new Set([...currencies, 'TRY', 'USD', 'EUR', 'GBP', 'AED'])].map(c => (
             <button key={c} onClick={() => { setCurrency(c); setPieces({}) }} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={currency === c ? { background: '#E8673A', color: '#fff' } : { background: '#F7F6FB' }}>{c}</button>
+              style={currency === c ? { background: 'var(--brand)', color: '#fff' } : { background: 'color-mix(in srgb, #F7F6FB var(--tm), transparent)' }}>{c}</button>
           ))}
           <button onClick={fromLast} className="ml-auto text-xs text-brand hover:underline">{tx('Son sayımdan doldur', 'Fill from last count')}</button>
         </div>
         <table className="w-full text-sm">
-          <THead tint="#faf7f2"><SortTh k="denomination" sort={noteSort} onSort={noteToggle}>{tx('Banknot', 'Note')}</SortTh><SortTh k="pieces" sort={noteSort} onSort={noteToggle} align="right">{tx('Adet', 'Pieces')}</SortTh><SortTh k="total" sort={noteSort} onSort={noteToggle} align="right">{tx('Toplam', 'Total')}</SortTh></THead>
+          <THead tint="color-mix(in srgb, #faf7f2 var(--tm), transparent)"><SortTh k="denomination" sort={noteSort} onSort={noteToggle}>{tx('Banknot', 'Note')}</SortTh><SortTh k="pieces" sort={noteSort} onSort={noteToggle} align="right">{tx('Adet', 'Pieces')}</SortTh><SortTh k="total" sort={noteSort} onSort={noteToggle} align="right">{tx('Toplam', 'Total')}</SortTh></THead>
           <PagedRows columns={3} rows={sortRows(notesList, noteSort, (d, key) => ({
               denomination: d,
               pieces: Number(pieces[d]) || 0,
@@ -447,7 +447,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
           <p className="flex justify-between"><span>{tx('Sayılan', 'Counted')}</span><b className="tabular">{money(total, currency)}</b></p>
           <p className="flex justify-between"><span>{tx('Sistemdeki bakiye', 'System balance')}</span><b className="tabular">{money(system, currency)}</b></p>
           <p className="flex justify-between"><span>{tx('Fark', 'Difference')}</span>
-            <b className="tabular" style={{ color: Math.abs(diff) < 0.005 ? '#16A34A' : '#EF4444' }}>{diff > 0 ? '+' : ''}{money(diff, currency)}</b></p>
+            <b className="tabular" style={{ color: Math.abs(diff) < 0.005 ? 'var(--c-green)' : 'var(--c-red)' }}>{diff > 0 ? '+' : ''}{money(diff, currency)}</b></p>
         </div>
         {canSave && (
           <div className="flex flex-wrap gap-2 items-center">
@@ -471,7 +471,7 @@ function CountTab({ acc, canSave, tx, lang, onSaved }: { acc: Account; canSave: 
                     <span className="text-xs text-muted w-20">{fmtDate(h.counted_on, lang)}</span>
                     <Badge>{h.currency}</Badge>
                     <b className="tabular flex-1">{money(h.total, h.currency)}</b>
-                    <span className="text-xs tabular" style={{ color: Math.abs(d) < 0.005 ? '#16A34A' : '#EF4444' }}>{Math.abs(d) < 0.005 ? tx('tutuyor', 'matches') : `${d > 0 ? '+' : ''}${money(d, h.currency)}`}</span>
+                    <span className="text-xs tabular" style={{ color: Math.abs(d) < 0.005 ? 'var(--c-green)' : 'var(--c-red)' }}>{Math.abs(d) < 0.005 ? tx('tutuyor', 'matches') : `${d > 0 ? '+' : ''}${money(d, h.currency)}`}</span>
                   </button>
                   {open === h.id && (
                     <div className="mt-1 ml-24 text-xs text-muted space-y-0.5">
@@ -674,7 +674,7 @@ function TransferForm({ accounts, source, tx, onClose, onSaved }: {
   }
 
   return (
-    <Modal title={tx('Virman / döviz bozdurma', 'Transfer / exchange')} icon={<ArrowLeftRight size={16} color="#E8673A" />} tint={TINT.accounts} onClose={onClose}
+    <Modal title={tx('Virman / döviz bozdurma', 'Transfer / exchange')} icon={<ArrowLeftRight size={16} color="var(--brand)" />} tint={TINT.accounts} onClose={onClose}
       footer={<div className="ml-auto flex gap-2"><Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
         <Button onClick={save} disabled={saving}>{saving ? '…' : tx('Kaydet', 'Save')}</Button></div>}>
       <p className="text-xs text-muted">{tx('Hesaplar arası para aktarımı ya da aynı kasada döviz bozdurma. Gelir veya gider sayılmaz.', 'Money moved between accounts, or exchanged inside one safe. Not income or expense.')}</p>
@@ -729,7 +729,7 @@ function MoveForm({ accounts, tx, onClose, onSaved }: { accounts: Account[]; tx:
   }
 
   return (
-    <Modal title={tx('Kasa hareketi', 'Cash move')} icon={<PlusCircle size={16} color="#E8673A" />} tint={TINT.accounts} onClose={onClose}
+    <Modal title={tx('Kasa hareketi', 'Cash move')} icon={<PlusCircle size={16} color="var(--brand)" />} tint={TINT.accounts} onClose={onClose}
       footer={<div className="ml-auto flex gap-2"><Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
         <Button onClick={save} disabled={saving}>{saving ? '…' : tx('Kaydet', 'Save')}</Button></div>}>
       <p className="text-xs text-muted">{tx('Tahsilat, gider ya da virman olmayan para girişi/çıkışı: ortak para koydu/aldı, sayım düzeltmesi, eski borç iadesi vb. Gelir/gider raporlarına girmez.',
@@ -737,7 +737,7 @@ function MoveForm({ accounts, tx, onClose, onSaved }: { accounts: Account[]; tx:
       <div className="flex gap-1 p-1 rounded-xl bg-bg w-fit">
         {([['in', tx('Giriş', 'In')], ['out', tx('Çıkış', 'Out')]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setDir(k)} className="px-4 py-1.5 rounded-lg text-sm font-semibold"
-            style={dir === k ? { background: k === 'in' ? '#16A34A' : '#EF4444', color: '#fff' } : {}}>{l}</button>
+            style={dir === k ? { background: k === 'in' ? 'var(--c-green)' : 'var(--c-red)', color: '#fff' } : {}}>{l}</button>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3">

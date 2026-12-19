@@ -62,7 +62,7 @@ export function AccordionCard({ title, count, icon, action, tint, children }: {
 export function Stat({ label, value, hint, tone, tint, textColor }: {
   label: string; value: React.ReactNode; hint?: string; tone?: 'red' | 'green' | 'orange'; tint?: string; textColor?: string
 }) {
-  const color = tone === 'red' ? '#EF4444' : tone === 'green' ? '#16A34A' : tone === 'orange' ? '#E8673A' : undefined
+  const color = tone === 'red' ? 'var(--c-red)' : tone === 'green' ? 'var(--c-green)' : tone === 'orange' ? 'var(--brand)' : undefined
   return (
     <div className="bg-white rounded-2xl p-4 border border-line" style={{ background: tint }}>
       <p className="text-xs font-semibold text-muted" style={{ color: textColor }}>{label}</p>
@@ -168,9 +168,9 @@ export function Badge({ tone = 'gray', solid, children }: { tone?: keyof typeof 
 }
 
 export function Notice({ tone = 'amber', children }: { tone?: 'amber' | 'red' | 'green'; children: React.ReactNode }) {
-  const c = tone === 'red' ? { background: '#FEF2F2', color: '#EF4444', border: '1px solid #FECACA' }
-    : tone === 'green' ? { background: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0' }
-    : { background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A' }
+  const c = tone === 'red' ? { background: 'color-mix(in srgb, #FEF2F2 var(--tm), transparent)', color: 'var(--c-red)', border: '1px solid #FECACA' }
+    : tone === 'green' ? { background: 'color-mix(in srgb, #F0FDF4 var(--tm), transparent)', color: 'color-mix(in srgb, #166534 var(--im), #fff)', border: '1px solid #BBF7D0' }
+    : { background: 'color-mix(in srgb, #FFFBEB var(--tm), transparent)', color: 'color-mix(in srgb, #92400E var(--im), #fff)', border: '1px solid #FDE68A' }
   return <div className="px-4 py-3 rounded-xl text-sm" style={c}>{children}</div>
 }
 
@@ -188,7 +188,7 @@ export const th = 'px-3 py-2.5 text-left text-xs'
 export const field = 'px-3 py-2 rounded-xl text-sm outline-none bg-bg border border-line text-ink focus:border-brand'
 
 /** Popup window with a tinted title bar, Bondlio style. Clicking outside closes it. */
-export function Modal({ title, icon, tint = '#f7ede4', onClose, footer, wide, children }: {
+export function Modal({ title, icon, tint = 'color-mix(in srgb, #f7ede4 var(--tm), transparent)', onClose, footer, wide, children }: {
   title: React.ReactNode; icon?: React.ReactNode; tint?: string; onClose: () => void
   footer?: React.ReactNode; wide?: boolean; children: React.ReactNode
 }) {

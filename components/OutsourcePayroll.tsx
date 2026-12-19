@@ -124,7 +124,7 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
           }
         })
         return <Card key={vendor.id} title={<span className="text-[#783d24]">{vendor.name} - {monthLabel(period, lang)}</span>}
-          tint="#f3cbb4" className="min-w-0">
+          tint="color-mix(in srgb, #f3cbb4 var(--tm), transparent)" className="min-w-0">
           <div className="grid gap-2 p-3">
             {!vendor.team_member_id && <p className="text-xs text-[#783d24]">
               {tx('Bu dış kaynağın Terapi Team bağlantısı yok.', 'This vendor has no Terapi Team link.')}{' '}
@@ -159,7 +159,7 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
             {!costs.length && <Empty>{tx('Bu ay için iş kaydı yok.', 'No work recorded for this month.')}</Empty>}
             {!!costs.length && <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-xs">
-                <THead tint="#eef6f4"><th className={th}>{tx('İş / Proje', 'Work / Project')}</th><th className={th}>{tx('Tür', 'Type')}</th>
+                <THead tint="color-mix(in srgb, #eef6f4 var(--tm), transparent)"><th className={th}>{tx('İş / Proje', 'Work / Project')}</th><th className={th}>{tx('Tür', 'Type')}</th>
                   <th className={th}>{tx('Notlar', 'Notes')}</th>
                   <th className={`${th} text-right`}>{tx('Satış Tutarı', 'Sale amount')}</th>
                   <th className={`${th} text-right`}>{tx('Dış Kaynak Ödeme', 'Outsource Cost')}</th>

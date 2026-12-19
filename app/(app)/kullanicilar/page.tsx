@@ -208,7 +208,7 @@ function AddUser({ members, onClose, onSaved }: { members: Member[]; onClose: ()
 
   const label = 'text-xs font-semibold block'
   return (
-    <Modal title={tx('Kullanıcı ekle', 'Add user')} icon={<UserPlus size={16} color="#E8673A" />} tint={TINT.users} onClose={onClose}
+    <Modal title={tx('Kullanıcı ekle', 'Add user')} icon={<UserPlus size={16} color="var(--brand)" />} tint={TINT.users} onClose={onClose}
       footer={<div className="ml-auto flex gap-2">
         <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
         <Button onClick={save} disabled={saving}>{saving ? tx('Ekleniyor…', 'Adding…') : tx('Ekle', 'Add')}</Button>
@@ -256,7 +256,7 @@ function SetPassword({ profile, onClose, onSaved }: { profile: Profile; onClose:
     onSaved(tx(`${profile.full_name || profile.email} için yeni şifre kaydedildi. Kendisine iletin.`, `New password saved for ${profile.full_name || profile.email}. Send it to them.`))
   }
   return (
-    <Modal title={`${tx('Şifre belirle', 'Set password')} · ${profile.full_name || profile.email}`} icon={<KeyRound size={16} color="#E8673A" />}
+    <Modal title={`${tx('Şifre belirle', 'Set password')} · ${profile.full_name || profile.email}`} icon={<KeyRound size={16} color="var(--brand)" />}
       tint={TINT.users} onClose={onClose}
       footer={<div className="ml-auto flex gap-2">
         <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>

@@ -89,7 +89,7 @@ export default function PersonCard({ params }: { params: Promise<{ id: string }>
           </div>
         </Card>
 
-        <Card title={tx('Firmaları', 'Companies')} icon={<Building2 size={16} color="#E8673A" />} tint={TINT.customers} className="overflow-x-auto">
+        <Card title={tx('Firmaları', 'Companies')} icon={<Building2 size={16} color="var(--brand)" />} tint={TINT.customers} className="overflow-x-auto">
           {firms.length === 0 ? <p className="p-4 text-sm text-muted">{tx('Bağlı firma yok.', 'No linked company.')}</p> : (
             <table className="w-full text-sm">
               <THead tint={TINT.customers}>

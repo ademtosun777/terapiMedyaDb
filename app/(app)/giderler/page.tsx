@@ -170,7 +170,7 @@ export default function ExpensesPage() {
                   </td>
                   <td className="px-3 py-2 text-xs">{r.team_member ?? '—'}</td>
                   <td className="px-3 py-2 text-xs text-muted max-w-64 truncate" title={r.notes ?? ''}>{r.notes}</td>
-                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: '#EF4444' }}>{money(r.amount, r.currency)}</td>
+                  <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: 'var(--c-red)' }}>{money(r.amount, r.currency)}</td>
                   <td className="px-3 py-2 text-right tabular whitespace-nowrap text-xs">{r.currency === 'TRY' ? '' : money(r.amount_try)}</td>
                   {finance && (
                     <td className="px-2 py-2 text-right">
@@ -186,7 +186,7 @@ export default function ExpensesPage() {
             <tfoot>
               <tr className="border-t border-line font-semibold">
                 <td className="px-3 py-2.5" colSpan={7}>{tx(`${rows.length} gider`, `${rows.length} expenses`)}</td>
-                <td className="px-3 py-2.5 text-right tabular" style={{ color: '#EF4444' }}>{money(totalTry)}</td>
+                <td className="px-3 py-2.5 text-right tabular" style={{ color: 'var(--c-red)' }}>{money(totalTry)}</td>
                 {finance && <td />}
               </tr>
             </tfoot>

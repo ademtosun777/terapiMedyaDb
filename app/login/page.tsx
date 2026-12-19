@@ -35,7 +35,7 @@ export default function LoginPage() {
         <div className="absolute top-4 right-4 flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
           {(['tr', 'en'] as const).map(l => (
             <button key={l} type="button" onClick={() => setLang(l)} className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
-              style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>
+              style={{ background: lang === l ? 'var(--brand)' : 'transparent', color: lang === l ? '#fff' : 'var(--muted)' }}>
               {l.toUpperCase()}
             </button>
           ))}
@@ -57,7 +57,7 @@ export default function LoginPage() {
               placeholder="••••••••" className={input} />
           </label>
           {error && (
-            <div className="px-4 py-3 rounded-xl text-sm" style={{ background: '#FEF2F2', color: '#EF4444', border: '1px solid #FECACA' }}>{error}</div>
+            <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'color-mix(in srgb, #FEF2F2 var(--tm), transparent)', color: 'var(--c-red)', border: '1px solid #FECACA' }}>{error}</div>
           )}
           <button type="submit" disabled={loading}
             className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-brand hover:opacity-90 transition-opacity disabled:opacity-50">

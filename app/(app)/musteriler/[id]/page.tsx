@@ -136,7 +136,7 @@ export default function CustomerCard() {
         <div className="rounded-t-2xl px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, #fdf1ec 100%)` }}>
           <Link href="/musteriler" className="p-1 rounded-lg hover:bg-white/70 mt-1" title={tx('Müşteriler', 'Customers')}><ArrowLeft size={18} /></Link>
           <div className="w-12 h-12 rounded-xl flex items-center justify-center text-base font-bold text-white flex-shrink-0"
-            style={{ background: c.active ? '#E8673A' : '#9CA3AF' }}>
+            style={{ background: c.active ? 'var(--brand)' : 'var(--muted)' }}>
             {c.name.replace(/^(Op\.?|Prof\.?|Doç\.?|Dr\.?|Dt\.?)\s*/gi, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
           </div>
           <div className="flex-1 min-w-[240px]">
@@ -149,14 +149,14 @@ export default function CustomerCard() {
             </div>
             {c.legal_name && <p className="text-xs text-muted mt-0.5">{c.legal_name}</p>}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
-              {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="#E8673A" /> <Link className="hover:text-brand" href={'/yetkililer/' + main.id}>{main.full_name}</Link></span>}
-              {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#E8673A" /> {main.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="#16A34A" /> WhatsApp</a>}
-              {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="#E8673A" /> {main.email}</a>}
+              {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="var(--brand)" /> <Link className="hover:text-brand" href={'/yetkililer/' + main.id}>{main.full_name}</Link></span>}
+              {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="var(--brand)" /> {main.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="color-mix(in srgb, #16A34A var(--im), #fff)" /> WhatsApp</a>}
+              {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="var(--brand)" /> {main.email}</a>}
             </div>
             {(c.city || c.country || c.website || c.sector) && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="#E8673A" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
-              {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="#E8673A" /> {c.website.replace(/^https?:\/\//, '')}</a>}
+              {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="var(--brand)" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}
+              {c.website && <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe size={12} color="var(--brand)" /> {c.website.replace(/^https?:\/\//, '')}</a>}
               {c.sector && <span className="inline-flex items-center gap-1 text-muted"><Tag size={12} /> {tn(c.sector)}</span>}
             </div>}
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -287,7 +287,7 @@ export default function CustomerCard() {
       )}
 
       <div className="grid lg:grid-cols-3 items-start gap-4">
-        <AccordionCard title={tx('Kişiler', 'Contacts')} count={data.contacts.length} icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers}
+        <AccordionCard title={tx('Kişiler', 'Contacts')} count={data.contacts.length} icon={<UserRound size={16} color="var(--brand)" />} tint={TINT.customers}
           action={finance && <button onClick={() => { setContactForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Kişi ekle', 'Add contact')}</button>}>
           <div className="divide-y divide-line text-sm">
             {data.contacts.length === 0 && <p className="px-4 py-2.5 text-xs text-muted">{tx('Kişi yok.', 'No contacts.')}</p>}
@@ -302,7 +302,7 @@ export default function CustomerCard() {
             ))}
           </div>
         </AccordionCard>
-        <AccordionCard title={tx('Abonelikler', 'Subscriptions')} count={data.subscriptions.length} icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads}
+        <AccordionCard title={tx('Abonelikler', 'Subscriptions')} count={data.subscriptions.length} icon={<Repeat size={16} color="var(--brand)" />} tint={TINT.ads}
           action={<div className="flex items-center gap-3">
             {ended.length > 0 && <label className="flex items-center gap-1.5 text-xs font-normal"><input type="checkbox" checked={showEnded} onChange={e => setShowEnded(e.target.checked)} /> {tx(`Bitenler (${ended.length})`, `Ended (${ended.length})`)}</label>}
             {finance && <button onClick={() => { setSubForm('new'); setMessage(null) }} className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Abonelik ekle', 'Add subscription')}</button>}
@@ -345,7 +345,7 @@ export default function CustomerCard() {
 
       {finance && <CustomerCollectionPlans key={c.id} companyId={c.id} revision={reload}
         adding={addingPlan} onCloseAdd={() => setAddingPlan(false)} onPayment={saved} />}
-      <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="#E8673A" />}
+      <Card className="overflow-x-auto" tint={TINT.orders} icon={<ReceiptText size={16} color="var(--brand)" />}
         title={`${tx('Siparişler', 'Orders')} (${orders.length})`}
         action={<div className="flex flex-wrap items-center justify-end gap-3">
           <label className="flex items-center gap-2 text-xs font-normal"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> {tx('Sadece ödenmemişler', 'Only unpaid')}</label>
@@ -355,7 +355,7 @@ export default function CustomerCard() {
         </div>}>
         {orders.length === 0 ? <Empty>{onlyOpen ? tx('Açık sipariş yok.', 'No open orders.') : tx('Sipariş yok.', 'No orders.')}</Empty> : (
           <table className="w-full text-sm min-w-[820px]">
-            <THead tint="#f6f4fb">
+            <THead tint="color-mix(in srgb, #f6f4fb var(--tm), transparent)">
               {finance && <th className={th}>{bulkIds.length > 0 && <input type="checkbox" className="size-4 accent-brand"
                 checked={allSelected} onChange={e => setSelectedIds(e.target.checked ? bulkIds : [])}
                 aria-label={tx(`Tüm açık ${bulkCurrency} siparişleri seç`, `Select all open ${bulkCurrency} orders`)}
@@ -403,7 +403,7 @@ export default function CustomerCard() {
                   </>}
                 </td>}
                 <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-600">{Number(o.paid) > 0 ? money(o.paid, o.currency) : '—'}</td>
-                <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
+                <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(o.remaining) > 0.05 ? 'var(--c-orange)' : 'var(--muted)' }}>
                   {Number(o.remaining) > 0.05 ? money(o.remaining, o.currency) : '—'}
                 </td>
                 <td className="px-3 py-2">{payStatus(o, tx)}</td>
@@ -427,10 +427,10 @@ export default function CustomerCard() {
         )}
       </Card>
 
-      <Card className="overflow-x-auto" tint={TINT.payments} icon={<Wallet size={16} color="#16A34A" />} title={`${tx('Tahsilatlar', 'Payments')} (${data.payments.length})`}>
+      <Card className="overflow-x-auto" tint={TINT.payments} icon={<Wallet size={16} color="color-mix(in srgb, #16A34A var(--im), #fff)" />} title={`${tx('Tahsilatlar', 'Payments')} (${data.payments.length})`}>
         {data.payments.length === 0 ? <Empty>{tx('Tahsilat yok.', 'No payments.')}</Empty> : (
           <table className="w-full text-sm min-w-[640px]">
-            <THead tint="#f0fbf5" color="#166534">
+            <THead tint="color-mix(in srgb, #f0fbf5 var(--tm), transparent)" color="color-mix(in srgb, #166534 var(--im), #fff)">
               <SortTh k="date" sort={paymentSort} onSort={paymentToggle}>{tx('Tarih', 'Date')}</SortTh><SortTh k="account" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Hesap', 'Account')}</SortTh><SortTh k="amount" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Tutar', 'Amount')}</SortTh>
               <SortTh k="allocated" sort={paymentSort} onSort={paymentToggle} align="right">{tx('Siparişlere dağıtılan', 'Applied to orders')}</SortTh><SortTh k="note" sort={paymentSort} onSort={paymentToggle} firstDir="asc">{tx('Not', 'Note')}</SortTh>{finance && <th className={th} />}
             </THead>

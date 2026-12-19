@@ -159,17 +159,17 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
     </> : <>
     <div className="mb-4 space-y-3">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label={tx('Maaş toplamı', 'Salary total')} value={[...totals].map(([currency, amount]) => <span key={currency} className="block">{payrollMoney(amount, currency)}</span>)} tint="#f3effa" />
-        <Stat label={tx('Personel sayısı', 'Employees')} value={rows ? personnel : '—'} tint="#eef5fa" />
-        <Stat label={tx('SGK’lı personel', 'Insured employees')} value={rows ? insured : '—'} tint="#eef6ee" />
-        <Stat label={tx('Kayıt sayısı', 'Records')} value={rows ? visible.length : '—'} tint="#fdf1ec" />
+        <Stat label={tx('Maaş toplamı', 'Salary total')} value={[...totals].map(([currency, amount]) => <span key={currency} className="block">{payrollMoney(amount, currency)}</span>)} tint="color-mix(in srgb, #f3effa var(--tm), transparent)" />
+        <Stat label={tx('Personel sayısı', 'Employees')} value={rows ? personnel : '—'} tint="color-mix(in srgb, #eef5fa var(--tm), transparent)" />
+        <Stat label={tx('SGK’lı personel', 'Insured employees')} value={rows ? insured : '—'} tint="color-mix(in srgb, #eef6ee var(--tm), transparent)" />
+        <Stat label={tx('Kayıt sayısı', 'Records')} value={rows ? visible.length : '—'} tint="color-mix(in srgb, #fdf1ec var(--tm), transparent)" />
       </div>
       <div className="relative">
         {totals.size > 1 && <select className={`mb-1 ${field}`} value={displayedCurrency}
           aria-label={tx('Grafik para birimi', 'Chart currency')} onChange={event => setChartCurrency(event.target.value)}>
           {[...totals.keys()].map(code => <option key={code}>{code}</option>)}
         </select>}
-        <DashboardArea compact title={tx('Aylık maaş toplamları', 'Monthly salary totals')} color="#9479C2" currency={displayedCurrency}
+        <DashboardArea compact title={tx('Aylık maaş toplamları', 'Monthly salary totals')} color="color-mix(in srgb, #9479C2 var(--im), #fff)" currency={displayedCurrency}
           points={monthly.size ? payrollChartPoints(chartStart, chartEnd, monthly) : []} />
       </div>
     </div>

@@ -77,7 +77,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
         ))}
       </div>
       {message && <div className="mb-3"><Notice tone={message.tone}>{message.text}</Notice></div>}
-      <Card className="overflow-x-auto" tint={TINT.orders} icon={<CalendarClock size={16} color="#E8673A" />}
+      <Card className="overflow-x-auto" tint={TINT.orders} icon={<CalendarClock size={16} color="var(--brand)" />}
         title={tx('Planlanan siparişler', 'Planned orders')}
         action={<div className="flex items-center gap-3">
           <select value={show} onChange={e => { setRows(null); setShow(e.target.value as 'planned' | 'all') }} className={`${field} py-1 text-xs`}>
@@ -88,7 +88,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
         <p className="px-4 pt-3 text-xs text-muted">{tx('Planlar borca ve gelire girmez; siparişe çevrilince gerçek sipariş olur.', 'Plans are not debt or revenue; converted, they become real orders.')}</p>
         {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length === 0 ? <Empty>{tx('Plan yok.', 'No plans.')}</Empty> : (
           <table className="w-full text-sm min-w-[900px] mt-2">
-            <THead tint="#faf7f2">
+            <THead tint="color-mix(in srgb, #faf7f2 var(--tm), transparent)">
               <SortTh k="date" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Planlanan tarih', 'Planned date')}</SortTh><SortTh k="customer" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Müşteri / hizmet', 'Customer / service')}</SortTh>
               <SortTh k="invoice" sort={planSort} onSort={planToggle} firstDir="asc">{tx('Fatura', 'Invoice')}</SortTh>
               <SortTh k="amount" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini tutar', 'Estimate')}</SortTh><SortTh k="cost" sort={planSort} onSort={planToggle} align="right">{tx('Tahmini maliyet', 'Est. cost')}</SortTh>
@@ -104,7 +104,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
                 status: p.status,
               })[key])} render={p => (
                 <tr key={p.id} className={`border-t border-hairline ${p.status === 'planned' ? '' : 'opacity-60'}`}>
-                  <td className="px-3 py-2 whitespace-nowrap" style={{ color: p.status === 'planned' && p.planned_date < today() ? '#EF4444' : undefined }}>{fmtDate(p.planned_date, lang)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" style={{ color: p.status === 'planned' && p.planned_date < today() ? 'var(--c-red)' : undefined }}>{fmtDate(p.planned_date, lang)}</td>
                   <td className="px-3 py-2"><Link href={`/musteriler/${p.company_id}`} className="font-semibold hover:text-brand">{p.companies.name}</Link>
                     <p className="text-xs text-muted">{p.services.name}{p.description ? ` · ${p.description}` : ''}</p></td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{invoiceLabel(p.invoice_type, lang)}</td>
@@ -130,7 +130,7 @@ export function PlannedOrders({ canEdit, onConverted }: { canEdit: boolean; onCo
       {editing && <PlanForm plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
         onSaved={text => { setEditing(null); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />}
       {converting && (
-        <Modal title={tx('Siparişe çevir', 'Convert to order')} icon={<ArrowRightCircle size={16} color="#16A34A" />} tint={TINT.orders} onClose={() => setConverting(null)}
+        <Modal title={tx('Siparişe çevir', 'Convert to order')} icon={<ArrowRightCircle size={16} color="color-mix(in srgb, #16A34A var(--im), #fff)" />} tint={TINT.orders} onClose={() => setConverting(null)}
           footer={<div className="ml-auto flex gap-2"><Button variant="ghost" onClick={() => setConverting(null)}>{tx('Vazgeç', 'Cancel')}</Button><Button onClick={convert}>{tx('Sipariş oluştur', 'Create order')}</Button></div>}>
           <p className="text-sm">{tx(`${converting.companies.name} · ${converting.services.name} · ${money(converting.amount, converting.currency)} (KDV hariç) gerçek sipariş olacak ve borca yazılacak.`,
             `${converting.companies.name} · ${converting.services.name} · ${money(converting.amount, converting.currency)} (excl. VAT) becomes a real order and is added to the balance.`)}</p>
@@ -188,7 +188,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
   const label = 'text-xs font-semibold block'
   const input = `${field} w-full mt-1`
   return (
-    <Modal title={plan ? tx('Planı düzenle', 'Edit plan') : tx('Plan ekle', 'Add plan')} icon={<CalendarClock size={16} color="#E8673A" />} tint={TINT.orders} onClose={onClose} wide
+    <Modal title={plan ? tx('Planı düzenle', 'Edit plan') : tx('Plan ekle', 'Add plan')} icon={<CalendarClock size={16} color="var(--brand)" />} tint={TINT.orders} onClose={onClose} wide
       footer={<div className="ml-auto flex gap-2"><Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
         <Button onClick={save} disabled={saving}>{saving ? '…' : tx('Kaydet', 'Save')}</Button></div>}>
       <div className="grid sm:grid-cols-2 gap-3">

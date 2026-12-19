@@ -3,11 +3,12 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
+import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sparkles, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
 import { useLang, type Lang } from '@/lib/i18n'
+import { useTheme } from '@/lib/theme'
 
 type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
 
@@ -70,6 +71,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     setOpen(typeof v === 'function' ? v(sidebarOpen) : v)
   const [userMenu, setUserMenu] = useState(false)
   const { lang, setLang, tx } = useLang()
+  const { theme, setTheme } = useTheme()
 
   async function logout() {
     await createClient().auth.signOut()
@@ -82,14 +84,14 @@ function Shell({ children }: { children: React.ReactNode }) {
     .filter(g => g.items.length > 0)
   const name = me?.fullName || me?.email || '—'
   const initials = name.split(/[\s@.]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
-  const roleColor = me?.role ? ROLE_COLOR[me.role] : '#9CA3AF'
+  const roleColor = me?.role ? ROLE_COLOR[me.role] : 'var(--muted)'
 
   return (
     <div className="app-shell fixed inset-0 flex overflow-hidden bg-bg">
       {isMobile && sidebarOpen && <div className="fixed inset-0 z-20 bg-black/40" onClick={() => setSidebarOpen(false)} />}
 
       {/* Sidebar */}
-      <aside className="flex flex-col flex-shrink-0 shadow-sm transition-all duration-300 h-full bg-white border-r border-line"
+      <aside className="app-side flex flex-col flex-shrink-0 shadow-sm transition-all duration-300 h-full bg-white border-r border-line"
         style={{
           width: sidebarOpen ? 240 : isMobile ? 0 : 64,
           minWidth: sidebarOpen ? 240 : isMobile ? 0 : 64,
@@ -99,11 +101,11 @@ function Shell({ children }: { children: React.ReactNode }) {
         }}>
         {/* Same height as the header (68 px + 1 px border) so the two bottom lines meet.
             Logos start 16 px from the left, on the same line as the menu icons (32 px wide). */}
-        <div className="flex items-center justify-start px-4 flex-shrink-0 border-b border-line" style={{ height: 69 }}>
+        <div className="side-head flex items-center justify-start px-4 flex-shrink-0 border-b border-line" style={{ height: 69 }}>
           {/* eslint-disable @next/next/no-img-element */}
           {sidebarOpen
-            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={208} height={52} className="shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
-            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
+            ? <img src="/terapi-logo-side.png" alt="Terapi Medya" width={208} height={52} className="logo-img shrink-0 max-w-none" style={{ width: 208, height: 52 }} />
+            : !isMobile && <img src="/terapi-logo-sm.png" alt="Terapi Medya" width={32} height={32} className="logo-img shrink-0 max-w-none" style={{ width: 32, height: 32 }} />}
           {/* eslint-enable @next/next/no-img-element */}
         </div>
         <nav className="flex-1 py-4 overflow-y-auto">
@@ -116,7 +118,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <header className="bg-white px-4 py-3 flex items-center gap-3 flex-shrink-0 border-b border-line">
+        <header className="app-header bg-white px-4 py-3 flex items-center gap-3 flex-shrink-0 border-b border-line">
           <button onClick={() => setSidebarOpen(v => !v)} aria-label={tx('Menü', 'Menu')} className="p-1.5 rounded-lg flex-shrink-0 text-ink hover:bg-bg">
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -125,7 +127,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0 bg-bg border border-line">
             {(['tr', 'en'] as const).map(l => (
               <button key={l} onClick={() => setLang(l)} className="px-2.5 py-1 rounded-md text-xs font-semibold transition-all"
-                style={{ background: lang === l ? '#E8673A' : 'transparent', color: lang === l ? '#fff' : '#9CA3AF' }}>
+                style={{ background: lang === l ? 'var(--brand)' : 'transparent', color: lang === l ? 'var(--on-brand)' : 'var(--muted)' }}>
                 {l.toUpperCase()}
               </button>
             ))}
@@ -141,7 +143,7 @@ function Shell({ children }: { children: React.ReactNode }) {
               <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: roleColor }}>
                 {initials || 'T'}
               </div>
-              <ChevronDown size={14} color="#9CA3AF" />
+              <ChevronDown size={14} color="color-mix(in srgb, #9CA3AF var(--im), #fff)" />
             </button>
             {userMenu && (
               <>
@@ -156,6 +158,10 @@ function Shell({ children }: { children: React.ReactNode }) {
                     className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-brand-soft">
                     <UserRound size={16} /> {tx('Profilim', 'My profile')}
                   </Link>
+                  <button onClick={() => setTheme(theme === 'ember' ? 'classic' : 'ember')}
+                    className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-ink hover:bg-brand-soft">
+                    <Sparkles size={16} /> {theme === 'ember' ? tx('Klasik tema', 'Classic theme') : tx('Şeffaf · Turuncu ışık teması', 'Glass · Orange glow theme')}
+                  </button>
                   <button onClick={logout} className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-brand hover:bg-brand-soft">
                     <LogOut size={16} /> {tx('Çıkış Yap', 'Log out')}
                   </button>
@@ -212,7 +218,7 @@ function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
       {groups.map(group => (
         <div key={group.title[0]} className="mb-3">
           {sidebarOpen && (
-            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{group.title[i]}</p>
+            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{group.title[i]}</p>
           )}
           {group.items.map(item => {
             const active = isActive(item.href)
@@ -220,11 +226,11 @@ function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
             return (
               <Link key={item.href} href={item.href} onClick={onNavigate}
                 title={sidebarOpen ? undefined : item.label[i]}
-                className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
-                style={active ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = item.tint }}
+                className={`${active ? 'nav-active ' : ''}flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all`}
+                style={active ? { background: 'var(--brand)', color: 'var(--on-brand)' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = document.documentElement.dataset.theme === 'ember' ? 'rgba(255,240,225,.07)' : item.tint }}
                 onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}>
-                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                <span className="nav-ico w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
                   style={{ background: active ? 'rgba(255,255,255,0.18)' : item.tint }}>
                   <Icon size={16} />
                 </span>

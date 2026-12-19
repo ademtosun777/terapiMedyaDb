@@ -85,7 +85,7 @@ export function CustomerForm({ company, onClose, onSaved }: {
   const label = 'text-xs font-semibold block'
   return (
     <Modal title={editing ? tx('Müşteriyi düzenle', 'Edit customer') : tx('Müşteri ekle', 'Add customer')}
-      icon={<Building2 size={16} color="#E8673A" />} tint={TINT.customers} onClose={onClose}
+      icon={<Building2 size={16} color="var(--brand)" />} tint={TINT.customers} onClose={onClose}
       footer={<div className="ml-auto flex gap-2">
         <Button variant="ghost" onClick={onClose} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
         <Button onClick={save} disabled={saving}>{saving ? tx('Kaydediliyor…', 'Saving…') : tx('Kaydet', 'Save')}</Button>
@@ -242,7 +242,7 @@ export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false
   const linked = existing.find(x => x.id === linkId)
   return (
     <Modal title={editing ? tx('Kişiyi düzenle', 'Edit contact') : tx('Kişi ekle', 'Add contact')}
-      icon={<UserRound size={16} color="#E8673A" />} tint={TINT.customers} onClose={onClose}
+      icon={<UserRound size={16} color="var(--brand)" />} tint={TINT.customers} onClose={onClose}
       footer={<>
         {editing && (confirmRemove ? (
           <>

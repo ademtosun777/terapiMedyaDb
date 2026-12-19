@@ -445,14 +445,14 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     </div>
     <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
       <Stat label={tx('Toplam Maaş', 'Total salary')} value={<>{summaryAmount('salary')}{channelLines((line, c) => line.parts[c] ?? 0)}</>} />
-      <Stat label={tx('Ödenen', 'Paid')} tint="#f4fbf6" value={<>{distributionAmount(line => line.paid)}
+      <Stat label={tx('Ödenen', 'Paid')} tint="color-mix(in srgb, #f4fbf6 var(--tm), transparent)" value={<>{distributionAmount(line => line.paid)}
         {paidByCurrency.size > 0 && <span className="mt-1 block space-y-0.5 text-[11px] font-normal text-gray-600">
           {[...paidByCurrency].sort(([x], [y]) => Number(y === 'TRY') - Number(x === 'TRY')).map(([currency, amount]) =>
             <span key={currency} className="flex justify-between gap-2"><span>{currency}</span><span className="tabular">{payrollMoney(roundMoney(amount), currency)}</span></span>)}
         </span>}</>} />
-      <Stat label={tx('Kalan', 'Remaining')} tint="#fff8f0" value={<>{distributionAmount(line => line.due - line.paid)}
+      <Stat label={tx('Kalan', 'Remaining')} tint="color-mix(in srgb, #fff8f0 var(--tm), transparent)" value={<>{distributionAmount(line => line.due - line.paid)}
         {channelLines((line, c) => Math.max(0, (line.parts[c] ?? 0) - (line.paidParts[c] ?? 0)))}</>} />
-      <Stat label={tx('SGK Gideri', 'Social security cost')} tint={sgkOpen > 0.005 ? '#fdeaea' : '#f7f4fb'} textColor={sgkOpen > 0.005 ? '#8f1d1d' : undefined} value={<>{summaryAmount('sgk')}
+      <Stat label={tx('SGK Gideri', 'Social security cost')} tint={sgkOpen > 0.005 ? 'color-mix(in srgb, #fdeaea var(--tm), transparent)' : 'color-mix(in srgb, #f7f4fb var(--tm), transparent)'} textColor={sgkOpen > 0.005 ? 'color-mix(in srgb, #8f1d1d var(--im), #fff)' : undefined} value={<>{summaryAmount('sgk')}
         {[...sgk].filter(([, line]) => line.due > 0.005).map(([currency, line]) => <span key={currency} className="mt-1 block space-y-0.5 text-[11px] font-normal">
           <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Ödenen', 'Paid')}</span><span className="tabular text-green-700">{payrollMoney(roundMoney(line.paid), currency)}</span></span>
           <span className="flex justify-between gap-2"><span className="text-gray-600">{tx('Kalan', 'Remaining')}</span><span className={`tabular ${line.due - line.paid > 0.005 ? 'text-sm font-extrabold text-red-700' : 'text-gray-500'}`}>{payrollMoney(roundMoney(Math.max(0, line.due - line.paid)), currency)}</span></span>
@@ -465,17 +465,17 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
         {sgkPaid && <button type="button" disabled={busy} onClick={() => void reverseSgk()}
           className="mt-1 inline-flex items-center gap-1 text-[11px] font-normal text-gray-600 hover:text-red-700 hover:underline disabled:opacity-50">
           <Undo2 size={11} aria-hidden="true" />{tx('SGK ödemesini geri al', 'Reverse payment')}</button>}</>} />
-      <Card className="grid min-w-0 content-center gap-2 px-4 py-2.5 !bg-[#f5d5c0]">
+      <Card className="grid min-w-0 content-center gap-2 px-4 py-2.5 !bg-[color-mix(in_srgb,#f5d5c0_var(--tm),transparent)]">
         {([
           ['official_amount', tx('Şirket Sabiti', 'Company fixed'), officialInput, setOfficialInput, 'text-[#6d3a06]'],
           ['sgk_cost', tx('SGK Primi', 'Social security'), sgkInput, setSgkInput, 'text-[#854823]'],
         ] as const).map(([key, label, value, setValue, tint]) => <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1.5">
           <label className="grid min-w-0 gap-0.5 text-xs font-medium">
             <span className="truncate" title={label}>{label}</span>
-            <input className={`${cell} min-w-0 w-full text-left tabular !bg-[#fbece2] ${tint}`} inputMode="decimal" value={value}
+            <input className={`${cell} min-w-0 w-full text-left tabular !bg-[color-mix(in_srgb,#fbece2_var(--tm),transparent)] ${tint}`} inputMode="decimal" value={value}
               placeholder="0 ₺" disabled={busy || !rows} onChange={event => setValue(event.target.value)} />
           </label>
-          <Button type="button" className="!rounded-md !bg-[#fdefe5] !px-2 !py-1 !text-xs !text-[#87390b] hover:!bg-[#ffe1cd]"
+          <Button type="button" className="!rounded-md !bg-[color-mix(in_srgb,#fdefe5_var(--tm),transparent)] !px-2 !py-1 !text-xs !text-[color-mix(in_srgb,#87390b_var(--im),#fff)] hover:!bg-[color-mix(in_srgb,#ffe1cd_var(--tm),transparent)]"
             disabled={busy || !rows || !value.trim()} onClick={() => applyDefault(key)}>{tx('Uygula', 'Apply')}</Button>
         </div>)}
       </Card>

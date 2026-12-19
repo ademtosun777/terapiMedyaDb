@@ -99,7 +99,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
 
   return (
     <Modal wide title={editing ? `${tx('Abonelik', 'Subscription')} · ${sub!.service}` : tx('Abonelik ekle', 'Add subscription')}
-      icon={<Repeat size={16} color="#E8673A" />} tint={TINT.ads} onClose={onClose}
+      icon={<Repeat size={16} color="var(--brand)" />} tint={TINT.ads} onClose={onClose}
       footer={<>
         {editing && sub!.status !== 'ended' && !ending && (
           <>
@@ -118,7 +118,7 @@ export function SubscriptionForm({ companyId, sub, adsOnly, defaultStart, onClos
         </div>
       </>}>
       {ending && (
-        <div className="rounded-xl p-3 space-y-2" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
+        <div className="rounded-xl p-3 space-y-2" style={{ background: 'color-mix(in srgb, #FEF2F2 var(--tm), transparent)', border: '1px solid #FECACA' }}>
           <p className="text-sm">{tx('Abonelik hangi tarihte bitsin? O ay hâlâ borçlandırılır, sonraki aylar borçlandırılmaz.',
             'On which date does the subscription end? That month is still billed, later months are not.')}</p>
           <div className="flex flex-wrap items-center gap-2">

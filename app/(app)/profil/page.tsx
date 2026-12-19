@@ -37,7 +37,7 @@ export default function ProfilePage() {
     <div className="space-y-4 max-w-xl">
       <PageHeader title={tx('Profilim', 'My profile')} />
 
-      <Card title={tx('Hesap bilgileri', 'Account details')} icon={<UserRound size={16} color="#E8673A" />}>
+      <Card title={tx('Hesap bilgileri', 'Account details')} icon={<UserRound size={16} color="var(--brand)" />}>
         <div className="divide-y divide-line">
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
@@ -49,18 +49,18 @@ export default function ProfilePage() {
         <p className="px-4 pb-3 text-[11px] text-muted">{tx('Ad ve rol değişikliği için bir admin ile görüşün.', 'Ask an admin to change your name or role.')}</p>
       </Card>
 
-      <Card title={tx('Dil', 'Language')} icon={<Languages size={16} color="#E8673A" />}>
+      <Card title={tx('Dil', 'Language')} icon={<Languages size={16} color="var(--brand)" />}>
         <div className="p-4 flex gap-2">
           {(['tr', 'en'] as const).map(l => (
             <button key={l} onClick={() => setLang(l)} className="px-4 py-2 rounded-xl text-sm font-semibold"
-              style={lang === l ? { background: '#E8673A', color: '#fff' } : { border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+              style={lang === l ? { background: 'var(--brand)', color: '#fff' } : { border: '1px solid #ede9e3', color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>
               {l === 'tr' ? 'Türkçe' : 'English'}
             </button>
           ))}
         </div>
       </Card>
 
-      <Card title={tx('Şifre değiştir', 'Change password')} icon={<KeyRound size={16} color="#E8673A" />}>
+      <Card title={tx('Şifre değiştir', 'Change password')} icon={<KeyRound size={16} color="var(--brand)" />}>
         <div className="p-4 space-y-3">
           <label className="block text-xs font-semibold">{tx('Yeni şifre', 'New password')}
             <input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} className={`${field} w-full mt-1`} />

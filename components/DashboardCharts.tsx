@@ -20,7 +20,7 @@ export function DashboardPie({ title, slices, currency, message }: {
     position += slice.value / total * 100
     stops.push(`${slice.color} ${start}% ${position}%`)
   }
-  const background = stops.length > 1 ? `conic-gradient(${stops.join(', ')})` : positive[0]?.color ?? '#f3f0eb'
+  const background = stops.length > 1 ? `conic-gradient(${stops.join(', ')})` : positive[0]?.color ?? 'color-mix(in srgb, #f3f0eb var(--tm), transparent)'
   const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 })
   return <Card className="h-full p-4">
     <h3 className="text-sm font-medium">{title}</h3>

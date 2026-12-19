@@ -141,7 +141,7 @@ function OrdersList() {
         <div className="flex gap-1 p-1 rounded-xl bg-white border border-line">
           {([['orders', 'Siparişler', 'Orders'], ['planned', 'Planlanan', 'Planned']] as const).map(([k, tr, en]) => (
             <button key={k} onClick={() => setTab(k)} className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={tab === k ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}>{tx(tr, en)}</button>
+              style={tab === k ? { background: 'var(--brand)', color: '#fff' } : { color: 'color-mix(in srgb, #4A4A4A var(--im), #fff)' }}>{tx(tr, en)}</button>
           ))}
         </div>
         {finance && tab === 'orders' && <Button onClick={() => { setMessage(''); setEditing('new') }}><span className="inline-flex items-center gap-1.5"><Plus size={15} /> {tx('Sipariş ekle', 'Add order')}</span></Button>}
@@ -263,7 +263,7 @@ function OrdersList() {
                       </>}
                     </td>}
                     <td className="px-3 py-2 text-right tabular whitespace-nowrap text-green-500">{money(r.paid, r.currency)}</td>
-                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.remaining) > 0.05 ? '#C2410C' : '#9CA3AF' }}>
+                    <td className="px-3 py-2 text-right tabular whitespace-nowrap font-semibold" style={{ color: Number(r.remaining) > 0.05 ? 'var(--c-orange)' : 'var(--muted)' }}>
                       {Number(r.remaining) > 0.05 ? money(r.remaining, r.currency) : '—'}
                     </td>
                     <td className="px-3 py-2">{statusBadge(r)}</td>

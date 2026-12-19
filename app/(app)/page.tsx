@@ -27,7 +27,7 @@ type Summary = {
 }
 
 const currencies = ['TRY', 'USD', 'EUR', 'GBP', 'AED', 'CAD', 'AUD', 'CHF']
-const orange = '#E8673A'
+const orange = 'var(--brand)'
 const blue = '#608DC5'
 const green = '#43977B'
 const purple = '#9479C2'
@@ -148,14 +148,14 @@ export default function Dashboard() {
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={tx('Ciro (KDV hariç)', 'Revenue (excl. VAT)')} value={format(value('revenue'))} hint={nativeHint('revenue')} />
         <Stat label={tx('Net kâr (tahmini)', 'Net profit (estimate)')} value={format(profit)}
-          tint={profit < 0 ? '#fbebe7' : '#e4f3ea'} textColor={profit < 0 ? '#863c34' : '#235744'}
+          tint={profit < 0 ? 'color-mix(in srgb, #fbebe7 var(--tm), transparent)' : 'color-mix(in srgb, #e4f3ea var(--tm), transparent)'} textColor={profit < 0 ? 'color-mix(in srgb, #863c34 var(--im), #fff)' : 'color-mix(in srgb, #235744 var(--im), #fff)'}
           hint={tx('Ciro − dış maliyet − gider', 'Revenue − outsourcing costs − expenses')} />
         <Stat label={tx('Toplam gider', 'Total expenses')} value={format(value('expense'))} hint={nativeHint('expense')} />
         <Stat label={tx('Maaş ödemeleri', 'Salary payments')} value={format(value('salary'))} hint={tx('Giderlerdeki Maaş kayıtları', 'Salary records in expenses')} />
         <Stat label={tx('Toplam tahsilat', 'Total collected')} value={format(value('collected'))} tone="green" hint={nativeHint('collected')} />
         <Stat label={tx('Yönetilen Reklam Bütçesi', 'Managed Ad Budget')} value={format(value('ad_budget'))} hint={nativeHint('ad_budget')} />
-        <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="#fcf1e7" textColor="#80513b" hint={nativeHint('receivable')} />
-        <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="#fbecee" textColor="#8d4650" hint={nativeHint('overdue')} />
+        <Stat label={tx('Açık alacak', 'Open receivables')} value={format(value('receivable'))} tint="color-mix(in srgb, #fcf1e7 var(--tm), transparent)" textColor="color-mix(in srgb, #80513b var(--im), #fff)" hint={nativeHint('receivable')} />
+        <Stat label={tx('Geciken ödemeler', 'Overdue balances')} value={format(value('overdue'))} tint="color-mix(in srgb, #fbecee var(--tm), transparent)" textColor="color-mix(in srgb, #8d4650 var(--im), #fff)" hint={nativeHint('overdue')} />
       </div>
       {divisor && <>
         <h2 className="mb-2 flex items-center gap-2 text-sm font-medium"><ChartPie size={15} className="text-brand" />{tx('Finansal dağılım', 'Financial breakdown')}</h2>
@@ -165,7 +165,7 @@ export default function Dashboard() {
             slices={[{ label: chartProfit < 0 ? tx('Net zarar', 'Net loss') : tx('Net kâr', 'Net profit'), value: chartProfit, color: green },
               { label: tx('Gider', 'Expenses'), value: chartValue('expense'), color: orange }]} />
           <DashboardPie title={tx('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} currency={reportCurrency}
-            slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: '#245B78' },
+            slices={[{ label: tx('Faturalı', 'Invoiced'), value: chartValue('invoiced'), color: 'color-mix(in srgb, #245B78 var(--im), #fff)' },
               { label: tx('Faturasız', 'Non-invoiced'), value: chartValue('non_invoiced'), color: '#F29B49' }]} />
           <DashboardPie title={tx('Ödenen / Ödenmeyen', 'Paid / Unpaid')} currency={reportCurrency}
             slices={[{ label: tx('Ödenen', 'Paid'), value: chartValue('paid'), color: green },

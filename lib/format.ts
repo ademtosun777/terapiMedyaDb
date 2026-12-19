@@ -81,21 +81,21 @@ export const roleLabel = (role: string, lang: Lang) => ROLES[role]?.[lang === 'e
 
 /** Role colours, like Bondlio's header badge. */
 export const ROLE_COLOR: Record<string, string> = {
-  admin: '#E8673A', muhasebe: '#0EA5E9', reklamci: '#8B5CF6', user: '#9CA3AF',
+  admin: 'var(--brand)', muhasebe: '#0EA5E9', reklamci: '#8B5CF6', user: 'var(--muted)',
 }
 
 /** Per-page pastel tints (menu hover, table headers), Bondlio style. */
 export const TINT = {
-  dashboard: '#fde7dc',
-  customers: '#f7ede4',
-  orders: '#d9d3f1',
-  payments: '#caf3dd',
-  ads: '#E8F0FE',
-  billing: '#e9fdfd',
-  expenses: '#ffccd3',
-  accounts: '#fdf1c7',
-  definitions: '#e8eefb',
-  users: '#ede3f7',
-  team: '#fbdcc8',
-  profile: '#f7ede4',
+  dashboard: 'color-mix(in srgb, #fde7dc var(--tm), transparent)',
+  customers: 'color-mix(in srgb, #f7ede4 var(--tm), transparent)',
+  orders: 'color-mix(in srgb, #d9d3f1 var(--tm), transparent)',
+  payments: 'color-mix(in srgb, #caf3dd var(--tm), transparent)',
+  ads: 'color-mix(in srgb, #E8F0FE var(--tm), transparent)',
+  billing: 'color-mix(in srgb, #e9fdfd var(--tm), transparent)',
+  expenses: 'color-mix(in srgb, #ffccd3 var(--tm), transparent)',
+  accounts: 'color-mix(in srgb, #fdf1c7 var(--tm), transparent)',
+  definitions: 'color-mix(in srgb, #e8eefb var(--tm), transparent)',
+  users: 'color-mix(in srgb, #ede3f7 var(--tm), transparent)',
+  team: 'color-mix(in srgb, #fbdcc8 var(--tm), transparent)',
+  profile: 'color-mix(in srgb, #f7ede4 var(--tm), transparent)',
 }

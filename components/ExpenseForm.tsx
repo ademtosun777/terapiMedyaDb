@@ -97,7 +97,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: {
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-3 overflow-y-auto" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="bg-white rounded-2xl border border-line w-full max-w-2xl my-8 shadow-lg">
         <div className="flex items-center gap-2 px-4 py-3 rounded-t-2xl border-b border-line" style={{ background: TINT.expenses }}>
-          <TrendingDown size={16} color="#E8673A" />
+          <TrendingDown size={16} color="var(--brand)" />
           <p className="text-sm font-semibold flex-1">{editing ? tx('Gideri düzenle', 'Edit expense') : tx('Gider ekle', 'Add expense')}</p>
           <button onClick={onClose} aria-label={tx('Kapat', 'Close')} className="p-1 rounded-lg hover:bg-white/60"><X size={16} /></button>
         </div>

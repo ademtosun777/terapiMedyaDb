@@ -114,11 +114,11 @@ export default function DefinitionsPage() {
         <div className="bg-white rounded-2xl border border-line p-2 space-y-0.5">
           {LISTS.map(l => (
             <button key={l.key} onClick={() => choose(l.key)} className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold"
-              style={list === l.key ? { background: TINT.definitions, color: '#E8673A' } : {}}>{tx(l.tr, l.en)}</button>
+              style={list === l.key ? { background: TINT.definitions, color: 'var(--brand)' } : {}}>{tx(l.tr, l.en)}</button>
           ))}
         </div>
 
-        <Card className="overflow-x-auto" tint={TINT.definitions} icon={<ListChecks size={16} color="#E8673A" />}
+        <Card className="overflow-x-auto" tint={TINT.definitions} icon={<ListChecks size={16} color="var(--brand)" />}
           title={<span>{tx(meta.tr, meta.en)} {rows && <span className="font-normal text-muted">({rows.length})</span>}</span>}
           action={!edit && <button onClick={() => { setMessage(null); setEdit({ active: true, kind: 'fixed', parent_id: parentFilter === '' ? null : parentFilter, sort_order: (rows?.length ?? 0) + 1 }) }}
             className="flex items-center gap-1 text-xs text-brand hover:underline"><Plus size={13} /> {tx('Yeni değer', 'New value')}</button>}>
@@ -154,7 +154,7 @@ export default function DefinitionsPage() {
 
           {rows === null ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : shown.length === 0 ? <Empty>{tx('Kayıt yok.', 'Nothing here.')}</Empty> : (
             <table className="w-full text-sm">
-              <THead tint="#faf7f2">
+              <THead tint="color-mix(in srgb, #faf7f2 var(--tm), transparent)">
                 <SortTh k="name" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Ad', 'Name')}</SortTh>
                 {meta.parent && <SortTh k="parent" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Üst değer', 'Parent')}</SortTh>}
                 {list === 'services' ? <><SortTh k="kind" sort={definitionSort} onSort={definitionToggle} firstDir="asc">{tx('Tür', 'Kind')}</SortTh><SortTh k="vat" sort={definitionSort} onSort={definitionToggle} align="right">{tx('KDV', 'VAT')}</SortTh></> : <SortTh k="order" sort={definitionSort} onSort={definitionToggle} align="right" firstDir="asc">{tx('Sıra', 'Order')}</SortTh>}

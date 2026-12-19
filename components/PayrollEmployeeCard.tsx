@@ -115,10 +115,10 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
       </header>
       <div className="space-y-3 p-3 sm:p-4">
         <section className="grid gap-2 sm:grid-cols-3">
-          <Stat label={tx('Bordro toplamı', 'Total salary')} value={formatTotals(totals)} tint="#f3effa" />
+          <Stat label={tx('Bordro toplamı', 'Total salary')} value={formatTotals(totals)} tint="color-mix(in srgb, #f3effa var(--tm), transparent)" />
           <Stat label={tx('Son kayıtlı maaş', 'Latest recorded salary')} value={latest ? payrollMoney(latest.amount, latest.currency) : '—'}
-            hint={latest ? monthLabel(latest.period, lang) : undefined} tint="#eef5fa" />
-          <Stat label={tx('Kalan maaş borcu', 'Outstanding salary')} value={formatTotals(due)} tint="#fdf1ec" />
+            hint={latest ? monthLabel(latest.period, lang) : undefined} tint="color-mix(in srgb, #eef5fa var(--tm), transparent)" />
+          <Stat label={tx('Kalan maaş borcu', 'Outstanding salary')} value={formatTotals(due)} tint="color-mix(in srgb, #fdf1ec var(--tm), transparent)" />
         </section>
 
         {series.size > 0 && <section className="print:break-inside-avoid">
@@ -126,7 +126,7 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
               aria-label={tx('Grafik para birimi', 'Chart currency')} onChange={event => setCurrency(event.target.value)}>
               {currencies.map(code => <option key={code}>{code}</option>)}
             </select>}
-            <DashboardArea compact title={tx('Maaş Geçmişi', 'Salary History')} currency={chartCurrency} color="#9479C2"
+            <DashboardArea compact title={tx('Maaş Geçmişi', 'Salary History')} currency={chartCurrency} color="color-mix(in srgb, #9479C2 var(--im), #fff)"
               points={payrollChartPoints(PAYROLL_HISTORY_START, chartEnd, series)} />
         </section>}
 

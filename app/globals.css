@@ -1,3 +1,4 @@
+@layer ember;
 @import "tailwindcss";
 
 /* Same palette as Bondlio. */
@@ -115,3 +116,138 @@ input[type="search"]::-webkit-search-cancel-button {
   pointer-events: auto;
 }
 input[type="search"]::-webkit-search-cancel-button:hover { background-color: #E8673A; }
+
+/* ───────── Ember theme (Şeffaf · Turuncu ışık) ─────────
+   Classic stays as is: --tm and --im are 100%, so color-mix() gives the original colours. */
+:root { --tm: 100%; --im: 100%; --on-brand: #fff; --c-red: #EF4444; --c-green: #16A34A; --c-orange: #C2410C; --c-gray: #8A8A8A; --c-text2: #4A4A4A; }
+
+html[data-theme="ember"] {
+  color-scheme: dark;
+  --tm: 12%; --im: 38%;
+  --brand: #ec9058; --brand-soft: rgba(236,144,88,.14); --on-brand: #2a160a;
+  --ink: #f2ebe5; --muted: #a99c92; --line: rgba(255,235,215,.10); --row: rgba(255,235,215,.06); --bg: transparent;
+  --c-red: #eeaaaa; --c-green: #a8dcb5; --c-orange: #f3bf98; --c-gray: #a99c92; --c-text2: #d9cfc7;
+  --glass: rgba(36,32,29,.42); --glass-strong: rgba(30,27,25,.82);
+  --color-white: rgba(36,32,29,.42);
+  --color-gray-50: rgba(255,240,225,.04); --color-gray-100: rgba(255,240,225,.07); --color-gray-200: rgba(255,240,225,.12); --color-gray-300: rgba(255,240,225,.20); --color-gray-400: #8f857d; --color-gray-500: #a39890; --color-gray-600: #bdb2a9; --color-gray-700: #d6ccc4; --color-gray-800: #e8e0d9; --color-gray-900: #f5efe9;
+  --color-red-50: rgba(248,113,113,.10); --color-red-100: rgba(248,113,113,.16); --color-red-200: rgba(248,113,113,.24); --color-red-300: rgba(248,113,113,.40);
+  --color-red-400: #f98686; --color-red-500: #f98d8d; --color-red-600: #faa3a3; --color-red-700: #fbb1b1; --color-red-800: #fcbfbf; --color-red-900: #fcc9c9;
+  --color-orange-50: rgba(251,146,60,.10); --color-orange-100: rgba(251,146,60,.16); --color-orange-200: rgba(251,146,60,.24); --color-orange-300: rgba(251,146,60,.40);
+  --color-orange-400: #fca259; --color-orange-500: #fca863; --color-orange-600: #fcb880; --color-orange-700: #fdc394; --color-orange-800: #fdcea7; --color-orange-900: #fdd6b5;
+  --color-amber-50: rgba(251,191,36,.10); --color-amber-100: rgba(251,191,36,.16); --color-amber-200: rgba(251,191,36,.24); --color-amber-300: rgba(251,191,36,.40);
+  --color-amber-400: #fcc945; --color-amber-500: #fccc50; --color-amber-600: #fcd571; --color-amber-700: #fddc87; --color-amber-800: #fde29c; --color-amber-900: #fde7ac;
+  --color-yellow-50: rgba(250,204,21,.10); --color-yellow-100: rgba(250,204,21,.16); --color-yellow-200: rgba(250,204,21,.24); --color-yellow-300: rgba(250,204,21,.40);
+  --color-yellow-400: #fbd438; --color-yellow-500: #fbd644; --color-yellow-600: #fcde67; --color-yellow-700: #fce37e; --color-yellow-800: #fde896; --color-yellow-900: #fdeca6;
+  --color-lime-50: rgba(163,230,53,.10); --color-lime-100: rgba(163,230,53,.16); --color-lime-200: rgba(163,230,53,.24); --color-lime-300: rgba(163,230,53,.40);
+  --color-lime-400: #b1ea53; --color-lime-500: #b5eb5d; --color-lime-600: #c3ef7c; --color-lime-700: #ccf190; --color-lime-800: #d6f4a4; --color-lime-900: #dcf6b2;
+  --color-green-50: rgba(74,222,128,.10); --color-green-100: rgba(74,222,128,.16); --color-green-200: rgba(74,222,128,.24); --color-green-300: rgba(74,222,128,.40);
+  --color-green-400: #65e393; --color-green-500: #6ee599; --color-green-600: #89eaac; --color-green-700: #9bedb9; --color-green-800: #aef0c6; --color-green-900: #baf2cf;
+  --color-emerald-50: rgba(52,211,153,.10); --color-emerald-100: rgba(52,211,153,.16); --color-emerald-200: rgba(52,211,153,.24); --color-emerald-300: rgba(52,211,153,.40);
+  --color-emerald-400: #52daa8; --color-emerald-500: #5ddcad; --color-emerald-600: #7be2bd; --color-emerald-700: #8fe7c7; --color-emerald-800: #a4ebd1; --color-emerald-900: #b2eed8;
+  --color-teal-50: rgba(45,212,191,.10); --color-teal-100: rgba(45,212,191,.16); --color-teal-200: rgba(45,212,191,.24); --color-teal-300: rgba(45,212,191,.40);
+  --color-teal-400: #4ddac9; --color-teal-500: #57ddcc; --color-teal-600: #77e3d5; --color-teal-700: #8ce7dc; --color-teal-800: #a1ece2; --color-teal-900: #afefe7;
+  --color-cyan-50: rgba(34,211,238,.10); --color-cyan-100: rgba(34,211,238,.16); --color-cyan-200: rgba(34,211,238,.24); --color-cyan-300: rgba(34,211,238,.40);
+  --color-cyan-400: #43daf1; --color-cyan-500: #4edcf1; --color-cyan-600: #6fe2f4; --color-cyan-700: #85e7f6; --color-cyan-800: #9cebf7; --color-cyan-900: #abeef9;
+  --color-sky-50: rgba(56,189,248,.10); --color-sky-100: rgba(56,189,248,.16); --color-sky-200: rgba(56,189,248,.24); --color-sky-300: rgba(56,189,248,.40);
+  --color-sky-400: #56c7f9; --color-sky-500: #60caf9; --color-sky-600: #7ed4fa; --color-sky-700: #92dbfb; --color-sky-800: #a5e1fc; --color-sky-900: #b3e6fc;
+  --color-blue-50: rgba(96,165,250,.10); --color-blue-100: rgba(96,165,250,.16); --color-blue-200: rgba(96,165,250,.24); --color-blue-300: rgba(96,165,250,.40);
+  --color-blue-400: #78b3fb; --color-blue-500: #80b7fb; --color-blue-600: #98c5fc; --color-blue-700: #a8cefc; --color-blue-800: #b7d7fd; --color-blue-900: #c3ddfd;
+  --color-indigo-50: rgba(129,140,248,.10); --color-indigo-100: rgba(129,140,248,.16); --color-indigo-200: rgba(129,140,248,.24); --color-indigo-300: rgba(129,140,248,.40);
+  --color-indigo-400: #949df9; --color-indigo-500: #9aa3f9; --color-indigo-600: #adb4fa; --color-indigo-700: #bac0fb; --color-indigo-800: #c6cbfc; --color-indigo-900: #cfd3fc;
+  --color-violet-50: rgba(167,139,250,.10); --color-violet-100: rgba(167,139,250,.16); --color-violet-200: rgba(167,139,250,.24); --color-violet-300: rgba(167,139,250,.40);
+  --color-violet-400: #b49cfb; --color-violet-500: #b9a2fb; --color-violet-600: #c6b4fc; --color-violet-700: #cfbffc; --color-violet-800: #d7cbfd; --color-violet-900: #ded3fd;
+  --color-purple-50: rgba(192,132,252,.10); --color-purple-100: rgba(192,132,252,.16); --color-purple-200: rgba(192,132,252,.24); --color-purple-300: rgba(192,132,252,.40);
+  --color-purple-400: #c996fc; --color-purple-500: #cd9dfd; --color-purple-600: #d6affd; --color-purple-700: #dcbbfd; --color-purple-800: #e3c8fe; --color-purple-900: #e7d0fe;
+  --color-fuchsia-50: rgba(232,121,249,.10); --color-fuchsia-100: rgba(232,121,249,.16); --color-fuchsia-200: rgba(232,121,249,.24); --color-fuchsia-300: rgba(232,121,249,.40);
+  --color-fuchsia-400: #eb8dfa; --color-fuchsia-500: #ed94fa; --color-fuchsia-600: #f0a8fb; --color-fuchsia-700: #f2b5fc; --color-fuchsia-800: #f5c3fc; --color-fuchsia-900: #f6ccfd;
+  --color-pink-50: rgba(244,114,182,.10); --color-pink-100: rgba(244,114,182,.16); --color-pink-200: rgba(244,114,182,.24); --color-pink-300: rgba(244,114,182,.40);
+  --color-pink-400: #f687c1; --color-pink-500: #f68ec5; --color-pink-600: #f8a3d0; --color-pink-700: #f9b1d7; --color-pink-800: #fac0de; --color-pink-900: #fbc9e3;
+  --color-rose-50: rgba(251,113,133,.10); --color-rose-100: rgba(251,113,133,.16); --color-rose-200: rgba(251,113,133,.24); --color-rose-300: rgba(251,113,133,.40);
+  --color-rose-400: #fc8697; --color-rose-500: #fc8d9d; --color-rose-600: #fca3b0; --color-rose-700: #fdb1bc; --color-rose-800: #fdbfc8; --color-rose-900: #fdc9d1;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+}
+html[data-theme="ember"] body {
+  background: radial-gradient(ellipse 60% 55% at 55% 90%, #6e3514 0%, #271911 45%, #0d0b0a 80%) fixed, #0d0b0a;
+}
+html[data-theme="ember"] .app-shell { background: transparent; isolation: isolate; }
+html[data-theme="ember"] .app-shell::before {
+  content: ""; position: fixed; left: 38%; top: 48%; width: 640px; height: 460px; border-radius: 50%;
+  background: rgba(240,130,60,.32); filter: blur(120px); pointer-events: none; z-index: -1;
+}
+/* Glass: every white surface (cards, tables, modals, inputs). */
+html[data-theme="ember"] :is(.bg-white, [class*="bg-white/"]) {
+  background-color: var(--glass); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+html[data-theme="ember"] .text-white { color: #fff; }
+html[data-theme="ember"] :is(.fixed, .absolute) :is(.bg-white) { background-color: var(--glass-strong); }
+html[data-theme="ember"] .shadow-lg, html[data-theme="ember"] .shadow-sm { --tw-shadow-color: rgba(0,0,0,.4); }
+html[data-theme="ember"] :is(.bg-brand) { color: var(--on-brand); }
+html[data-theme="ember"] :is(input, select, textarea):not([type="checkbox"]) { color: var(--ink); }
+html[data-theme="ember"] select option { background: #1e1b19; color: var(--ink); }
+html[data-theme="ember"] input[type="checkbox"] { background: rgba(255,240,225,.06); border-color: rgba(255,235,215,.28); }
+html[data-theme="ember"] input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+/* Floating side menu and a see-through header. */
+html[data-theme="ember"] .app-side { margin: 12px 0 12px 12px; height: calc(100% - 24px) !important; border-radius: 24px; border: 1px solid var(--line); }
+html[data-theme="ember"] .app-side .side-head { border-bottom-color: transparent; }
+html[data-theme="ember"] .app-header { background: transparent; backdrop-filter: none; border-bottom-color: transparent; }
+html[data-theme="ember"] .nav-ico { background: rgba(255,240,225,.06) !important; }
+html[data-theme="ember"] .nav-active .nav-ico { background: rgba(42,22,10,.14) !important; }
+html[data-theme="ember"] .logo-img { filter: brightness(0) invert(.92) sepia(.25); }
+/* Fixed-colour (arbitrary) classes become soft pastels. */
+/* In the first layer: an !important there beats Tailwind's !bg-[…] utilities. */
+@layer ember {
+html[data-theme="ember"] [class*="text-[#ad575e]"] { color: color-mix(in srgb, #ad575e 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#854823]"] { color: color-mix(in srgb, #854823 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fdf1ec]"] { background-color: color-mix(in srgb, #fdf1ec 24%, transparent) !important; }
+html[data-theme="ember"] [class*="border-[#5b45a8]"] { border-color: color-mix(in srgb, #5b45a8 25%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#f6f3fc]"] { background-color: color-mix(in srgb, #f6f3fc 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#2f80d8]"] { color: color-mix(in srgb, #2f80d8 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#5b45a8]"] { color: color-mix(in srgb, #5b45a8 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#ffcebd]"] { background-color: color-mix(in srgb, #ffcebd 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#C2410C]"] { color: color-mix(in srgb, #C2410C 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#783d24]"] { color: color-mix(in srgb, #783d24 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fce9e3]"] { background-color: color-mix(in srgb, #fce9e3 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#893e2d]"] { color: color-mix(in srgb, #893e2d 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#e3f2e8]"] { background-color: color-mix(in srgb, #e3f2e8 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#285a41]"] { color: color-mix(in srgb, #285a41 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#23665d]"] { color: color-mix(in srgb, #23665d 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fcf7f3]"] { background-color: color-mix(in srgb, #fcf7f3 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#547c68]"] { color: color-mix(in srgb, #547c68 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#f5d5c0]"] { background-color: color-mix(in srgb, #f5d5c0 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#6d3a06]"] { color: color-mix(in srgb, #6d3a06 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fbece2]"] { background-color: color-mix(in srgb, #fbece2 24%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#fdefe5]"] { background-color: color-mix(in srgb, #fdefe5 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#87390b]"] { color: color-mix(in srgb, #87390b 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#ffe1cd]"] { background-color: color-mix(in srgb, #ffe1cd 24%, transparent) !important; }
+html[data-theme="ember"] [class*="border-[#efd4be]"] { border-color: color-mix(in srgb, #efd4be 25%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#f9dfcb]"] { background-color: color-mix(in srgb, #f9dfcb 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#73431f]"] { color: color-mix(in srgb, #73431f 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fff4e9]"] { background-color: color-mix(in srgb, #fff4e9 24%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#c6efd6]"] { background-color: color-mix(in srgb, #c6efd6 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#14633a]"] { color: color-mix(in srgb, #14633a 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#fbd5d5]"] { background-color: color-mix(in srgb, #fbd5d5 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#8f1d1d]"] { color: color-mix(in srgb, #8f1d1d 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#f7df7a]"] { background-color: color-mix(in srgb, #f7df7a 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#5a4300]"] { color: color-mix(in srgb, #5a4300 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#b56a19]"] { color: color-mix(in srgb, #b56a19 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#644982]"] { color: color-mix(in srgb, #644982 40%, #fff) !important; }
+html[data-theme="ember"] [class*="text-[#3e597e]"] { color: color-mix(in srgb, #3e597e 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#efda91]"] { background-color: color-mix(in srgb, #efda91 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#483716]"] { color: color-mix(in srgb, #483716 40%, #fff) !important; }
+html[data-theme="ember"] [class*="border-[#e9bba0]"] { border-color: color-mix(in srgb, #e9bba0 25%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#fff1e7]"] { background-color: color-mix(in srgb, #fff1e7 24%, transparent) !important; }
+html[data-theme="ember"] [class*="border-[#f0d9ca]"] { border-color: color-mix(in srgb, #f0d9ca 25%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#fff8f3]"] { background-color: color-mix(in srgb, #fff8f3 24%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#896313]"] { background-color: color-mix(in srgb, #896313 55%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#d2e1d8]"] { background-color: color-mix(in srgb, #d2e1d8 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#085b17]"] { color: color-mix(in srgb, #085b17 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#d3a3d9]"] { background-color: color-mix(in srgb, #d3a3d9 24%, transparent) !important; }
+html[data-theme="ember"] [class*="text-[#32208d]"] { color: color-mix(in srgb, #32208d 40%, #fff) !important; }
+html[data-theme="ember"] [class*="bg-[#ffb870]"] { background-color: color-mix(in srgb, #ffb870 24%, transparent) !important; }
+html[data-theme="ember"] [class*="bg-[#f3eef9]"] { background-color: color-mix(in srgb, #f3eef9 24%, transparent) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#fae2d4]"]:hover { background-color: color-mix(in srgb, #fae2d4 24%, transparent) !important; }
+html[data-theme="ember"] [class*="hover:text-[#8f5012]"]:hover { color: color-mix(in srgb, #8f5012 40%, #fff) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#f3eef9]"]:hover { background-color: color-mix(in srgb, #f3eef9 24%, transparent) !important; }
+html[data-theme="ember"] [class*="hover:bg-[#fff3df]"]:hover { background-color: color-mix(in srgb, #fff3df 24%, transparent) !important; }
+html[data-theme="ember"] [class*="hover:text-[#b56a19]"]:hover { color: color-mix(in srgb, #b56a19 40%, #fff) !important; }
+}

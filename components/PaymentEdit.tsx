@@ -83,7 +83,7 @@ export function PaymentEdit({ id, canDelete, deleteOnly = false, onClose, onSave
 
   const input = `${field} w-full mt-1`
   return (
-    <Modal title={tx('Tahsilatı düzenle', 'Edit payment')} icon={<Wallet size={16} color="#16A34A" />} tint={TINT.payments} onClose={onClose}
+    <Modal title={tx('Tahsilatı düzenle', 'Edit payment')} icon={<Wallet size={16} color="color-mix(in srgb, #16A34A var(--im), #fff)" />} tint={TINT.payments} onClose={onClose}
       footer={<div className="w-full flex items-center gap-2">
         {canDelete && p && !p.is_legacy && (confirmDelete
           ? <><span className="text-xs text-red-600">{tx('Silinsin mi? Geri alınamaz.', 'Delete? This cannot be undone.')}</span>
