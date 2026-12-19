@@ -17,7 +17,7 @@ const subscribeWide = (callback: () => void) => {
   return () => query.removeEventListener('change', callback)
 }
 
-/** Page title (and, on wide screens, the page's buttons) go into the top bar next to the menu button. */
+/** Page title goes into the top bar; buttons stay on the page. On wide screens the subtitle becomes an ⓘ tooltip. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
   const slot = useSyncExternalStore(noop, () => document.getElementById('page-title'), () => null)
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia('(min-width: 1024px)').matches, () => false)
@@ -25,18 +25,14 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
     <span className="truncate">{title}</span>
     {subtitle && wide && <span title={subtitle} aria-label={subtitle} className="cursor-help text-muted"><Info size={14} /></span>}
   </h1>
-  if (slot && wide) return createPortal(<div className="flex min-w-0 flex-1 items-center gap-3">
-    {heading}
-    {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
-  </div>, slot)
-  if (slot && !subtitle && !children) return createPortal(heading, slot)
+  if (slot && (!subtitle || wide) && !children) return createPortal(heading, slot)
   return (
     <>
       {slot && createPortal(heading, slot)}
       <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           {!slot && heading}
-          {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+          {subtitle && !wide && <p className="text-xs text-muted">{subtitle}</p>}
         </div>
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>

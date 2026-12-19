@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { ContactForm, type ContactRow } from '@/components/CustomerForms'
@@ -85,10 +86,10 @@ export default function ContactsPage() {
     <div className="mb-3 flex flex-wrap gap-2">
       <input type="search" autoComplete="off" className={field + ' min-w-56 flex-1'} value={query} onChange={e => setQuery(e.target.value)}
         aria-label={tx('Yetkili ara', 'Search contacts')} placeholder={tx('Ad, firma, telefon veya e-posta ara', 'Search name, company, phone or email')} />
-      <select className={field + ' max-w-full'} value={companyId} onChange={e => setCompanyId(e.target.value)} aria-label={tx('Müşteri', 'Customer')}>
+      <FilterSelect className={field + ' max-w-full'} value={companyId} onChange={value => setCompanyId(value)} aria-label={tx('Müşteri', 'Customer')}>
         <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
         {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
-      </select>
+      </FilterSelect>
     </div>
     <Card className="overflow-x-auto">
       {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : rows.length ? (

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import { DateRangeFilter, defaultRange, rangeDates } from '@/components/DateRange'
@@ -80,14 +81,14 @@ export function CustomerAdHistory({ companyId }: { companyId: string }) {
         <input type="search" autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} className={field + ' w-full pl-9'}
           aria-label={tx('Müşteri ara', 'Search customers')} placeholder={tx('Müşteri ara', 'Search customers')} />
       </div>
-      <select aria-label={tx('Müşteri', 'Customer')} className={field} value={company} onChange={e => setCompany(e.target.value)}>
+      <FilterSelect aria-label={tx('Müşteri', 'Customer')} className={field} value={company} onChange={value => setCompany(value)}>
         <option value="">{tx('Tüm müşteriler', 'All customers')}</option>
         {companies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <select aria-label={tx('Platform / Hizmet', 'Platform / Service')} className={field} value={service} onChange={e => setService(e.target.value)}>
+      </FilterSelect>
+      <FilterSelect aria-label={tx('Platform / Hizmet', 'Platform / Service')} className={field} value={service} onChange={value => setService(value)}>
         <option value="">{tx('Tüm platformlar', 'All platforms')}</option>
         {services.map(name => <option key={name}>{name}</option>)}
-      </select>
+      </FilterSelect>
     </Card>
     {error && <Notice tone="red">{error}</Notice>}
     <Card className="overflow-x-auto">

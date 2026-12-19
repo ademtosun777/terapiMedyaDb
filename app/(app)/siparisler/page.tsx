@@ -1,6 +1,7 @@
 'use client'
 
 import { SortTh, useSort } from '@/components/SortTh'
+import { FilterSelect } from '@/components/FilterSelect'
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -188,24 +189,24 @@ function OrdersList() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input type="search" autoComplete="off" value={q} onChange={e => { setPage(0); setQ(e.target.value) }} placeholder={tx('Müşteri, proje veya not ara', 'Search customer, project or note')} className={`${field} w-full pl-9`} />
           </div>
-          <select value={status} onChange={e => change(() => setStatus(e.target.value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
+          <FilterSelect value={status} onChange={value => change(() => setStatus(value as Status))} className={field} aria-label={tx('Durum', 'Status')}>
             <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
             <option value="open">{tx('Ödenmemiş', 'Unpaid')}</option>
             <option value="overdue">{tx('Vadesi geçen', 'Overdue')}</option>
             <option value="paid">{tx('Ödenmiş', 'Paid')}</option>
-          </select>
-          <select value={service} onChange={e => change(() => setService(e.target.value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
+          </FilterSelect>
+          <FilterSelect value={service} onChange={value => change(() => setService(value))} className={`${field} max-w-56`} aria-label={tx('Hizmet', 'Service')}>
             <option value="">{tx('Tüm hizmetler', 'All services')}</option>
             {services.map(s => <option key={s.id} value={s.id}>{tn(s.name)}</option>)}
-          </select>
-          <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
+          </FilterSelect>
+          <FilterSelect value={entity} onChange={value => change(() => setEntity(value))} className={field} aria-label={tx('Şirket', 'Company')}>
             <option value="">{tx('Tüm şirketler', 'All companies')}</option>
             {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-          <select value={currency} onChange={e => change(() => setCurrency(e.target.value))} className={field} aria-label={tx('Para birimi', 'Currency')}>
+          </FilterSelect>
+          <FilterSelect value={currency} onChange={value => change(() => setCurrency(value))} className={field} aria-label={tx('Para birimi', 'Currency')}>
             <option value="">{tx('Tüm para birimleri', 'All currencies')}</option>
             {currencies.map(({ code }) => <option key={code} value={code}>{code}</option>)}
-          </select>
+          </FilterSelect>
         </div>
 
         <Card className="overflow-x-auto">

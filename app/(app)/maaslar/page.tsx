@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import { useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from 'lucide-react'
 import { PagedRows } from '@/components/Pager'
@@ -134,19 +135,19 @@ function PayrollArchive({ matrix = false }: { matrix?: boolean }) {
         {matrix && <button type="button" disabled={Number(year) <= 2022} aria-label={tx('Önceki yıl', 'Previous year')}
           className="grid size-8 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] disabled:opacity-40"
           onClick={() => changeYear(String(Number(year) - 1))}><ChevronLeft size={16} aria-hidden="true" /></button>}
-        <select className={field} value={year} aria-label={tx('Yıl', 'Year')} onChange={event => changeYear(event.target.value)}>
+        <FilterSelect className={field} value={year} aria-label={tx('Yıl', 'Year')} onChange={value => changeYear(value)}>
           {!matrix && <option value="">{tx('Tüm Zamanlar', 'All Time')}</option>}
           {years.map(value => <option key={value}>{value}</option>)}
-        </select>
+        </FilterSelect>
         {matrix && <button type="button" disabled={Number(year) >= yearNow} aria-label={tx('Sonraki yıl', 'Next year')}
           className="grid size-8 place-items-center rounded-lg bg-brand-soft text-[#854823] hover:bg-[#fae2d4] disabled:opacity-40"
           onClick={() => changeYear(String(Number(year) + 1))}><ChevronRight size={16} aria-hidden="true" /></button>}
       </div>
-      {!matrix && year && <select className={field} value={month} aria-label={tx('Ay', 'Month')} onChange={event => setMonth(event.target.value)}>
+      {!matrix && year && <FilterSelect className={field} value={month} aria-label={tx('Ay', 'Month')} onChange={value => setMonth(value)}>
         <option value="">{tx('Tüm aylar', 'All months')}</option>
         {Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0')).filter(value => year !== '2022' || value >= '06').map(value =>
           <option key={value} value={value}>{monthLabel(`${year}-${value}-01`, lang)}</option>)}
-      </select>}
+      </FilterSelect>}
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input type="search" autoComplete="off" className={`${field} pl-9`} value={query} onChange={event => setQuery(event.target.value)}

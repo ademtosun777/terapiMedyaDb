@@ -1,6 +1,7 @@
 'use client'
 
 import { PagedRows } from '@/components/Pager'
+import { FilterSelect } from '@/components/FilterSelect'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 import { AssignedAdSpendForm } from '@/components/AssignedAdSpendForm'
@@ -301,15 +302,15 @@ function StaffAdSpendPanel() {
             placeholder={tx('Müşteri, hizmet veya reklam yöneticisi ara', 'Search customer, service or ad manager')} />
         </div>
         {finance && people.length > 1 && (
-          <select value={who} onChange={e => setWho(e.target.value)} className={field} aria-label={tx('Reklam Yöneticisi', 'Ad manager')}>
+          <FilterSelect value={who} onChange={value => setWho(value)} className={field} aria-label={tx('Reklam Yöneticisi', 'Ad manager')}>
             <option value="">{tx('Tüm reklam yöneticileri', 'All ad managers')}</option>
             {people.map(([n, c]) => <option key={n} value={n}>{n === NONE ? tx('Sorumlu yok', 'No one assigned') : n} ({c})</option>)}
-          </select>
+          </FilterSelect>
         )}
-        <select value={adType} onChange={event => setAdType(event.target.value)} className={field} aria-label={tx('Reklam türü', 'Ad type')}>
+        <FilterSelect value={adType} onChange={value => setAdType(value)} className={field} aria-label={tx('Reklam türü', 'Ad type')}>
           <option value="">{tx('Tüm reklam türleri', 'All ad types')}</option>
           {adTypes.map(name => <option key={name} value={name}>{name}</option>)}
-        </select>
+        </FilterSelect>
         <label className="flex items-center gap-2 text-sm ml-1">
           <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} />
           {tx('Sadece girilmemişler', 'Only missing')}

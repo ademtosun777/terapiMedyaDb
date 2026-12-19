@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button, Card, Empty, Modal, Notice, PeriodPicker, THead, field, th } from '@/components/ui'
@@ -92,10 +93,10 @@ export function OutsourcePayroll({ onOpenPayroll, onCostsChanged }: { onOpenPayr
   return <>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <PeriodPicker value={period} firstYear={2022} onChange={value => { setPeriod(value); setError('') }} />
-      <select className={field} value={selection} onChange={event => setSelection(event.target.value)} aria-label={tx('Dış kaynak', 'Vendor')}>
+      <FilterSelect className={field} value={selection} onChange={value => setSelection(value)} aria-label={tx('Dış kaynak', 'Vendor')}>
         <option value="">{tx('Tüm dış kaynaklar', 'All vendors')}</option>
         {data?.vendors.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-      </select>
+      </FilterSelect>
       <Button variant="ghost" disabled={!current} onClick={() => setEditor({ type: 'vendor', vendor: selection ? selected : undefined })}>
         {selection && selected ? tx('Dış Kaynağı Düzenle', 'Edit Vendor') : tx('Dış Kaynak Ekle', 'Add Vendor')}
       </Button>

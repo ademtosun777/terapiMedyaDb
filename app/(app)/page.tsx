@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Activity, AlertTriangle, BarChart3, ChartPie, Trophy } from 'lucide-react'
@@ -112,10 +113,10 @@ export default function Dashboard() {
   return <>
     <PageHeader title={tx('Genel Bakış', 'Dashboard')}>
       <DateRangeFilter value={range} onChange={setRange} />
-      <select value={entity} onChange={event => setEntity(event.target.value)} className={field} aria-label={tx('Şirket', 'Company')}>
+      <FilterSelect value={entity} onChange={value => setEntity(value)} className={field} aria-label={tx('Şirket', 'Company')}>
         <option value="">{tx('Tüm şirketler', 'All companies')}</option>
         {entities.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select>
+      </FilterSelect>
     </PageHeader>
     {error && <Notice tone="red">{error}</Notice>}
     <div className={`mb-4 grid gap-3 md:grid-cols-2 ${showBalance ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>

@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import { DollarSign, Pencil, Plus, Search, Trash2, UserCheck, UsersRound, UserMinus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { TINT } from '@/lib/format'
@@ -41,7 +42,7 @@ const columns = 'id,full_name,firm,phone,email,address,department_id,start_date,
 
 export default function TeamPage() {
   const { me } = useMe()
-  const { lang, tx } = useLang()
+  const { lang, tx, tn } = useLang()
   const supabase = useMemo(() => createClient(), [])
   const [members, setMembers] = useState<Member[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
@@ -52,6 +53,7 @@ export default function TeamPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [firm, setFirm] = useState('')
+  const [departmentId, setDepartmentId] = useState('')
   const [deleting, setDeleting] = useState<Member | null>(null)
   const [removing, setRemoving] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -84,7 +86,7 @@ export default function TeamPage() {
   const dept = new Map(departments.map(d => [d.id, d.name]))
   const department = (m: Member) => dept.get(m.department_id ?? 0) ?? ''
   const firms = [...new Set(members.flatMap(m => m.firm?.trim() ? [m.firm.trim()] : []))].sort((a, b) => a.localeCompare(b, lang))
-  const firmMembers = members.filter(m => !firm || m.firm?.trim() === firm)
+  const firmMembers = members.filter(m => (!firm || m.firm?.trim() === firm) && (!departmentId || String(m.department_id ?? '') === departmentId))
   const activeCount = firmMembers.filter(m => m.active).length
   const search = query.trim().toLocaleLowerCase(lang)
   const filtered = firmMembers.filter(m =>
@@ -140,15 +142,19 @@ export default function TeamPage() {
         <input type="search" autoComplete="off" className={field + ' w-full pl-9'} value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}
           aria-label={tx('Ekipte ara', 'Search team')} placeholder={tx('Ad, firma, departman veya telefon ara', 'Search name, company, department or phone')} />
       </div>
-      <select className={field + ' min-w-44 max-w-full'} value={firm} onChange={e => { setFirm(e.target.value); setPage(0) }} aria-label={tx('Firma', 'Company')}>
+      <FilterSelect className={field + ' min-w-44 max-w-full'} value={departmentId} onChange={value => { setDepartmentId(value); setPage(0) }} aria-label={tx('Departman', 'Department')}>
+        <option value="">{tx('Tüm departmanlar', 'All departments')}</option>
+        {departments.map(d => <option key={d.id} value={String(d.id)}>{tn(d.name)}</option>)}
+      </FilterSelect>
+      <FilterSelect className={field + ' min-w-44 max-w-full'} value={firm} onChange={value => { setFirm(value); setPage(0) }} aria-label={tx('Firma', 'Company')}>
         <option value="">{tx('Tüm firmalar', 'All companies')}</option>
         {firms.map(name => <option key={name}>{name}</option>)}
-      </select>
-      <select className={field} value={status} onChange={event => chooseStatus(event.target.value)} aria-label={tx('Üye durumu', 'Member status')}>
+      </FilterSelect>
+      <FilterSelect className={field} value={status} onChange={value => chooseStatus(value)} aria-label={tx('Üye durumu', 'Member status')}>
         <option value="">{tx('Tüm durumlar', 'All statuses')}</option>
         <option value="active">{tx('Aktif', 'Active')}</option>
         <option value="inactive">{tx('Pasif', 'Inactive')}</option>
-      </select>
+      </FilterSelect>
     </Card>
     <Card className="overflow-x-auto">
       {loading ? <Empty>{tx('Yükleniyor…', 'Loading…')}</Empty> : sorted.length === 0 ? <Empty>{tx('Ekip üyesi bulunamadı.', 'No team members found.')}</Empty> :

@@ -1,6 +1,7 @@
 'use client'
 
 import { PagedRows } from '@/components/Pager'
+import { FilterSelect } from '@/components/FilterSelect'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
 
@@ -126,9 +127,9 @@ export default function DefinitionsPage() {
           <div className="flex flex-wrap gap-2 px-4 py-3">
             <input type="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Ara…', 'Search…')} className={`${field} w-56`} />
             {meta.parent && (
-              <select value={parentFilter} onChange={e => setParentFilter(e.target.value ? Number(e.target.value) : '')} className={field}>
+              <FilterSelect value={parentFilter} onChange={value => setParentFilter(value ? Number(value) : '')} className={field}>
                 <option value="">{tx('Tümü', 'All')}</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              </FilterSelect>
             )}
           </div>
           {message && <div className="px-4 pb-3"><Notice tone={message.tone}>{message.text}</Notice></div>}

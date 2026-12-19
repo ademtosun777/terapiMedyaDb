@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { PayrollPaymentDialog } from '@/components/PayrollPaymentDialog'
 import { DEFAULT_PAGE_SIZE, Pager } from '@/components/Pager'
@@ -494,11 +495,11 @@ export function PayrollMonthGrid({ initialPeriod, initialRecord, outsourceRevisi
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input type="search" autoComplete="off" className={`${field} w-full sm:w-80`} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }}
         aria-label={tx('Personel ara', 'Search employees')} placeholder={tx('Personel ara', 'Search employees')} />
-      <select className={`${field} w-auto`} value={department} aria-label={tx('Departman', 'Department')}
-        onChange={event => { setDepartment(event.target.value); setPage(0) }}>
+      <FilterSelect className={`${field} w-56`} value={department} aria-label={tx('Departman', 'Department')}
+        onChange={value => { setDepartment(value); setPage(0) }}>
         <option value="">{tx('Tüm departmanlar', 'All departments')}</option>
         {departments.map(name => <option key={name} value={name}>{tn(name)}</option>)}
-      </select>
+      </FilterSelect>
       {focusedRecord && <Button variant="ghost" onClick={() => setFocusedRecord(null)}>{tx('Tüm personeli göster', 'Show all employees')}</Button>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {proposals.length > 0 && <Button variant="ghost" disabled={busy} onClick={() => setDrafts(current =>

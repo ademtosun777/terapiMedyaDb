@@ -1,6 +1,7 @@
 'use client'
 
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
+import { FilterSelect } from '@/components/FilterSelect'
 
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react'
@@ -118,18 +119,18 @@ export default function ExpensesPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={tx('Not, kalem veya kişi ara', 'Search note, item or person')} className={`${field} w-full pl-9`} />
         </div>
-        <select value={type} onChange={e => change(() => setType(e.target.value))} className={field} aria-label={tx('Gider türü', 'Expense type')}>
+        <FilterSelect value={type} onChange={value => change(() => setType(value))} className={field} aria-label={tx('Gider türü', 'Expense type')}>
           <option value="">{tx('Tüm türler', 'All types')}</option>
           {types.map(t => <option key={t.id} value={t.id}>{tn(t.name)}</option>)}
-        </select>
-        <select value={account} onChange={e => change(() => setAccount(e.target.value))} className={field} aria-label={tx('Hesap', 'Account')}>
+        </FilterSelect>
+        <FilterSelect value={account} onChange={value => change(() => setAccount(value))} className={field} aria-label={tx('Hesap', 'Account')}>
           <option value="">{tx('Tüm hesaplar', 'All accounts')}</option>
           {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-        <select value={entity} onChange={e => change(() => setEntity(e.target.value))} className={field} aria-label={tx('Şirket', 'Company')}>
+        </FilterSelect>
+        <FilterSelect value={entity} onChange={value => change(() => setEntity(value))} className={field} aria-label={tx('Şirket', 'Company')}>
           <option value="">{tx('Tüm şirketler', 'All companies')}</option>
           {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
+        </FilterSelect>
       </div>
 
       <Card className="overflow-x-auto">

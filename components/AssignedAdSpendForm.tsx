@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { Check, Lock, RefreshCw } from 'lucide-react'
 import { DeleteAdSpendButton } from '@/components/DeleteAdSpendButton'
@@ -62,10 +63,10 @@ function SpendTable({ period, supabase }: { period: string; supabase: ReturnType
       <div className="flex flex-wrap gap-2">
       <input type="search" autoComplete="off" className={field} value={search} onChange={event => setSearch(event.target.value)}
         aria-label={tx('Klinik veya hizmet ara', 'Search clinic or service')} placeholder={tx('Klinik veya hizmet ara', 'Search clinic or service')} />
-      <select className={field} value={adType} onChange={event => setAdType(event.target.value)} aria-label={tx('Reklam türü', 'Ad type')}>
+      <FilterSelect className={field} value={adType} onChange={value => setAdType(value)} aria-label={tx('Reklam türü', 'Ad type')}>
         <option value="">{tx('Tüm reklam türleri', 'All ad types')}</option>
         {adTypes.map(name => <option key={name} value={name}>{name}</option>)}
-      </select>
+      </FilterSelect>
       <Button variant="ghost" type="button" onClick={() => { setAdType(''); setReload(value => value + 1) }}>
         <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} />{tx('Atamaları yenile', 'Refresh assignments')}</span>
       </Button>

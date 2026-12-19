@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { FilterSelect } from '@/components/FilterSelect'
 import Link from 'next/link'
 import { ArrowLeft, Pencil, Printer } from 'lucide-react'
 import { DashboardArea } from '@/components/DashboardCharts'
@@ -95,10 +96,10 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
         <ArrowLeft size={15} />{tx('Maaşlar', 'Payroll')}
       </Link>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        <select className={field} value={year} aria-label={tx('Bordro yılı', 'Statement year')} onChange={event => setYear(event.target.value)}>
+        <FilterSelect className={field} value={year} aria-label={tx('Bordro yılı', 'Statement year')} onChange={value => setYear(value)}>
           <option value="">{tx('Tüm dönemler', 'All periods')}</option>
           {years.map(value => <option key={value}>{value}</option>)}
-        </select>
+        </FilterSelect>
         <Button onClick={print}><span className="inline-flex items-center gap-1.5"><Printer size={15} />{tx('Yazdır / PDF', 'Print / PDF')}</span></Button>
       </div>
     </div>
