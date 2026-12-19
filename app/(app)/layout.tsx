@@ -216,10 +216,7 @@ function NavGroups({ groups, lang, sidebarOpen, onNavigate }: {
   return (
     <>
       {groups.map(group => (
-        <div key={group.title[0]} className="mb-3">
-          {sidebarOpen && (
-            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{group.title[i]}</p>
-          )}
+        <div key={group.title[0]} className="mb-2 pb-2 border-b border-hairline last:border-0">
           {group.items.map(item => {
             const active = isActive(item.href)
             const Icon = item.icon
