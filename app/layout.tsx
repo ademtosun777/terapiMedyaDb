@@ -10,8 +10,8 @@ const nunito = Nunito({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', 
 const manrope = Manrope({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700', '800'], variable: '--font-manrope' })
 
 export const metadata: Metadata = {
-  title: 'Terapi Medya',
-  description: 'Terapi Medya yönetim sistemi',
+  title: 'Terapi Medya Yönetim Bilgi Sistemi',
+  description: 'Terapi Medya yönetim bilgi sistemi',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
