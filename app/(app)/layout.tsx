@@ -3,7 +3,7 @@
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sun, Moon, HandCoins, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
+import { Inbox, Building2, ClipboardList, Landmark, TrendingDown, LayoutDashboard, CircleDollarSign, List, Layers, Handshake, Gem, Nfc, Megaphone, ReceiptText, UsersRound, LogOut, Menu, X, Sun, Moon, HandCoins, UserRound, ChevronDown, ListChecks, Settings, Wallet, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MeProvider, useMe, type Role } from '@/lib/me'
 import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
@@ -18,6 +18,7 @@ const MENU: { title: [string, string]; items: Item[] }[] = [
   {
     title: ['Çalışma', 'Work'], items: [
       { href: '/', label: ['Genel Bakış', 'Dashboard'], icon: LayoutDashboard, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
+      { href: '/talepler', label: ['Web Talepleri', 'Web Leads'], icon: Inbox, tint: TINT.dashboard, roles: ['admin', 'muhasebe', 'user'] },
     ]
   },
   {
