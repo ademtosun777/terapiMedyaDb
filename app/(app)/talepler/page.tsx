@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Mail, MessageCircle, Phone, Search } from 'lucide-react'
+import { Mail, MessageCircle, Phone, Search, Trash2 } from 'lucide-react'
+import { useMe } from '@/lib/me'
 import { Badge, Card, Empty, Notice, PageHeader, field } from '@/components/ui'
 import { useLang } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/client'
@@ -31,6 +32,8 @@ const SERVICE: Record<string, string> = {
 export default function LeadsPage() {
   const supabase = useMemo(() => createClient(), [])
   const { lang, tx } = useLang()
+  const { me } = useMe()
+  const role = me?.role
   const [rows, setRows] = useState<Lead[] | null>(null)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -47,6 +50,13 @@ export default function LeadsPage() {
     setRows(r => r?.map(x => (x.id === id ? { ...x, ...patch } : x)) ?? null)
     const { error } = await supabase.from('web_leads').update(patch).eq('id', id)
     if (error) setError(error.message)
+  }
+
+  async function remove(r: Lead) {
+    if (!confirm(tx(`${r.name} talebi kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, `Delete the lead from ${r.name} permanently? This cannot be undone.`))) return
+    const { error } = await supabase.from('web_leads').delete().eq('id', r.id)
+    if (error) return setError(error.message)
+    setRows(x => x?.filter(y => y.id !== r.id) ?? null)
   }
 
   const needle = query.toLocaleLowerCase('tr').trim()
@@ -93,6 +103,7 @@ export default function LeadsPage() {
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`tel:${r.phone}`}><Phone size={14} />{r.phone}</a>
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><MessageCircle size={14} />WhatsApp</a>
               {r.email && <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`mailto:${r.email}`}><Mail size={14} />{r.email}</a>}
+              {role === 'admin' && <button type="button" onClick={() => remove(r)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-red-500" aria-label={tx('Talebi sil', 'Delete lead')}><Trash2 size={14} />{tx('Sil', 'Delete')}</button>}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_1fr]">
               <select className={field} value={r.status} onChange={e => update(r.id, { status: e.target.value })} aria-label={tx('Durum', 'Status')}>
