@@ -1,20 +1,16 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Mail, MessageCircle, Phone, Search, Trash2 } from 'lucide-react'
-import { useMe } from '@/lib/me'
+import Link from 'next/link'
+import { Building2, Mail, MessageCircle, Pencil, Phone, Search, Trash2, UserPlus } from 'lucide-react'
+import { ContactForm, CustomerForm } from '@/components/CustomerForms'
+import { LeadForm } from '@/components/LeadForm'
+import { LEAD_SERVICE, leadSummary, type Lead } from '@/lib/leads'
+import { canFinance, useMe } from '@/lib/me'
 import { Badge, Card, Empty, Notice, PageHeader, field } from '@/components/ui'
 import { useLang } from '@/lib/i18n'
 import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
-
-// Web sitelerinden (terapimedya.com, terapimedia.com) gelen teklif talepleri.
-type Lead = {
-  id: number; created_at: string; site: string; lang: string | null; services: string[]
-  pages: string | null; languages: string | null; sector: string | null; budget: string | null; timing: string | null
-  name: string; phone: string; email: string | null; company: string | null; message: string | null
-  page: string | null; source: string | null; utm: Record<string, string>; status: string; notes: string | null
-}
 
 const STATUS: Record<string, { tr: string; en: string; tone: 'brand' | 'blue' | 'amber' | 'green' | 'red' | 'gray' }> = {
   new: { tr: 'Yeni', en: 'New', tone: 'brand' },
@@ -25,10 +21,7 @@ const STATUS: Record<string, { tr: string; en: string; tone: 'brand' | 'blue' | 
   spam: { tr: 'Spam', en: 'Spam', tone: 'red' },
 }
 
-const SERVICE: Record<string, string> = {
-  '360': '360° Dijital Pazarlama', web: 'Web sitesi', seo: 'SEO', geo: 'GEO', ads: 'Reklam',
-  social: 'Sosyal medya', video: 'Video / Foto', identity: 'Kurumsal kimlik', other: 'Emin değil',
-}
+const iconButton = 'grid size-8 place-items-center rounded-lg hover:bg-bg'
 
 export default function LeadsPage() {
   const supabase = useMemo(() => createClient(), [])
@@ -39,6 +32,10 @@ export default function LeadsPage() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<Lead | null>(null)
+  // Lead → customer: first the customer form, then (once saved) the contact form for the person who wrote.
+  const [converting, setConverting] = useState<{ lead: Lead; companyId?: number } | null>(null)
+  const [message, setMessage] = useState<{ text: string; companyId?: number } | null>(null)
 
   useEffect(() => {
     supabase.from('web_leads').select('*').order('created_at', { ascending: false }).limit(500).then(({ data, error }) => {
@@ -69,6 +66,22 @@ export default function LeadsPage() {
     <PageHeader title={tx('Web Talepleri', 'Web Leads')}
       subtitle={tx(`terapimedya.com ve terapimedia.com teklif formundan gelen talepler. ${fresh} yeni talep.`, `Quote requests from terapimedya.com and terapimedia.com. ${fresh} new.`)} />
     {error && <div className="mb-3"><Notice tone="red">{error}</Notice></div>}
+    {message && <div className="mb-3"><Notice tone="green">{message.text}
+      {message.companyId && <> <Link className="underline" href={`/musteriler/${message.companyId}`}>{tx('Müşteri kartını aç', 'Open customer')}</Link></>}</Notice></div>}
+    {editing && <LeadForm key={editing.id} lead={editing} onClose={() => setEditing(null)} onSaved={saved => {
+      setRows(x => x?.map(y => (y.id === saved.id ? saved : y)) ?? null)
+      setEditing(null); setMessage({ text: tx('Talep güncellendi.', 'Lead updated.') })
+    }} />}
+    {converting && !converting.companyId && <CustomerForm onClose={() => setConverting(null)}
+      prefill={{ name: converting.lead.company ?? converting.lead.name, notes: leadSummary(converting.lead), sectorName: converting.lead.sector === 'dental' ? 'Ağız ve Diş Sağlığı' : undefined }}
+      onSaved={(companyId, text) => {
+        setConverting({ lead: converting.lead, companyId })
+        setMessage({ text, companyId })
+        update(converting.lead.id, { company_id: companyId, status: 'won' })
+      }} />}
+    {converting?.companyId && <ContactForm companyId={converting.companyId} hasPrimary={false} onClose={() => setConverting(null)}
+      prefill={{ name: converting.lead.name, phone: converting.lead.phone, email: converting.lead.email ?? '' }}
+      onSaved={() => { setMessage({ text: tx('Müşteri ve yetkili kişi eklendi.', 'Customer and contact added.'), companyId: converting.companyId }); setConverting(null) }} />}
     <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
       <div className="relative min-w-56 flex-1">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -88,15 +101,21 @@ export default function LeadsPage() {
         const wa = r.phone.replace(/\D/g, '')
         return (
           <Card key={r.id} className="p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <p className="font-semibold text-ink">{r.name}{r.company && <span className="font-normal text-muted"> · {r.company}</span>}</p>
                 <p className="mt-0.5 text-xs text-muted">{new Date(r.created_at).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')} · {r.site}{r.source ? ` · ${r.source}` : ''}</p>
               </div>
-              <Badge tone={s.tone}>{lang === 'tr' ? s.tr : s.en}</Badge>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge tone={s.tone}>{lang === 'tr' ? s.tr : s.en}</Badge>
+                {r.company_id ? <Link href={`/musteriler/${r.company_id}`} className={`${iconButton} ml-1 text-green-700`} title={tx('Müşteri kartını aç', 'Open customer')} aria-label={tx('Müşteri kartını aç', 'Open customer')}><Building2 size={15} /></Link>
+                  : canFinance(role) && <button type="button" onClick={() => { setMessage(null); setConverting({ lead: r }) }} className={`${iconButton} ml-1 text-muted hover:text-brand`} title={tx('Müşteri olarak ekle', 'Add as customer')} aria-label={tx('Müşteri olarak ekle', 'Add as customer')}><UserPlus size={15} /></button>}
+                {role && role !== 'reklamci' && <button type="button" onClick={() => { setMessage(null); setEditing(r) }} className={`${iconButton} text-muted hover:text-brand`} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}><Pencil size={15} /></button>}
+                {role === 'admin' && <button type="button" onClick={() => remove(r)} className={`${iconButton} text-muted hover:text-red-500`} title={tx('Sil', 'Delete')} aria-label={tx('Sil', 'Delete')}><Trash2 size={15} /></button>}
+              </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {r.services.map(v => <Badge key={v} tone="brand">{SERVICE[v] ?? v}</Badge>)}
+              {r.services.map(v => <Badge key={v} tone="brand">{LEAD_SERVICE[v] ?? v}</Badge>)}
               {[r.sector, r.budget, r.timing, r.pages, r.languages].filter(Boolean).map(v => <Badge key={v}>{v}</Badge>)}
             </div>
             {r.message && <p className="mt-3 whitespace-pre-wrap text-sm text-ink">{r.message}</p>}
@@ -104,13 +123,12 @@ export default function LeadsPage() {
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`tel:${r.phone}`}><Phone size={14} />{r.phone}</a>
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><MessageCircle size={14} />WhatsApp</a>
               {r.email && <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" {...mailLink(r.email)}><Mail size={14} />{r.email}</a>}
-              {role === 'admin' && <button type="button" onClick={() => remove(r)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-red-500" aria-label={tx('Talebi sil', 'Delete lead')}><Trash2 size={14} />{tx('Sil', 'Delete')}</button>}
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_1fr]">
+            <div className="mt-3 grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <select className={field} value={r.status} onChange={e => update(r.id, { status: e.target.value })} aria-label={tx('Durum', 'Status')}>
                 {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{lang === 'tr' ? v.tr : v.en}</option>)}
               </select>
-              <input className={field} defaultValue={r.notes ?? ''} placeholder={tx('Not ekle', 'Add a note')}
+              <input key={r.notes ?? ''} className={`${field} w-full min-w-0`} defaultValue={r.notes ?? ''} placeholder={tx('Not ekle', 'Add a note')}
                 onBlur={e => e.target.value !== (r.notes ?? '') && update(r.id, { notes: e.target.value || null })} aria-label={tx('Not', 'Note')} />
             </div>
           </Card>

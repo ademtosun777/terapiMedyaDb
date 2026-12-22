@@ -24,22 +24,22 @@ export type ContactRow = {
 const friendly = (msg: string, tx: (a: string, b: string) => string) =>
   msg.includes('companies_name_uq') ? tx('Bu adla bir müşteri zaten var.', 'A customer with this name already exists.') : msg
 
-/** Müşteri ekle / düzenle. onSaved gets the company id. */
-export function CustomerForm({ company, onClose, onSaved }: {
-  company?: CompanyRow | null; onClose: () => void; onSaved: (id: number, text: string) => void
+/** Müşteri ekle / düzenle. onSaved gets the company id. prefill: starting values of a new customer (e.g. from a web lead). */
+export function CustomerForm({ company, prefill, onClose, onSaved }: {
+  company?: CompanyRow | null; prefill?: { name: string; notes: string; sectorName?: string }; onClose: () => void; onSaved: (id: number, text: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx } = useLang()
   const editing = !!company
   const [lookups, setLookups] = useState<(Lookup & { type: string })[]>([])
-  const [name, setName] = useState(company?.name ?? '')
+  const [name, setName] = useState(company?.name ?? prefill?.name ?? '')
   const [sector, setSector] = useState<number | null>(company?.sector_id ?? null)
   const [country, setCountry] = useState<number | null>(company?.country_id ?? null)
   const [city, setCity] = useState<number | null>(company?.city_id ?? null)
   const [source, setSource] = useState<number | null>(company?.source_id ?? null)
   const [since, setSince] = useState(company?.since ?? new Date().toLocaleDateString('sv-SE'))
   const [website, setWebsite] = useState(company?.website ?? '')
-  const [notes, setNotes] = useState(company?.notes ?? '')
+  const [notes, setNotes] = useState(company?.notes ?? prefill?.notes ?? '')
   const [active, setActive] = useState(company?.active ?? true)
   const [legalName, setLegalName] = useState(company?.legal_name ?? '')
   const [taxNumber, setTaxNumber] = useState(company?.tax_number ?? '')
@@ -50,6 +50,8 @@ export function CustomerForm({ company, onClose, onSaved }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  const prefilled = !!prefill
+  const sectorName = prefill?.sectorName
   useEffect(() => {
     supabase.from('lookups').select('id, name, parent_id, type').in('type', ['sector', 'country', 'city', 'customer_source'])
       .eq('active', true).order('sort_order').order('name').then(({ data }) => {
@@ -57,9 +59,11 @@ export function CustomerForm({ company, onClose, onSaved }: {
         setLookups(rows)
         // New customer: Türkiye and Referans by default.
         if (!company) setCountry(c => c ?? rows.find(r => r.type === 'country' && r.name === 'Türkiye')?.id ?? null)
-        if (!company) setSource(s => s ?? rows.find(r => r.type === 'customer_source' && r.name === 'Referans')?.id ?? null)
+        // A web lead is not a referral: its source stays empty for the user to pick.
+        if (!company && sectorName) setSector(s => s ?? rows.find(r => r.type === 'sector' && r.name === sectorName)?.id ?? null)
+        if (!company && !prefilled) setSource(s => s ?? rows.find(r => r.type === 'customer_source' && r.name === 'Referans')?.id ?? null)
       })
-  }, [supabase, company])
+  }, [supabase, company, prefilled, sectorName])
 
   const of = (t: string) => lookups.filter(l => l.type === t)
   const added = (t: string) => (row: Lookup) => setLookups(l => [...l, { ...row, type: t }].sort((a, b) => a.name.localeCompare(b.name, 'tr')))
@@ -156,17 +160,18 @@ export function CustomerForm({ company, onClose, onSaved }: {
 }
 
 /** Kişi ekle / düzenle for a company. A new person can also be an existing contact (e.g. one person, several clinics). */
-export function ContactForm({ companyId, contact, hasPrimary, removeOnly = false, companyName, onClose, onSaved }: {
+export function ContactForm({ companyId, contact, prefill, hasPrimary, removeOnly = false, companyName, onClose, onSaved }: {
   companyId: number; contact?: ContactRow | null; hasPrimary: boolean
+  prefill?: { name: string; phone: string; email: string }
   removeOnly?: boolean; companyName?: string
   onClose: () => void; onSaved: (text: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const { tx } = useLang()
   const editing = !!contact
-  const [name, setName] = useState(contact?.full_name ?? '')
-  const [phone, setPhone] = useState(contact?.phone ?? '')
-  const [email, setEmail] = useState(contact?.email ?? '')
+  const [name, setName] = useState(contact?.full_name ?? prefill?.name ?? '')
+  const [phone, setPhone] = useState(contact?.phone ?? prefill?.phone ?? '')
+  const [email, setEmail] = useState(contact?.email ?? prefill?.email ?? '')
   const [notes, setNotes] = useState(contact?.notes ?? '')
   const [primary, setPrimary] = useState(contact?.is_primary ?? !hasPrimary)
   const [accounting, setAccounting] = useState(contact?.is_accounting ?? false)
