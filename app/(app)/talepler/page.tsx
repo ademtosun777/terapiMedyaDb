@@ -5,6 +5,7 @@ import { Mail, MessageCircle, Phone, Search, Trash2 } from 'lucide-react'
 import { useMe } from '@/lib/me'
 import { Badge, Card, Empty, Notice, PageHeader, field } from '@/components/ui'
 import { useLang } from '@/lib/i18n'
+import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 
 // Web sitelerinden (terapimedya.com, terapimedia.com) gelen teklif talepleri.
@@ -102,7 +103,7 @@ export default function LeadsPage() {
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`tel:${r.phone}`}><Phone size={14} />{r.phone}</a>
               <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><MessageCircle size={14} />WhatsApp</a>
-              {r.email && <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" href={`mailto:${r.email}`}><Mail size={14} />{r.email}</a>}
+              {r.email && <a className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5" {...mailLink(r.email)}><Mail size={14} />{r.email}</a>}
               {role === 'admin' && <button type="button" onClick={() => remove(r)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-red-500" aria-label={tx('Talebi sil', 'Delete lead')}><Trash2 size={14} />{tx('Sil', 'Delete')}</button>}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_1fr]">

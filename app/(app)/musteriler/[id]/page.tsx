@@ -16,6 +16,7 @@ import { CompanyAccounts } from '@/components/CompanyAccounts'
 import { CustomerCollectionPlans } from '@/components/CollectionPlans'
 import { PaymentEdit } from '@/components/PaymentEdit'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
+import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { TINT, invoiceLabel, money, num } from '@/lib/format'
@@ -152,7 +153,7 @@ export default function CustomerCard() {
               {main?.full_name && <span className="inline-flex items-center gap-1 font-semibold"><UserRound size={12} color="var(--brand)" /> <Link className="hover:text-brand" href={'/yetkililer/' + main.id}>{main.full_name}</Link></span>}
               {main?.phone && <a href={`tel:${main.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="var(--brand)" /> {main.phone}</a>}
               {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color="color-mix(in srgb, #16A34A var(--im), #fff)" /> WhatsApp</a>}
-              {main?.email && <a href={`mailto:${main.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="var(--brand)" /> {main.email}</a>}
+              {main?.email && <a {...mailLink(main.email)} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color="var(--brand)" /> {main.email}</a>}
             </div>
             {(c.city || c.country || c.website || c.sector) && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               {(c.city || c.country) && <span className="inline-flex items-center gap-1"><MapPin size={12} color="var(--brand)" /> {[c.city, c.country].filter(Boolean).join(', ')}</span>}

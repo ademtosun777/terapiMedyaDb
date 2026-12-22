@@ -11,6 +11,7 @@ import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, THead, field, th
 import { TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
 import { canFinance, useMe } from '@/lib/me'
+import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 
 type Company = { id: number; name: string }
@@ -112,7 +113,7 @@ export default function ContactsPage() {
               <td className="px-3 py-2 font-semibold"><Link className="hover:text-brand" href={'/yetkililer/' + row.contact_id}>{row.contact.full_name}</Link></td>
               <td className="px-3 py-2"><Link className="hover:text-brand" href={'/musteriler/' + row.company_id}>{names.get(row.company_id) ?? '—'}</Link></td>
               <td className="px-3 py-2">{row.contact.phone ? <a className="hover:text-brand" href={'tel:' + row.contact.phone}>{row.contact.phone}</a> : '—'}</td>
-              <td className="px-3 py-2">{row.contact.email ? <a className="hover:text-brand" href={'mailto:' + row.contact.email}>{row.contact.email}</a> : '—'}</td>
+              <td className="px-3 py-2">{row.contact.email ? <a className="hover:text-brand" {...mailLink(row.contact.email)}>{row.contact.email}</a> : '—'}</td>
               <td className="px-3 py-2">{row.is_primary ? <Badge tone="brand">{tx('Firma Ana Yetkilisi', 'Primary Company Contact')}</Badge> : '—'}</td>
               {finance && <td className="px-2 py-2 text-right whitespace-nowrap"><button type="button"
                 className="rounded-lg p-1.5 text-muted hover:bg-brand-soft hover:text-brand"

@@ -6,6 +6,7 @@ import { ArrowLeft, Building2, Mail, Phone } from 'lucide-react'
 import { Badge, Card, Empty, PageHeader, SummaryStrip, THead, th } from '@/components/ui'
 import { TINT, money } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
+import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 
 // Kişi kartı: one person and every company they are a contact of, with each company's
@@ -84,7 +85,7 @@ export default function PersonCard({ params }: { params: Promise<{ id: string }>
             <p className="flex items-center gap-2"><Phone size={14} className="text-muted" />
               {contact.phone ? <a className="hover:text-brand" href={'tel:' + contact.phone}>{contact.phone}</a> : '—'}</p>
             <p className="flex items-center gap-2 break-all"><Mail size={14} className="text-muted" />
-              {contact.email ? <a className="hover:text-brand" href={'mailto:' + contact.email}>{contact.email}</a> : '—'}</p>
+              {contact.email ? <a className="hover:text-brand" {...mailLink(contact.email)}>{contact.email}</a> : '—'}</p>
             {contact.notes && <p className="text-xs text-gray-600 whitespace-pre-line">{contact.notes}</p>}
           </div>
         </Card>
