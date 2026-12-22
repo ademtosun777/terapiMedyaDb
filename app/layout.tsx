@@ -10,7 +10,7 @@ const nunito = Nunito({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', 
 const manrope = Manrope({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700', '800'], variable: '--font-manrope' })
 
 export const metadata: Metadata = {
-  title: 'Terapi Medya Yönetim Bilgi Sistemi',
+  // The tab title comes from each page (components/PageTitle.tsx).
   description: 'Terapi Medya yönetim bilgi sistemi',
 }
 

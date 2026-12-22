@@ -6,6 +6,7 @@ import { ArrowLeft, Building2, Mail, Phone } from 'lucide-react'
 import { Badge, Card, Empty, PageHeader, SummaryStrip, THead, th } from '@/components/ui'
 import { TINT, money } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
+import { PageTitle } from '@/components/PageTitle'
 import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 
@@ -58,7 +59,7 @@ export default function PersonCard({ params }: { params: Promise<{ id: string }>
     return [...m.entries()].sort((a, b) => curRank(a[0]) - curRank(b[0]))
   }, [balances])
 
-  if (contact === undefined) return <p className="text-sm text-muted">…</p>
+  if (contact === undefined) return <><PageTitle>{tx('Firma Yetkilisi', 'Contact')}</PageTitle><p className="text-sm text-muted">…</p></>
   if (contact === null) return <Empty>{tx('Kişi bulunamadı.', 'Person not found.')}</Empty>
 
   const open = totals.filter(([, t]) => Math.abs(t.remaining) > 0.05)
@@ -69,6 +70,7 @@ export default function PersonCard({ params }: { params: Promise<{ id: string }>
       <Link href="/yetkililer" className="mb-2 inline-flex items-center gap-1 text-xs text-muted hover:text-brand">
         <ArrowLeft size={13} /> {tx('Firma yetkilileri', 'Company contacts')}
       </Link>
+      <PageTitle>{contact.full_name}</PageTitle>
       <PageHeader title={contact.full_name} subtitle={`#${contact.id} · ${tx(`${firms.length} firma`, `${firms.length} ${firms.length === 1 ? 'company' : 'companies'}`)}`} />
 
       <SummaryStrip tint={TINT.customers}

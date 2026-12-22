@@ -10,6 +10,7 @@ import { ROLE_COLOR, TINT, roleLabel } from '@/lib/format'
 import { useLang, type Lang } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
 import { GlobalSearch } from '@/components/GlobalSearch'
+import { PageTitle } from '@/components/PageTitle'
 
 type Item = { href: string; label: [string, string]; icon: typeof LayoutDashboard; tint: string; roles: Role[] }
 
@@ -91,6 +92,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell fixed inset-0 flex overflow-hidden bg-bg">
+      <Suspense fallback={null}><MenuPageTitle lang={lang} /></Suspense>
       {isMobile && sidebarOpen && <div className="fixed inset-0 z-20 bg-black/40" onClick={() => setSidebarOpen(false)} />}
 
       {/* Sidebar */}
@@ -203,6 +205,13 @@ function useIsMobile() {
     () => window.matchMedia(MOBILE).matches,
     () => false,
   )
+}
+
+/** Tab title of the menu pages. Detail pages (one customer, one contact) set their own, with the name in it. */
+function MenuPageTitle({ lang }: { lang: Lang }) {
+  const pathname = usePathname()
+  const label: [string, string] | undefined = pathname === '/profil' ? ['Profilim', 'My profile'] : ALL.find(i => i.href === pathname)?.label
+  return label ? <PageTitle>{label[lang === 'en' ? 1 : 0]}</PageTitle> : null
 }
 
 /** Shows the page only to roles that may open it; the data itself is protected by row level security. */

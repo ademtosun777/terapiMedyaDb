@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, Pencil, Printer } from 'lucide-react'
 import { DashboardArea } from '@/components/DashboardCharts'
 import { SortTh, sortRows, useSort } from '@/components/SortTh'
+import { PageTitle } from '@/components/PageTitle'
 import { Badge, Button, Empty, Stat, field } from '@/components/ui'
 import { payrollMoney, monthLabel, periodOf } from '@/lib/format'
 import { fmtDate, useLang } from '@/lib/i18n'
@@ -91,6 +92,7 @@ export function PayrollEmployeeCard({ name, rows, payments, outsource, embedded 
   }
 
   return <main className={embedded ? 'p-1 print:p-0' : 'mx-auto max-w-[1120px] px-4 py-5 print:p-0'}>
+    {!embedded && <PageTitle>{`${tx('Maaş Bordrosu', 'Payroll Statement')} · ${name}`}</PageTitle>}
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
       {!embedded && <Link href="/maaslar" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-brand">
         <ArrowLeft size={15} />{tx('Maaşlar', 'Payroll')}

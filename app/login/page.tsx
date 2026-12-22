@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { PageTitle } from '@/components/PageTitle'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 
@@ -31,6 +32,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-bg">
+      <PageTitle>{tx('Giriş', 'Sign in')}</PageTitle>
       <div className="bg-white rounded-2xl shadow-sm w-full max-w-md p-8 border border-line relative">
         <div className="absolute top-4 right-4 flex items-center gap-1 p-1 rounded-lg bg-bg border border-line">
           {(['tr', 'en'] as const).map(l => (

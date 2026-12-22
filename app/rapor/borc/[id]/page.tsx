@@ -86,10 +86,6 @@ export default function DebtStatement() {
     : (data?.entities.filter(e => e.iban) ?? []).map(e => ({ ...e, swift: null as string | null, currency: null as string | null, kind: 'bank', account: null as string | null,
         bank_address: null, transfer_method: null }))
 
-  useEffect(() => {
-    if (c) document.title = `${tx('Bakiye Kartı', 'Balance Statement')} · ${c.name} · ${fmtDate(today, lang)}`
-  }, [c, lang, today, tx])
-
   async function downloadJpg() {
     if (!sheet.current || !c || exporting) return
     setExporting(true)
@@ -141,6 +137,8 @@ export default function DebtStatement() {
 
   return (
     <div className="min-h-screen bg-bg print:bg-white">
+      {/* Also the default file name when printing to PDF. */}
+      <title>{[tx('Bakiye Kartı', 'Balance Statement'), ...(c ? [c.name, fmtDate(today, lang)] : [])].join(' · ')}</title>
       {/* Screen-only toolbar */}
       <div className="print:hidden sticky top-0 z-10 bg-white border-b border-line">
         <div className="max-w-[1120px] mx-auto px-4 py-2.5 flex flex-wrap items-center gap-3">

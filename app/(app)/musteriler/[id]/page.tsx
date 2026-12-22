@@ -16,6 +16,7 @@ import { CompanyAccounts } from '@/components/CompanyAccounts'
 import { CustomerCollectionPlans } from '@/components/CollectionPlans'
 import { PaymentEdit } from '@/components/PaymentEdit'
 import { SubscriptionForm, type SubscriptionRow } from '@/components/SubscriptionForm'
+import { PageTitle } from '@/components/PageTitle'
 import { mailLink } from '@/lib/mail'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
@@ -98,7 +99,7 @@ export default function CustomerCard() {
   }
 
   if (error) return <Notice tone="red">{error}</Notice>
-  if (!data) return <p className="text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p>
+  if (!data) return <><PageTitle>{tx('Müşteri', 'Customer')}</PageTitle><p className="text-sm text-muted">{tx('Yükleniyor…', 'Loading…')}</p></>
   if (!data.company) return <Notice tone="red">{tx('Müşteri bulunamadı.', 'Customer not found.')}</Notice>
 
   const c = data.company
@@ -133,6 +134,7 @@ export default function CustomerCard() {
 
   return (
     <div className="space-y-4">
+      <PageTitle>{c.name}</PageTitle>
       <div className="rounded-2xl bg-white border border-line">
         <div className="rounded-t-2xl px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: `linear-gradient(135deg, ${TINT.customers} 0%, color-mix(in srgb, #fdf1ec var(--tm), transparent) 100%)` }}>
           <Link href="/musteriler" className="p-1 rounded-lg hover:bg-white/70 mt-1" title={tx('Müşteriler', 'Customers')}><ArrowLeft size={18} /></Link>
