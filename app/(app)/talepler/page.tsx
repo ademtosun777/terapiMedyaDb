@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Building2, Mail, MessageCircle, Pencil, Phone, Search, Trash2, UserPlus } from 'lucide-react'
 import { ContactForm, CustomerForm } from '@/components/CustomerForms'
 import { LeadForm } from '@/components/LeadForm'
-import { LEAD_SERVICE, leadSummary, type Lead } from '@/lib/leads'
+import { LEAD_DETAILS, LEAD_DETAIL_KEYS, LEAD_SERVICE, leadSummary, type Lead } from '@/lib/leads'
 import { canFinance, useMe } from '@/lib/me'
 import { Badge, Card, Empty, Notice, PageHeader, field } from '@/components/ui'
 import { useLang } from '@/lib/i18n'
@@ -122,7 +122,10 @@ export default function LeadsPage() {
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {r.services.map(v => <Badge key={v} tone="brand">{LEAD_SERVICE[v] ?? v}</Badge>)}
-              {[r.sector, r.budget, r.timing, r.pages, r.languages].filter(Boolean).map(v => <Badge key={v}>{v}</Badge>)}
+              {LEAD_DETAIL_KEYS.map(k => {
+                const value = r[k]
+                return value && <Badge key={k}>{tx(...LEAD_DETAILS[k].label)}: {LEAD_DETAILS[k].options[value] ? tx(...LEAD_DETAILS[k].options[value]) : value}</Badge>
+              })}
             </div>
             {r.message && <p className="mt-3 whitespace-pre-wrap text-sm text-ink">{r.message}</p>}
             <div className="mt-3 flex flex-wrap gap-2 text-sm">

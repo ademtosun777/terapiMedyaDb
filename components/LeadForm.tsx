@@ -5,7 +5,7 @@ import { Inbox } from 'lucide-react'
 import { Button, Modal, Notice, field } from '@/components/ui'
 import { TINT } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
-import { LEAD_SERVICE, type Lead } from '@/lib/leads'
+import { LEAD_DETAILS, LEAD_DETAIL_KEYS, LEAD_SERVICE, type Lead } from '@/lib/leads'
 import { createClient } from '@/lib/supabase/client'
 
 type TextKey = 'name' | 'company' | 'phone' | 'email' | 'sector' | 'budget' | 'timing' | 'pages' | 'languages' | 'message' | 'notes'
@@ -71,11 +71,15 @@ export function LeadForm({ lead, onClose, onSaved }: { lead: Lead; onClose: () =
         </div>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
-        {text('sector', 'Sektör', 'Sector')}
-        {text('budget', 'Bütçe', 'Budget')}
-        {text('timing', 'Zamanlama', 'Timing')}
-        {text('pages', 'Sayfa sayısı', 'Pages')}
-        {text('languages', 'Diller', 'Languages')}
+        {LEAD_DETAIL_KEYS.map(key => (
+          <label key={key} className={label}>{tx(...LEAD_DETAILS[key].label)}
+            <select value={values[key]} onChange={e => setValues(v => ({ ...v, [key]: e.target.value }))} className={`${field} w-full mt-1`}>
+              <option value="">—</option>
+              {Object.entries(LEAD_DETAILS[key].options).map(([code, name]) => <option key={code} value={code}>{tx(...name)}</option>)}
+              {lead[key] && !LEAD_DETAILS[key].options[lead[key]] && <option value={lead[key]}>{lead[key]}</option>}
+            </select>
+          </label>
+        ))}
       </div>
       {area('message', 'Mesaj', 'Message', 4)}
       {area('notes', 'Not', 'Note', 2)}
