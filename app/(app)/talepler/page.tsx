@@ -14,6 +14,8 @@ import { createClient } from '@/lib/supabase/client'
 
 const STATUS: Record<string, { tr: string; en: string; tone: 'brand' | 'blue' | 'amber' | 'green' | 'red' | 'gray' }> = {
   new: { tr: 'Yeni', en: 'New', tone: 'brand' },
+  mailed: { tr: 'Mail gönderildi', en: 'Email sent', tone: 'blue' },
+  called: { tr: 'Arandı', en: 'Called', tone: 'blue' },
   contacted: { tr: 'Görüşüldü', en: 'Contacted', tone: 'blue' },
   proposal: { tr: 'Teklif verildi', en: 'Proposal sent', tone: 'amber' },
   won: { tr: 'Kazanıldı', en: 'Won', tone: 'green' },
@@ -103,13 +105,17 @@ export default function LeadsPage() {
           <Card key={r.id} className="p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="font-semibold text-ink">{r.name}{r.company && <span className="font-normal text-muted"> · {r.company}</span>}</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="font-semibold text-ink">{r.name}{r.company && <span className="font-normal text-muted"> · {r.company}</span>}</p>
+                  {r.status === 'new'
+                    ? <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: '#c2410c', color: '#fff' }}>{lang === 'tr' ? s.tr : s.en}</span>
+                    : <Badge tone={s.tone}>{lang === 'tr' ? s.tr : s.en}</Badge>}
+                </div>
                 <p className="mt-0.5 text-xs text-muted">{new Date(r.created_at).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')} · {r.site}{r.source ? ` · ${r.source}` : ''}</p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Badge tone={s.tone}>{lang === 'tr' ? s.tr : s.en}</Badge>
-                {r.company_id ? <Link href={`/musteriler/${r.company_id}`} className={`${iconButton} ml-1 text-green-700`} title={tx('Müşteri kartını aç', 'Open customer')} aria-label={tx('Müşteri kartını aç', 'Open customer')}><Building2 size={15} /></Link>
-                  : canFinance(role) && <button type="button" onClick={() => { setMessage(null); setConverting({ lead: r }) }} className={`${iconButton} ml-1 text-muted hover:text-brand`} title={tx('Müşteri olarak ekle', 'Add as customer')} aria-label={tx('Müşteri olarak ekle', 'Add as customer')}><UserPlus size={15} /></button>}
+                {r.company_id ? <Link href={`/musteriler/${r.company_id}`} className={`${iconButton} text-green-700`} title={tx('Müşteri kartını aç', 'Open customer')} aria-label={tx('Müşteri kartını aç', 'Open customer')}><Building2 size={15} /></Link>
+                  : canFinance(role) && <button type="button" onClick={() => { setMessage(null); setConverting({ lead: r }) }} className={`${iconButton} text-muted hover:text-brand`} title={tx('Müşteri olarak ekle', 'Add as customer')} aria-label={tx('Müşteri olarak ekle', 'Add as customer')}><UserPlus size={15} /></button>}
                 {role && role !== 'reklamci' && <button type="button" onClick={() => { setMessage(null); setEditing(r) }} className={`${iconButton} text-muted hover:text-brand`} title={tx('Düzenle', 'Edit')} aria-label={tx('Düzenle', 'Edit')}><Pencil size={15} /></button>}
                 {role === 'admin' && <button type="button" onClick={() => remove(r)} className={`${iconButton} text-muted hover:text-red-500`} title={tx('Sil', 'Delete')} aria-label={tx('Sil', 'Delete')}><Trash2 size={15} /></button>}
               </div>
