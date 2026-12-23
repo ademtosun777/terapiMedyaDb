@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { PageTitle } from '@/components/PageTitle'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
+import { useTheme } from '@/lib/theme'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const { lang, setLang, tx } = useLang()
+  const { theme } = useTheme()
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -42,10 +44,10 @@ export default function LoginPage() {
             </button>
           ))}
         </div>
-        {/* The file is 554 × 400 with white space around the logo; 360 × 260 keeps it sharp and fits the card. */}
+        {/* The light file has white lettering, for the dark theme. */}
         <div className="flex justify-center mt-2 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/terapi-logo-login.png" alt="Terapi Medya — creative agency, we love details" />
+          <img src={theme === 'ember' ? '/terapi-logo-login-light.png' : '/terapi-logo-login.png'} width={157} height={200} alt="Terapi Medya — creative agency, we love details" />
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block">
