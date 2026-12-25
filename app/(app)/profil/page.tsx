@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { UserRound, KeyRound, Languages } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { useMe } from '@/lib/me'
+import { canFinance, useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
 import { ROLE_COLOR, roleLabel } from '@/lib/format'
+import { ClaudeConnectCard } from '@/components/ClaudeConnectCard'
 import { Button, Card, Notice, PageHeader, field } from '@/components/ui'
 
 export default function ProfilePage() {
@@ -72,6 +73,8 @@ export default function ProfilePage() {
           <Button onClick={changePassword} disabled={saving || !pw}>{saving ? '…' : tx('Şifreyi değiştir', 'Change password')}</Button>
         </div>
       </Card>
+
+      {canFinance(me?.role) && <ClaudeConnectCard />}
     </div>
   )
 }
