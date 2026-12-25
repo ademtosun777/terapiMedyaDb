@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/jobs/ad-spend/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "ad-spend-import": {
+      "schedule": "0 8,10,12 1 * *",
+      "timezone": "Europe/Istanbul",
+      "function": "api/jobs/ad-spend"
+    }
+  }
+}

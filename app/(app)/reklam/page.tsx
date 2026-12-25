@@ -11,7 +11,7 @@ import { AdPricingEditor } from '@/components/AdPricingEditor'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Check, Lock, Loader2, Pencil, Plus, RefreshCw, Search } from 'lucide-react'
+import { Check, Download, Lock, Loader2, Pencil, Plus, RefreshCw, Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { canFinance, useMe } from '@/lib/me'
 import { useLang } from '@/lib/i18n'
@@ -243,6 +243,8 @@ function StaffAdSpendPanel() {
         <Button variant="ghost" type="button" title={tx('Tabloyu yenile', 'Refresh table')} disabled={loading || Object.values(saving).includes('saving')} onClick={refreshTable}>
           <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} /></span>
         </Button>
+        {finance && <Link href="/reklam/aktarim" title={tx('Panellerden aktarım', 'Import from the panels')} aria-label={tx('Panellerden aktarım', 'Import from the panels')}
+          className="inline-flex rounded-xl border border-line bg-white p-3 text-ink hover:bg-bg"><Download size={14} /></Link>}
         {admin && <Button variant="ghost" onClick={() => { setAssignmentMessage(''); setAssigning(true) }}>
           {tx('Reklam Yöneticisi Ata', 'Assign Ad Manager')}
         </Button>}
