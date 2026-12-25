@@ -243,8 +243,8 @@ function StaffAdSpendPanel() {
         <Button variant="ghost" type="button" title={tx('Tabloyu yenile', 'Refresh table')} disabled={loading || Object.values(saving).includes('saving')} onClick={refreshTable}>
           <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} /></span>
         </Button>
-        {finance && <Link href="/reklam/aktarim" title={tx('Panellerden aktarım', 'Import from the panels')} aria-label={tx('Panellerden aktarım', 'Import from the panels')}
-          className="inline-flex rounded-xl border border-line bg-white p-3 text-ink hover:bg-bg"><Download size={14} /></Link>}
+        {finance && <Link href="/reklam/aktarim"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-white px-3 py-2.5 text-xs font-medium text-ink hover:bg-bg"><Download size={14} />{tx('Panelden Aktar', 'Import from Panel')}</Link>}
         {admin && <Button variant="ghost" onClick={() => { setAssignmentMessage(''); setAssigning(true) }}>
           {tx('Reklam Yöneticisi Ata', 'Assign Ad Manager')}
         </Button>}
