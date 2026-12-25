@@ -3,7 +3,9 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-export type Role = 'admin' | 'muhasebe' | 'reklamci' | 'user'
+import type { Role } from '@/lib/roles'
+
+export { canFinance, type Role } from '@/lib/roles'
 
 export type Me = {
   id: string
@@ -47,4 +49,3 @@ export function useMe() {
   return useContext(MeContext)
 }
 
-export const canFinance = (r: Role | null | undefined) => r === 'admin' || r === 'muhasebe'

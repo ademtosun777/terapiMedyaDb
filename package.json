@@ -13,13 +13,15 @@
     "import:run": "node scripts/import/run.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "html-to-image": "1.11.13",
     "lucide-react": "1.73.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

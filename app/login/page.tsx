@@ -26,7 +26,8 @@ export default function LoginPage() {
       setLoading(false)
       return
     }
-    router.push('/')
+    const request = new URLSearchParams(window.location.search).get('authorization_id')
+    router.push(request ? `/oauth/consent?authorization_id=${encodeURIComponent(request)}` : '/')
     router.refresh()
   }
 
