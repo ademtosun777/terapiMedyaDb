@@ -17,8 +17,15 @@ type Plan = {
   remainder_method: Method; remaining: number; ad_paid: number; remainder_paid: number
   cash_amount: number; cash_paid: number; normal_target: number | null; ad_target: number
   descriptions: Partial<Record<Part, string | null>>
+  vat_on_top: boolean   // orders without VAT: the invoiced amounts are stored excluding VAT, the customer pays the VAT on top
 }
 type Tx = ReturnType<typeof useLang>['tx']
+
+const cents = (amount: number) => Math.round(amount * 100) / 100
+const VAT: Record<Method, number> = { withholding: 1.14, invoiced: 1.2, cash: 1 }
+const partMethod = (plan: Plan, part: Part): Method => part === 'ads' ? 'withholding' : part === 'cash' ? 'cash' : plan.remainder_method
+/** What the customer hands over for an amount of the plan. */
+const collected = (plan: Plan, part: Part, amount: number) => plan.vat_on_top ? cents(Number(amount) * VAT[partMethod(plan, part)]) : Number(amount)
 
 export function collectionMethodLabel(method: CollectionMethod, tx: Tx) {
   switch (method) {
@@ -86,8 +93,8 @@ export function CustomerCollectionPlans({ companyId, revision, adding, onCloseAd
         <span className="inline-flex w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">
           <span>{monthLabel(plan.period, lang)}</span>
           <span className="text-xs font-normal text-gray-600 group-open:hidden">
-            · {money(plan.ad_amount)} ({tx('%14 tevkifatlı', '14% withholding')})
-            {' · '}{money(plan.remainder_amount)} ({plan.normal_target === null ? collectionMethodLabel(plan.remainder_method, tx) : tx('%20 fatura', '20% invoice')})
+            · {money(collected(plan, 'ads', plan.ad_amount))} ({tx('%14 tevkifatlı', '14% withholding')})
+            {' · '}{money(collected(plan, 'remainder', plan.remainder_amount))} ({plan.normal_target === null ? collectionMethodLabel(plan.remainder_method, tx) : tx('%20 fatura', '20% invoice')})
             {plan.normal_target !== null && <> · {money(plan.cash_amount)} ({tx('Manuel', 'Manual')})</>}
           </span>
           <span className="hidden text-xs font-normal text-gray-600 group-open:inline">· {entities[plan.entity_id]} · {tx('Dönem bakiyesi', 'Period balance')} {money(plan.remaining)}</span>
@@ -106,10 +113,12 @@ export function CustomerCollectionPlans({ companyId, revision, adding, onCloseAd
           const amount = Number(part === 'ads' ? plan.ad_amount : part === 'cash' ? plan.cash_amount : plan.remainder_amount)
           const paid = Number(part === 'ads' ? plan.ad_paid : part === 'cash' ? plan.cash_paid : plan.remainder_paid)
           const limit = Math.max(0, Math.min(Number(plan.remaining), Math.round((amount - paid) * 100) / 100))
+          const gross = collected(plan, part, amount)
           return <div key={part} className="rounded-xl border border-line bg-bg px-3 py-2">
             <p className="font-semibold">{plan.descriptions?.[part] ?? collectionPartLabel(part, plan.remainder_method, tx)}</p>
-            <p className="text-xs text-gray-600">{collectionMethodLabel(part === 'ads' ? 'withholding' : part === 'cash' ? 'cash' : plan.remainder_method, tx)}</p>
-            <p className="mt-1 font-bold tabular">{money(amount)}</p>
+            <p className="text-xs text-gray-600">{collectionMethodLabel(partMethod(plan, part), tx)}</p>
+            <p className="mt-1 font-bold tabular">{money(gross)}</p>
+            {gross !== amount && <p className="text-xs text-gray-600">{tx('KDV hariç, borçtan düşen', 'Excl. VAT, taken off the debt')} {money(amount)}</p>}
             {paid > 0 && <p className="text-xs text-gray-600">{tx('Plandan tahsil edilen', 'Collected through plan')} {money(paid)}</p>}
             {limit > 0 && <Button variant="ghost" className="mt-1" onClick={() => setReceiving({ plan, part, limit })}>{tx('Tahsilat gir', 'Record payment')}</Button>}
           </div>
@@ -134,7 +143,7 @@ export function CustomerCollectionPlans({ companyId, revision, adding, onCloseAd
   </>
 }
 
-type PlanPeriod = { period: string; entity_id: number; entity: string; total: number; remaining: number }
+type PlanPeriod = { period: string; entity_id: number; entity: string; total: number; remaining: number; tax: number }
 
 function parsePlanAmount(value: string) {
   const trimmed = value.trim()
@@ -154,8 +163,8 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
   const supabase = useMemo(() => createClient(), [])
   const [periods, setPeriods] = useState<PlanPeriod[]>([])
   const [selected, setSelected] = useState('')
-  const [ads, setAds] = useState(num(plan?.ad_target ?? 0))
-  const [normal, setNormal] = useState(num(plan?.normal_target ?? 0))
+  const [ads, setAds] = useState(num(plan ? collected(plan, 'ads', plan.ad_target) : 0))
+  const [normal, setNormal] = useState(num(plan ? collected(plan, 'remainder', plan.normal_target ?? 0) : 0))
   const [descriptions, setDescriptions] = useState(() => ({
     ads: plan?.descriptions?.ads ?? collectionPartLabel('ads', 'withholding', tx),
     remainder: plan?.descriptions?.remainder ?? collectionPartLabel('remainder', 'invoiced', tx),
@@ -190,7 +199,11 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
   const normalBase = normalValue !== null && Number.isFinite(normalValue) && normalValue >= 0
     ? Math.round(normalValue * 100 / 1.20) / 100
     : null
-  const cash = total - Math.round(Number(adValue) * 100) - Math.round(Number(normalValue) * 100)
+  // Orders without VAT: the customer who asks for an invoice pays the VAT, so only the base comes off the total.
+  const vatOnTop = Boolean(period && Number(period.tax) === 0)
+  const adPart = Number(vatOnTop ? adBase : adValue)
+  const normalPart = Number(vatOnTop ? normalBase : normalValue)
+  const cash = total - Math.round(adPart * 100) - Math.round(normalPart * 100)
   const valid = Boolean(period && adValue !== null && normalValue !== null &&
     Number.isFinite(adValue) && Number.isFinite(normalValue) && adValue >= 0 && normalValue >= 0 && cash >= 0)
 
@@ -200,7 +213,7 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
     setError('')
     const { error } = await supabase.rpc('save_direct_collection_plan', {
       p_company: companyId, p_entity: period.entity_id, p_period: period.period,
-      p_ads: adValue, p_normal: normalValue, p_total: total / 100, p_descriptions: descriptions,
+      p_ads: adPart, p_normal: normalPart, p_total: total / 100, p_descriptions: descriptions,
     })
     setSaving(false)
     if (error) {
@@ -253,7 +266,7 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
           </div>
         </div>
         <button type="button" className="text-xs font-semibold text-brand hover:underline"
-          onClick={() => setNormal(formatPlanAmount(num(Math.max(0, total - Math.round(Number(adValue) * 100)) / 100)))}>
+          onClick={() => setNormal(formatPlanAmount(num(cents(Math.max(0, total - Math.round(adPart * 100)) / 100 * (vatOnTop ? VAT.invoiced : 1)))))}>
           {tx('Kalanın tamamı %20 fatura', 'Invoice the entire remainder with 20% VAT')}
         </button>
       </div>
@@ -263,6 +276,7 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
       <div className="rounded-xl bg-brand-soft p-3 text-sm">
         <p className="font-semibold">{tx('3. Elden tahsilat', '3. Cash collection')}</p>
         <p className="mt-1 text-lg font-bold tabular">{valid ? money(cash / 100) : '—'}</p>
+        {vatOnTop && <p className="text-xs text-gray-600">{tx('Sipariş toplamı − fatura matrahları. Siparişler faturasız olduğu için KDV’yi müşteri öder.', 'Order total − invoice bases. The orders have no VAT, so the customer pays it on top.')}</p>}
         <label className="mt-1 grid gap-1 text-xs text-gray-600">{tx('Elden tahsilat açıklaması', 'Cash collection description')}
           <input className={field} value={descriptions.cash} onChange={e => setDescriptions({ ...descriptions, cash: e.target.value })} />
         </label>
@@ -284,7 +298,11 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   const [requestId] = useState(() => crypto.randomUUID())
   const [amount, setAmount] = useState(num(limit))
   const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE'))
-  const [note, setNote] = useState(plan.descriptions?.[part] ?? collectionPartLabel(part, plan.remainder_method, tx))
+  const [note, setNote] = useState(() => {
+    const text = plan.descriptions?.[part] ?? collectionPartLabel(part, plan.remainder_method, tx)
+    const gross = collected(plan, part, limit)
+    return gross === limit ? text : `${text} + ${tx('KDV', 'VAT')} ${num(gross)}`
+  })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -316,6 +334,9 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
       <Button variant="ghost" disabled={saving} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
       <Button disabled={saving || !account} onClick={save}>{tx('Kaydet', 'Save')}</Button>
     </div>}>
+    {collected(plan, part, limit) !== limit && <Notice>{tx(
+      `Müşteriden KDV dahil ${money(collected(plan, part, limit))} alınır. Buraya KDV hariç ${money(limit)} girilir, borçtan bu düşer.`,
+      `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{tx('Hesap', 'Account')}<select className={field} value={account} onChange={e => setAccount(e.target.value)}>
         <option value="">{tx('Seçin', 'Choose')}</option>
