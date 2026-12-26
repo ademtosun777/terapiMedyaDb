@@ -94,6 +94,10 @@ export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, cr
         : difference > 0 ? overText : tx('borç kalır', 'stays open')}</span>}
     </p>}
     <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
+      <span className="text-xs font-semibold">{tx('Kasaya girecek', 'Goes into the account')}</span>
+      <span className="text-lg font-bold tabular">{money(received ?? 0, receivedCurrency)}</span>
+    </div>
+    <div className="mt-1 flex items-center justify-between gap-3">
       <span className="inline-flex items-center gap-2 text-xs font-semibold">{tx('Borçtan düşülecek', 'Taken off the debt')}{debtPicker}</span>
       <span className="text-lg font-bold tabular">{money(applied ?? 0, debtCurrency)}</span>
     </div>
