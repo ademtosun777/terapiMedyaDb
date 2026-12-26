@@ -132,21 +132,22 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
       <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
       {foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
         <ReceivedMoney tx={tx} debtCurrency={debtCurrency} currency={receivedCurrency} onCurrency={v => { setPickedCurrency(v); setTypedRate(null) }}
-          amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate} />
+          amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate}>
+          {target > 0 && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
+            {selection
+              ? tx(`Seçili siparişleri tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+                `Close the selected orders fully (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)
+              : tx(`Tüm ${debtCurrency} borcunu tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+                `Close the whole ${debtCurrency} debt (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)}
+          </label>}
+        </ReceivedMoney>
         <EquivalentBox tx={tx} debtCurrency={debtCurrency} receivedCurrency={receivedCurrency} received={received} credit={credit} target={target}
           closeFull={closeFull} dayRate={dayRate} overText={tx('avans kalır', 'stays as an advance')}
           debtPicker={!selection && debtCurrencies.length > 1 && <select value={currency} aria-label={tx('Düşülecek borcun para birimi', 'Currency of the debt')}
             onChange={e => { changeCurrency(e.target.value); setTypedRate(null) }} className={`${field} !py-1 !text-xs`}>
             {[...new Set([currency, ...debtCurrencies])].map(c => <option key={c}>{c}</option>)}
           </select>} />
-        {target > 0 && <label className={`flex items-center gap-2 text-sm ${embedded ? '' : 'lg:col-span-2'}`}>
-          <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
-          {selection
-            ? tx(`Seçili siparişleri tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
-              `Close the selected orders fully (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)
-            : tx(`Tüm ${debtCurrency} borcunu tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
-              `Close the whole ${debtCurrency} debt (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)}
-        </label>}
       </div>}
       <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : `grid gap-3 p-4 sm:grid-cols-2 ${foreign ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
         <label className="text-xs font-semibold">{tx('Tarih', 'Date')}

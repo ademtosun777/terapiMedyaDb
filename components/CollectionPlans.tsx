@@ -373,13 +373,14 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
       `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
     {foreign && <div className="mb-3 grid gap-3">
       <ReceivedMoney tx={tx} debtCurrency="TRY" currency={receivedCurrency} onCurrency={v => { setReceivedCurrency(v); setTypedRate(null) }}
-        amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate} />
+        amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate}>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
+          {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
+        </label>
+      </ReceivedMoney>
       <EquivalentBox tx={tx} debtCurrency="TRY" receivedCurrency={receivedCurrency} received={received} credit={credit} target={limit}
         closeFull={closeFull} dayRate={dayRate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
-        {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
-      </label>
     </div>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{tx('Hesap', 'Account')}<select className={field} value={account} onChange={e => setAccount(e.target.value)}>

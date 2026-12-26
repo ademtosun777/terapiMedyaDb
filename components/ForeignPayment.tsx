@@ -36,7 +36,7 @@ export function useDayRate(enabled: boolean, received: string, debt: string, dat
 export function PaymentModes({ tx, foreign, onChange, className = '' }: { tx: Tx; foreign: boolean; onChange: (foreign: boolean) => void; className?: string }) {
   const modes = [
     { on: false, icon: Banknote, label: tx('Normal tahsilat', 'Regular payment') },
-    { on: true, icon: Coins, label: tx('Başka döviz ile tahsilat', 'Payment in another currency') },
+    { on: true, icon: Coins, label: tx('Farklı döviz ile tahsilat', 'Payment in a different currency') },
   ]
   return <div role="group" aria-label={tx('Tahsilat şekli', 'Payment type')} className={`grid grid-cols-2 gap-2 ${className}`}>
     {modes.map(({ on, icon: Icon, label }) => <button key={label} type="button" aria-pressed={foreign === on}
@@ -48,12 +48,12 @@ export function PaymentModes({ tx, foreign, onChange, className = '' }: { tx: Tx
 }
 
 /** The money that came in, in its own tinted block so it is not mixed up with the debt. */
-export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, onAmount, rate, onRate, className = '' }: {
+export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, onAmount, rate, onRate, children }: {
   tx: Tx; debtCurrency: string; currency: string; onCurrency: (v: string) => void
-  amount: string; onAmount: (v: string) => void; rate: string; onRate: (v: string) => void; className?: string
+  amount: string; onAmount: (v: string) => void; rate: string; onRate: (v: string) => void; children?: ReactNode
 }) {
   const input = `${field} mt-1 w-full min-w-0`
-  return <fieldset className={`grid content-start gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 pb-4 pt-3 sm:grid-cols-3 ${className}`}>
+  return <fieldset className="grid content-start gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 pb-4 pt-3 sm:grid-cols-3">
     <p className="text-sm font-bold sm:col-span-3">{tx('Müşteriden gelen para', 'Money received from the customer')}</p>
     <label className="text-xs font-semibold">{tx('Gelen para birimi', 'Received currency')}
       <select value={currency} onChange={e => onCurrency(e.target.value)} className={input}>
@@ -66,6 +66,7 @@ export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, 
     <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
       <input inputMode="decimal" value={rate} onChange={e => onRate(e.target.value)} placeholder="0,0000" className={`${input} text-right tabular`} />
     </label>
+    {children && <div className="sm:col-span-3">{children}</div>}
   </fieldset>
 }
 
