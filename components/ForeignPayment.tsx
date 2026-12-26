@@ -77,28 +77,30 @@ export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, cr
   // Positive is too much, negative too little.
   const difference = credit !== null && target > 0 ? Math.round((credit - target) * 100) / 100 : null
   const applied = closeFull && target > 0 ? target : credit
-  return <div className={`rounded-xl border border-line bg-bg px-4 py-3 ${className}`}>
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-xs font-semibold">{tx(`${debtCurrency} Karşılığı`, `${debtCurrency} equivalent`)}</span>
-      {dayRate !== null && <span className="text-[11px] text-muted tabular">{tx('Seçilen tarihin kuru', 'Rate on the chosen date')}: 1 {receivedCurrency} = {rate4(dayRate)}</span>}
+  return <div className={`grid gap-3 rounded-xl border border-line bg-bg px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] ${className}`}>
+    <div>
+      <p className="text-xs font-semibold">{tx(`${debtCurrency} Karşılığı`, `${debtCurrency} equivalent`)}
+        {dayRate !== null && <span className="font-normal text-muted tabular" title={tx('Seçilen tarihin kuru', 'Rate on the chosen date')}> (1 {receivedCurrency} = {rate4(dayRate)})</span>}</p>
+      <p className="mt-1 text-3xl font-bold tabular leading-tight">{money(credit ?? 0, debtCurrency)}</p>
+      {received && credit !== null && applied ? <p className="mt-1 text-xs text-muted tabular">
+        {tx('Kesilen kur', 'Applied rate')}: 1 {receivedCurrency} = {rate4(applied / received)} {debtCurrency}</p> : null}
+      {difference !== null && <p className={`mt-1 text-sm font-semibold tabular ${difference > 0.05 ? 'text-green-600' : difference < -0.05 ? 'text-red-400' : 'text-muted'}`}>
+        {tx(`${debtCurrency} fark`, `${debtCurrency} difference`)}: {Math.abs(difference) <= 0.05
+          ? tx('yok, borç kapanır', 'none, the debt is closed')
+          : `${difference > 0 ? '+' : '−'}${money(Math.abs(difference), debtCurrency)} ${difference > 0 ? tx('fazla', 'over') : tx('eksik', 'short')}`}
+        {Math.abs(difference) > 0.05 && <span className="font-normal text-muted"> · {closeFull ? tx('yok sayılır, borç kapanır', 'ignored, the debt is closed')
+          : difference > 0 ? overText : tx('borç kalır', 'stays open')}</span>}
+      </p>}
     </div>
-    <p className="mt-1 text-3xl font-bold tabular leading-tight">{money(credit ?? 0, debtCurrency)}</p>
-    {received && credit !== null && applied ? <p className="mt-1 text-xs text-muted tabular">
-      {tx('Kesilen kur', 'Applied rate')}: 1 {receivedCurrency} = {rate4(applied / received)} {debtCurrency}</p> : null}
-    {difference !== null && <p className={`mt-1 text-sm font-semibold tabular ${difference > 0.05 ? 'text-green-600' : difference < -0.05 ? 'text-red-400' : 'text-muted'}`}>
-      {tx(`${debtCurrency} fark`, `${debtCurrency} difference`)}: {Math.abs(difference) <= 0.05
-        ? tx('yok, borç kapanır', 'none, the debt is closed')
-        : `${difference > 0 ? '+' : '−'}${money(Math.abs(difference), debtCurrency)} ${difference > 0 ? tx('fazla', 'over') : tx('eksik', 'short')}`}
-      {Math.abs(difference) > 0.05 && <span className="font-normal text-muted"> · {closeFull ? tx('yok sayılır, borç kapanır', 'ignored, the debt is closed')
-        : difference > 0 ? overText : tx('borç kalır', 'stays open')}</span>}
-    </p>}
-    <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
-      <span className="text-xs font-semibold">{tx('Kasaya girecek', 'Goes into the account')}</span>
-      <span className="text-lg font-bold tabular">{money(received ?? 0, receivedCurrency)}</span>
-    </div>
-    <div className="mt-1 flex items-center justify-between gap-3">
-      <span className="inline-flex items-center gap-2 text-xs font-semibold">{tx('Borçtan düşülecek', 'Taken off the debt')}{debtPicker}</span>
-      <span className="text-lg font-bold tabular">{money(applied ?? 0, debtCurrency)}</span>
-    </div>
+    <dl className="grid min-w-44 content-center gap-2 border-t border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 sm:text-right">
+      <div>
+        <dt className="text-xs font-semibold">{tx('Kasaya girecek', 'Goes into the account')}</dt>
+        <dd className="text-xl font-bold leading-tight text-green-600 tabular">{money(received ?? 0, receivedCurrency)}</dd>
+      </div>
+      <div>
+        <dt className="inline-flex items-center gap-2 text-xs font-semibold">{tx('Borçtan düşülecek', 'Taken off the debt')}{debtPicker}</dt>
+        <dd className="text-xl font-bold leading-tight text-brand tabular">{money(applied ?? 0, debtCurrency)}</dd>
+      </div>
+    </dl>
   </div>
 }
