@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Banknote, Coins, Wallet } from 'lucide-react'
+import { Wallet } from 'lucide-react'
 import { DateInput } from '@/components/DateInput'
+import { EquivalentBox, PaymentModes, rateInput, receivedOptions, useDayRate } from '@/components/ForeignPayment'
 import { Button, Card, field } from '@/components/ui'
 import { TINT, money, num, parseAmount } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
@@ -36,45 +37,25 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   const [foreign, setForeign] = useState(false)
   const [pickedCurrency, setPickedCurrency] = useState('GBP')
   const [receivedAmount, setReceivedAmount] = useState('')
-  const [rateText, setRateText] = useState('')
-  const [rateTouched, setRateTouched] = useState(false)
-  const [dayRate, setDayRate] = useState<number | null>(null)
+  const [typedRate, setTypedRate] = useState<string | null>(null)
   const [closeFull, setCloseFull] = useState(false)
   const debtCurrency = selection?.currency ?? currency
-  const receivedOptions = ['GBP', 'EUR', 'USD', 'AED', 'TRY'].filter(c => c !== debtCurrency)
-  const receivedCurrency = pickedCurrency === debtCurrency ? receivedOptions[0] : pickedCurrency
+  const currencyOptions = receivedOptions(debtCurrency)
+  const receivedCurrency = pickedCurrency === debtCurrency ? currencyOptions[0] : pickedCurrency
+  const dayRate = useDayRate(foreign, receivedCurrency, debtCurrency, date)
+  const rateText = typedRate ?? (dayRate ? rateInput(dayRate) : '')
   const received = parseAmount(receivedAmount)
   const rate = parseAmount(rateText)
   const credit = received && rate ? Math.round(received * rate * 100) / 100 : null
   // What is being paid off: the selected orders, or (Tahsilat +) the whole open balance in that currency.
   const target = selection ? selection.amount : Number(openBalances.find(b => b.currency === debtCurrency)?.remaining ?? 0)
   const applied = closeFull && target > 0 ? target : credit
-  const effectiveRate = applied && received ? applied / received : null
-  // What the money is worth against what is owed: positive is too much, negative too little.
-  const difference = credit !== null && target > 0 ? Math.round((credit - target) * 100) / 100 : null
-  const fmtRate = (v: number) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(v)
 
   function changeCurrency(next: string) {
     if (next === currency) return
     setCurrency(next)
     setAmount(defaultAmount(next))
   }
-
-  // Default rate: the day's rates (TRY per unit) as received currency → debt currency.
-  useEffect(() => {
-    if (!foreign) return
-    let live = true
-    const codes = [receivedCurrency, debtCurrency].filter(c => c !== 'TRY')
-    supabase.from('exchange_rates').select('currency, rate_try, rate_date').in('currency', codes).lte('rate_date', date)
-      .order('rate_date', { ascending: false }).limit(20).then(({ data }) => {
-        if (!live) return
-        const tryOf = (c: string) => c === 'TRY' ? 1 : Number(data?.find(r => r.currency === c)?.rate_try ?? 0)
-        const from = tryOf(receivedCurrency), to = tryOf(debtCurrency)
-        setDayRate(from && to ? from / to : null)
-        if (!rateTouched) setRateText(from && to ? new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: false }).format(from / to) : '')
-      })
-    return () => { live = false }
-  }, [supabase, foreign, rateTouched, receivedCurrency, debtCurrency, date])
 
   useEffect(() => {
     supabase.from('accounts').select('id, name, currency').eq('active', true).order('id')
@@ -137,18 +118,8 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
       : tx(`${money(value, currency)} tahsilat kaydedildi ve açık siparişlere dağıtıldı.`, `${money(value, currency)} payment saved and applied to open orders.`))
   }
 
-  const modes = [
-    { on: false, icon: Banknote, label: tx('Normal tahsilat', 'Regular payment') },
-    { on: true, icon: Coins, label: tx('Başka döviz ile tahsilat', 'Payment in another currency') },
-  ]
   const content = <>
-      <div role="group" aria-label={tx('Tahsilat şekli', 'Payment type')} className={`grid grid-cols-2 gap-2 ${embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'}`}>
-        {modes.map(({ on, icon: Icon, label }) => <button key={label} type="button" aria-pressed={foreign === on}
-          onClick={() => { if (foreign !== on) { setForeign(on); setRateTouched(false) } }}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${foreign === on ? 'border-brand bg-brand/15 text-ink' : 'border-line text-muted hover:bg-bg hover:text-ink'}`}>
-          <Icon size={16} className={foreign === on ? 'text-brand' : ''} />{label}
-        </button>)}
-      </div>
+      <PaymentModes tx={tx} foreign={foreign} onChange={on => { setForeign(on); setTypedRate(null) }} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
       <div className={embedded ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5"}>
         <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
           <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
@@ -177,32 +148,18 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
       </div>
       {foreign && <div className={embedded ? "mt-3 grid gap-3 sm:grid-cols-3" : "grid gap-3 px-4 pb-3 sm:grid-cols-3 lg:grid-cols-5"}>
           <label className="text-xs font-semibold">{tx('Gelen para birimi', 'Received currency')}
-            <select value={receivedCurrency} onChange={e => { setPickedCurrency(e.target.value); setRateTouched(false) }} className={`${field} w-full mt-1`}>
-              {receivedOptions.map(c => <option key={c}>{c}</option>)}
+            <select value={receivedCurrency} onChange={e => { setPickedCurrency(e.target.value); setTypedRate(null) }} className={`${field} w-full mt-1`}>
+              {currencyOptions.map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
             <input inputMode="decimal" value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
           </label>
           <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
-            <input inputMode="decimal" value={rateText} onChange={e => { setRateText(e.target.value); setRateTouched(true) }} placeholder="0,0000" className={`${field} w-full mt-1 text-right tabular`} />
+            <input inputMode="decimal" value={rateText} onChange={e => { setTypedRate(e.target.value) }} placeholder="0,0000" className={`${field} w-full mt-1 text-right tabular`} />
           </label>
-          <div className={`rounded-xl border border-line bg-bg px-4 py-3 ${embedded ? 'sm:col-span-3' : 'sm:col-span-3 lg:col-span-2'}`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-xs font-semibold">{tx(`${debtCurrency} Karşılığı`, `${debtCurrency} equivalent`)}</span>
-              {dayRate !== null && <span className="text-[11px] text-muted tabular">{tx('Günün kuru', 'Day rate')}: 1 {receivedCurrency} = {fmtRate(dayRate)}</span>}
-            </div>
-            <p className="mt-1 text-3xl font-bold tabular leading-tight">{money(credit ?? 0, debtCurrency)}</p>
-            {received && effectiveRate ? <p className="mt-1 text-xs text-muted tabular">
-              {tx('Kesilen kur', 'Applied rate')}: 1 {receivedCurrency} = {fmtRate(effectiveRate)} {debtCurrency}</p> : null}
-            {credit !== null && difference !== null && <p className={`mt-1 text-sm font-semibold tabular ${difference > 0.05 ? 'text-green-600' : difference < -0.05 ? 'text-red-400' : 'text-muted'}`}>
-              {tx(`${debtCurrency} fark`, `${debtCurrency} difference`)}: {Math.abs(difference) <= 0.05
-                ? tx('yok, borç kapanır', 'none, the debt is closed')
-                : `${difference > 0 ? '+' : '−'}${money(Math.abs(difference), debtCurrency)} ${difference > 0 ? tx('fazla', 'over') : tx('eksik', 'short')}`}
-              {Math.abs(difference) > 0.05 && <span className="font-normal text-muted"> · {closeFull ? tx('yok sayılır, borç kapanır', 'ignored, the debt is closed')
-                : difference > 0 ? tx('avans kalır', 'stays as an advance') : tx('borç kalır', 'stays open')}</span>}
-            </p>}
-          </div>
+          <EquivalentBox tx={tx} debtCurrency={debtCurrency} receivedCurrency={receivedCurrency} received={received} credit={credit} target={target}
+            closeFull={closeFull} dayRate={dayRate} overText={tx('avans kalır', 'stays as an advance')} className={embedded ? 'sm:col-span-3' : 'sm:col-span-3 lg:col-span-2'} />
           {target > 0 && <label className={`flex items-center gap-2 text-sm sm:col-span-3 ${embedded ? '' : 'lg:col-span-5'}`}>
             <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
             {selection

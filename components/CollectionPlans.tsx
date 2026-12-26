@@ -7,6 +7,7 @@ import { ClipboardList, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 import { money, monthLabel, num, parseAmount } from '@/lib/format'
+import { EquivalentBox, PaymentModes, rateInput, receivedOptions, useDayRate } from '@/components/ForeignPayment'
 import { Button, Card, Modal, Notice, field } from '@/components/ui'
 
 export type CollectionMethod = 'withholding' | 'invoiced' | 'cash'
@@ -288,7 +289,7 @@ function DirectPlanForm({ companyId, plan, onClose, onSaved }: {
   </Modal>
 }
 
-function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
+export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   plan: Plan; part: Part; limit: number; onClose: () => void; onSaved: () => void
 }) {
   const { tx } = useLang()
@@ -305,6 +306,18 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // Parts with VAT on top are entered without VAT, so they stay in TRY.
+  const canForeign = collected(plan, part, limit) === limit
+  const [foreign, setForeign] = useState(false)
+  const [receivedCurrency, setReceivedCurrency] = useState('GBP')
+  const [receivedAmount, setReceivedAmount] = useState('')
+  const [typedRate, setTypedRate] = useState<string | null>(null)
+  const [closeFull, setCloseFull] = useState(false)
+  const dayRate = useDayRate(foreign, receivedCurrency, 'TRY', date)
+  const rateText = typedRate ?? (dayRate ? rateInput(dayRate) : '')
+  const received = parseAmount(receivedAmount)
+  const rate = parseAmount(rateText)
+  const credit = received && rate ? cents(received * rate) : null
 
   useEffect(() => {
     supabase.from('accounts').select('id,name,kind').eq('active', true).order('name').then(result => {
@@ -313,8 +326,28 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
     })
   }, [supabase])
 
+  async function saveForeign() {
+    if (!account || !date || !received || received <= 0 || !rate || rate <= 0 || credit === null) {
+      return setError(tx('Hesap, tarih, gelen tutar ve kuru girin.', 'Enter an account, date, the amount received and the rate.'))
+    }
+    if (!closeFull && credit > limit) {
+      return setError(tx('Gelen para bu kalemden fazla. Farkı yok saymak için “tam kapat”ı işaretleyin ya da fazlayı avans bırakmak için Tahsilat Ekle’den girin.',
+        'The money is more than this part. Tick “close fully” to ignore the difference, or use Add Payment to keep the rest as an advance.'))
+    }
+    setSaving(true)
+    setError('')
+    const result = await supabase.rpc('record_collection_plan_foreign_payment', {
+      p_plan: plan.id, p_part: part, p_account: Number(account), p_date: date, p_received_currency: receivedCurrency,
+      p_received_amount: received, p_rate: rate, p_close_full: closeFull, p_notes: note, p_request: requestId,
+    })
+    setSaving(false)
+    if (result.error) return setError(result.error.message)
+    onSaved()
+  }
+
   async function save() {
     if (saving) return
+    if (foreign) return saveForeign()
     const value = parseAmount(amount)
     if (!account || !date || value === null || !Number.isFinite(value) || value <= 0 || value > limit) {
       return setError(tx('Hesap, tarih ve geçerli bir tutar girin.', 'Enter an account, date and valid amount.'))
@@ -334,7 +367,8 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
       <Button variant="ghost" disabled={saving} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
       <Button disabled={saving || !account} onClick={save}>{tx('Kaydet', 'Save')}</Button>
     </div>}>
-    {collected(plan, part, limit) !== limit && <Notice>{tx(
+    {canForeign && <PaymentModes tx={tx} foreign={foreign} onChange={on => { setForeign(on); setTypedRate(null); setError('') }} className="mb-3" />}
+    {!canForeign && <Notice>{tx(
       `Müşteriden KDV dahil ${money(collected(plan, part, limit))} alınır. Buraya KDV hariç ${money(limit)} girilir, borçtan bu düşer.`,
       `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
     <div className="grid gap-3 sm:grid-cols-2">
@@ -344,9 +378,23 @@ function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
           .map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select></label>
       <label className="grid gap-1 text-sm">{tx('Tarih', 'Date')}<DateInput className={field} value={date} onChange={e => setDate(e.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{tx('Tutar (TRY)', 'Amount (TRY)')}<input className={field} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{tx('Not', 'Note')}<input className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
+      {!foreign && <label className="grid gap-1 text-sm">{tx('Tutar (TRY)', 'Amount (TRY)')}<input className={field} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>}
+      <label className={`grid gap-1 text-sm ${foreign ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}<input className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>
+    {foreign && <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <label className="grid gap-1 text-sm">{tx('Gelen para birimi', 'Received currency')}<select className={field} value={receivedCurrency}
+        onChange={e => { setReceivedCurrency(e.target.value); setTypedRate(null) }}>{receivedOptions('TRY').map(c => <option key={c}>{c}</option>)}</select></label>
+      <label className="grid gap-1 text-sm">{tx('Gelen tutar', 'Amount received')}<input className={`${field} w-full min-w-0 text-right tabular`} inputMode="decimal" placeholder="0,00"
+        value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{tx('Kur (TRY)', 'Rate (TRY)')}<input className={`${field} w-full min-w-0 text-right tabular`} inputMode="decimal" placeholder="0,0000"
+        value={rateText} onChange={e => setTypedRate(e.target.value)} /></label>
+      <EquivalentBox tx={tx} debtCurrency="TRY" receivedCurrency={receivedCurrency} received={received} credit={credit} target={limit}
+        closeFull={closeFull} dayRate={dayRate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} className="sm:col-span-3" />
+      <label className="flex items-center gap-2 text-sm sm:col-span-3">
+        <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
+        {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
+      </label>
+    </div>}
     {error && <Notice tone="red">{error}</Notice>}
   </Modal>
 }
