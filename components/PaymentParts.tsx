@@ -47,6 +47,8 @@ export function PaymentModes({ tx, foreign, onChange, className = '' }: { tx: Tx
 }
 
 const RECEIVED_BLOCK = 'grid content-start gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 pb-4 pt-3 sm:grid-cols-3'
+/** Account, date and note: the glass box above the money. */
+export const DETAILS_BOX = 'glass-table mb-3 grid gap-3 rounded-xl border border-line bg-gray-50 px-4 pb-4 pt-3 sm:grid-cols-3'
 const SUMMARY_BOX = 'grid gap-3 rounded-xl border border-line bg-bg px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]'
 
 /** The two results of a payment, on the right of the summary box. received null: not shown. */

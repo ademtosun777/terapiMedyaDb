@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
-import { EquivalentBox, PaymentModes, ReceivedMoney, RegularMoney, RemainingBox, receivedOptions, useDayRate } from '@/components/PaymentParts'
+import { DETAILS_BOX, EquivalentBox, PaymentModes, ReceivedMoney, RegularMoney, RemainingBox, receivedOptions, useDayRate } from '@/components/PaymentParts'
 import { Button, field } from '@/components/ui'
 import { money, num, parseAmount } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
@@ -128,6 +128,24 @@ export function PaymentForm({ tx, companyId, balances, selection, onCancel, onSa
 
   return <>
       <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className="mb-3" />
+      <div className={DETAILS_BOX}>
+        <label className="text-xs font-semibold">{tx('Hesap', 'Account')}
+          <select value={accountId} onChange={e => {
+            setAccountId(e.target.value)
+            const a = accounts.find(x => String(x.id) === e.target.value)
+            if (!selection && !foreign && a && a.currency !== 'TRY') changeCurrency(a.currency)
+          }} className={`${field} w-full mt-1`}>
+            <option value="">{tx('Seçin', 'Choose')}</option>
+            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
+          <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
+        </label>
+        <label className="text-xs font-semibold">{tx('Not', 'Note')}
+          <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. dekont no', 'e.g. receipt no')} className={`${field} w-full mt-1`} />
+        </label>
+      </div>
       {!foreign && <div className="mb-3 grid gap-3">
         <RegularMoney tx={tx} currency={debtCurrency} currencies={[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])]}
           onCurrency={selection ? undefined : changeCurrency} amount={selection ? num(selection.amount) : amount} onAmount={selection ? undefined : setAmount}>
@@ -159,24 +177,6 @@ export function PaymentForm({ tx, companyId, balances, selection, onCancel, onSa
             {[...new Set([currency, ...debtCurrencies])].map(c => <option key={c}>{c}</option>)}
           </select>} />
       </div>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
-          <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
-        </label>
-        <label className="text-xs font-semibold">{tx('Hesap', 'Account')}
-          <select value={accountId} onChange={e => {
-            setAccountId(e.target.value)
-            const a = accounts.find(x => String(x.id) === e.target.value)
-            if (!selection && !foreign && a && a.currency !== 'TRY') changeCurrency(a.currency)
-          }} className={`${field} w-full mt-1`}>
-            <option value="">{tx('Seçin', 'Choose')}</option>
-            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-semibold sm:col-span-2">{tx('Not', 'Note')}
-          <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
-        </label>
-      </div>
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
         {error && <span className="text-sm text-red-500">{error}</span>}
         <div className="ml-auto flex gap-2">
