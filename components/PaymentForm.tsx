@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Wallet } from 'lucide-react'
 import { DateInput } from '@/components/DateInput'
-import { EquivalentBox, PaymentModes, rateInput, receivedOptions, useDayRate } from '@/components/ForeignPayment'
+import { EquivalentBox, PaymentModes, ReceivedMoney, rateInput, receivedOptions, useDayRate } from '@/components/ForeignPayment'
 import { Button, Card, field } from '@/components/ui'
 import { TINT, money, num, parseAmount } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
@@ -40,13 +40,13 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   const [typedRate, setTypedRate] = useState<string | null>(null)
   const [closeFull, setCloseFull] = useState(false)
   const debtCurrency = selection?.currency ?? currency
-  const currencyOptions = receivedOptions(debtCurrency)
-  const receivedCurrency = pickedCurrency === debtCurrency ? currencyOptions[0] : pickedCurrency
+  const receivedCurrency = pickedCurrency === debtCurrency ? receivedOptions(debtCurrency)[0] : pickedCurrency
   const dayRate = useDayRate(foreign, receivedCurrency, debtCurrency, date)
   const rateText = typedRate ?? (dayRate ? rateInput(dayRate) : '')
   const received = parseAmount(receivedAmount)
   const rate = parseAmount(rateText)
   const credit = received && rate ? Math.round(received * rate * 100) / 100 : null
+  const debtCurrencies = openBalances.map(balance => balance.currency)
   // What is being paid off: the selected orders, or (Tahsilat +) the whole open balance in that currency.
   const target = selection ? selection.amount : Number(openBalances.find(b => b.currency === debtCurrency)?.remaining ?? 0)
   const applied = closeFull && target > 0 ? target : credit
@@ -61,6 +61,16 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
     supabase.from('accounts').select('id, name, currency').eq('active', true).order('id')
       .then(({ data }) => setAccounts(data ?? []))
   }, [supabase])
+
+  function changeMode(on: boolean) {
+    setForeign(on)
+    setTypedRate(null)
+    setError('')
+    // The debt is what this customer owes, not the currency of an account chosen earlier.
+    if (on && !selection && debtCurrencies.length && !debtCurrencies.includes(currency)) {
+      changeCurrency(debtCurrencies.includes('TRY') ? 'TRY' : debtCurrencies[0])
+    }
+  }
 
   async function saveForeign() {
     if (!accountId) return setError(tx('Hesap seçin.', 'Choose an account.'))
@@ -119,8 +129,26 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   }
 
   const content = <>
-      <PaymentModes tx={tx} foreign={foreign} onChange={on => { setForeign(on); setTypedRate(null) }} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
-      <div className={embedded ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5"}>
+      <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
+      {foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
+        <ReceivedMoney tx={tx} debtCurrency={debtCurrency} currency={receivedCurrency} onCurrency={v => { setPickedCurrency(v); setTypedRate(null) }}
+          amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate} />
+        <EquivalentBox tx={tx} debtCurrency={debtCurrency} receivedCurrency={receivedCurrency} received={received} credit={credit} target={target}
+          closeFull={closeFull} dayRate={dayRate} overText={tx('avans kalır', 'stays as an advance')}
+          debtPicker={!selection && debtCurrencies.length > 1 && <select value={currency} aria-label={tx('Düşülecek borcun para birimi', 'Currency of the debt')}
+            onChange={e => { changeCurrency(e.target.value); setTypedRate(null) }} className={`${field} !py-1 !text-xs`}>
+            {[...new Set([currency, ...debtCurrencies])].map(c => <option key={c}>{c}</option>)}
+          </select>} />
+        {target > 0 && <label className={`flex items-center gap-2 text-sm ${embedded ? '' : 'lg:col-span-2'}`}>
+          <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
+          {selection
+            ? tx(`Seçili siparişleri tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+              `Close the selected orders fully (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)
+            : tx(`Tüm ${debtCurrency} borcunu tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
+              `Close the whole ${debtCurrency} debt (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)}
+        </label>}
+      </div>}
+      <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : `grid gap-3 p-4 sm:grid-cols-2 ${foreign ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
         <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
           <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
         </label>
@@ -128,47 +156,24 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
           <select value={accountId} onChange={e => {
             setAccountId(e.target.value)
             const a = accounts.find(x => String(x.id) === e.target.value)
-            if (!selection && a && a.currency !== 'TRY') changeCurrency(a.currency)
+            if (!selection && !foreign && a && a.currency !== 'TRY') changeCurrency(a.currency)
           }} className={`${field} w-full mt-1`}>
             <option value="">{tx('Seçin', 'Choose')}</option>
             {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
+        {!foreign && <><label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
           <select value={currency} disabled={Boolean(selection)} onChange={e => changeCurrency(e.target.value)} className={`${field} w-full mt-1`}>
             {[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])].map(c => <option key={c}>{c}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold">{foreign ? tx('Borçtan düşülecek', 'Taken off the debt') : tx('Tutar', 'Amount')}
-          <input inputMode="decimal" readOnly={Boolean(selection) || foreign} value={foreign ? (applied !== null ? num(applied) : '') : selection ? num(selection.amount) : amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
-        </label>
-        <label className="text-xs font-semibold">{tx('Not', 'Note')}
+        <label className="text-xs font-semibold">{tx('Tutar', 'Amount')}
+          <input inputMode="decimal" readOnly={Boolean(selection)} value={selection ? num(selection.amount) : amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
+        </label></>}
+        <label className={`text-xs font-semibold ${foreign && embedded ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
         </label>
       </div>
-      {foreign && <div className={embedded ? "mt-3 grid gap-3 sm:grid-cols-3" : "grid gap-3 px-4 pb-3 sm:grid-cols-3 lg:grid-cols-5"}>
-          <label className="text-xs font-semibold">{tx('Gelen para birimi', 'Received currency')}
-            <select value={receivedCurrency} onChange={e => { setPickedCurrency(e.target.value); setTypedRate(null) }} className={`${field} w-full mt-1`}>
-              {currencyOptions.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
-            <input inputMode="decimal" value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
-          </label>
-          <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
-            <input inputMode="decimal" value={rateText} onChange={e => { setTypedRate(e.target.value) }} placeholder="0,0000" className={`${field} w-full mt-1 text-right tabular`} />
-          </label>
-          <EquivalentBox tx={tx} debtCurrency={debtCurrency} receivedCurrency={receivedCurrency} received={received} credit={credit} target={target}
-            closeFull={closeFull} dayRate={dayRate} overText={tx('avans kalır', 'stays as an advance')} className={embedded ? 'sm:col-span-3' : 'sm:col-span-3 lg:col-span-2'} />
-          {target > 0 && <label className={`flex items-center gap-2 text-sm sm:col-span-3 ${embedded ? '' : 'lg:col-span-5'}`}>
-            <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
-            {selection
-              ? tx(`Seçili siparişleri tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
-                `Close the selected orders fully (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)
-              : tx(`Tüm ${debtCurrency} borcunu tam kapat (${money(target, debtCurrency)} düşülür, kur farkı yok sayılır)`,
-                `Close the whole ${debtCurrency} debt (${money(target, debtCurrency)} is taken off; the currency difference is ignored)`)}
-          </label>}
-      </div>}
       <div className={embedded ? "mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3" : "flex flex-wrap items-center gap-3 px-4 pb-4"}>
         {!selection && !foreign && <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />

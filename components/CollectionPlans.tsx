@@ -7,7 +7,7 @@ import { ClipboardList, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 import { money, monthLabel, num, parseAmount } from '@/lib/format'
-import { EquivalentBox, PaymentModes, rateInput, receivedOptions, useDayRate } from '@/components/ForeignPayment'
+import { EquivalentBox, PaymentModes, ReceivedMoney, rateInput, useDayRate } from '@/components/ForeignPayment'
 import { Button, Card, Modal, Notice, field } from '@/components/ui'
 
 export type CollectionMethod = 'withholding' | 'invoiced' | 'cash'
@@ -371,6 +371,16 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
     {!canForeign && <Notice>{tx(
       `Müşteriden KDV dahil ${money(collected(plan, part, limit))} alınır. Buraya KDV hariç ${money(limit)} girilir, borçtan bu düşer.`,
       `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
+    {foreign && <div className="mb-3 grid gap-3">
+      <ReceivedMoney tx={tx} debtCurrency="TRY" currency={receivedCurrency} onCurrency={v => { setReceivedCurrency(v); setTypedRate(null) }}
+        amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate} />
+      <EquivalentBox tx={tx} debtCurrency="TRY" receivedCurrency={receivedCurrency} received={received} credit={credit} target={limit}
+        closeFull={closeFull} dayRate={dayRate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
+        {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
+      </label>
+    </div>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{tx('Hesap', 'Account')}<select className={field} value={account} onChange={e => setAccount(e.target.value)}>
         <option value="">{tx('Seçin', 'Choose')}</option>
@@ -381,20 +391,6 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
       {!foreign && <label className="grid gap-1 text-sm">{tx('Tutar (TRY)', 'Amount (TRY)')}<input className={field} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>}
       <label className={`grid gap-1 text-sm ${foreign ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}<input className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>
-    {foreign && <div className="mt-3 grid gap-3 sm:grid-cols-3">
-      <label className="grid gap-1 text-sm">{tx('Gelen para birimi', 'Received currency')}<select className={field} value={receivedCurrency}
-        onChange={e => { setReceivedCurrency(e.target.value); setTypedRate(null) }}>{receivedOptions('TRY').map(c => <option key={c}>{c}</option>)}</select></label>
-      <label className="grid gap-1 text-sm">{tx('Gelen tutar', 'Amount received')}<input className={`${field} w-full min-w-0 text-right tabular`} inputMode="decimal" placeholder="0,00"
-        value={receivedAmount} onChange={e => setReceivedAmount(e.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{tx('Kur (TRY)', 'Rate (TRY)')}<input className={`${field} w-full min-w-0 text-right tabular`} inputMode="decimal" placeholder="0,0000"
-        value={rateText} onChange={e => setTypedRate(e.target.value)} /></label>
-      <EquivalentBox tx={tx} debtCurrency="TRY" receivedCurrency={receivedCurrency} received={received} credit={credit} target={limit}
-        closeFull={closeFull} dayRate={dayRate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} className="sm:col-span-3" />
-      <label className="flex items-center gap-2 text-sm sm:col-span-3">
-        <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
-        {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
-      </label>
-    </div>}
     {error && <Notice tone="red">{error}</Notice>}
   </Modal>
 }

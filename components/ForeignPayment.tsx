@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Banknote, Coins } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { money } from '@/lib/format'
+import { field } from '@/components/ui'
 
 type Tx = (tr: string, en: string) => string
 const RECEIVED = ['GBP', 'EUR', 'USD', 'AED', 'TRY']
@@ -46,10 +47,32 @@ export function PaymentModes({ tx, foreign, onChange, className = '' }: { tx: Tx
   </div>
 }
 
+/** The money that came in, in its own tinted block so it is not mixed up with the debt. */
+export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, onAmount, rate, onRate, className = '' }: {
+  tx: Tx; debtCurrency: string; currency: string; onCurrency: (v: string) => void
+  amount: string; onAmount: (v: string) => void; rate: string; onRate: (v: string) => void; className?: string
+}) {
+  const input = `${field} mt-1 w-full min-w-0`
+  return <fieldset className={`grid content-start gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 pb-4 pt-3 sm:grid-cols-3 ${className}`}>
+    <p className="text-sm font-bold sm:col-span-3">{tx('Müşteriden gelen para', 'Money received from the customer')}</p>
+    <label className="text-xs font-semibold">{tx('Gelen para birimi', 'Received currency')}
+      <select value={currency} onChange={e => onCurrency(e.target.value)} className={input}>
+        {receivedOptions(debtCurrency).map(c => <option key={c}>{c}</option>)}
+      </select>
+    </label>
+    <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
+      <input inputMode="decimal" value={amount} onChange={e => onAmount(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} />
+    </label>
+    <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
+      <input inputMode="decimal" value={rate} onChange={e => onRate(e.target.value)} placeholder="0,0000" className={`${input} text-right tabular`} />
+    </label>
+  </fieldset>
+}
+
 /** What the received money is worth, the rate applied and how far it is from the debt. */
-export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, credit, target, closeFull, dayRate, overText, className = '' }: {
+export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, credit, target, closeFull, dayRate, overText, debtPicker, className = '' }: {
   tx: Tx; debtCurrency: string; receivedCurrency: string; received: number | null; credit: number | null
-  target: number; closeFull: boolean; dayRate: number | null; overText: string; className?: string
+  target: number; closeFull: boolean; dayRate: number | null; overText: string; debtPicker?: ReactNode; className?: string
 }) {
   // Positive is too much, negative too little.
   const difference = credit !== null && target > 0 ? Math.round((credit - target) * 100) / 100 : null
@@ -57,7 +80,7 @@ export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, cr
   return <div className={`rounded-xl border border-line bg-bg px-4 py-3 ${className}`}>
     <div className="flex items-baseline justify-between gap-3">
       <span className="text-xs font-semibold">{tx(`${debtCurrency} Karşılığı`, `${debtCurrency} equivalent`)}</span>
-      {dayRate !== null && <span className="text-[11px] text-muted tabular">{tx('Günün kuru', 'Day rate')}: 1 {receivedCurrency} = {rate4(dayRate)}</span>}
+      {dayRate !== null && <span className="text-[11px] text-muted tabular">{tx('Seçilen tarihin kuru', 'Rate on the chosen date')}: 1 {receivedCurrency} = {rate4(dayRate)}</span>}
     </div>
     <p className="mt-1 text-3xl font-bold tabular leading-tight">{money(credit ?? 0, debtCurrency)}</p>
     {received && credit !== null && applied ? <p className="mt-1 text-xs text-muted tabular">
@@ -69,5 +92,9 @@ export function EquivalentBox({ tx, debtCurrency, receivedCurrency, received, cr
       {Math.abs(difference) > 0.05 && <span className="font-normal text-muted"> · {closeFull ? tx('yok sayılır, borç kapanır', 'ignored, the debt is closed')
         : difference > 0 ? overText : tx('borç kalır', 'stays open')}</span>}
     </p>}
+    <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
+      <span className="inline-flex items-center gap-2 text-xs font-semibold">{tx('Borçtan düşülecek', 'Taken off the debt')}{debtPicker}</span>
+      <span className="text-lg font-bold tabular">{money(applied ?? 0, debtCurrency)}</span>
+    </div>
   </div>
 }
