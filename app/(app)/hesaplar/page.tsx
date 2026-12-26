@@ -31,6 +31,8 @@ type Movement = {
   day: string; kind: 'payment' | 'expense' | 'transfer_in' | 'transfer_out' | 'move'; ref_id: number
   description: string | null; notes: string | null; currency: string; amount_in: number; amount_out: number; balance: number
 }
+type TransferSource = { id: number; currency: string; amount?: number; notes?: string }
+type AccountChange = { payment_id: number | null; expense_id: number | null; changed_by_name: string | null; changed_at: string; from: { name: string } | null }
 type Tx = (tr: string, en: string) => string
 
 const ICON: Record<Kind, typeof Wallet> = { cash: Wallet, bank: Landmark, personal: UserRound, online: Globe }
@@ -68,7 +70,7 @@ export default function AccountsPage() {
   const [message, setMessage] = useState('')
   const [reload, setReload] = useState(0)
   const [form, setForm] = useState<'transfer' | 'move' | 'new' | 'edit' | null>(null)
-  const [transferSource, setTransferSource] = useState<{ id: number; currency: string } | null>(null)
+  const [transferSource, setTransferSource] = useState<TransferSource | null>(null)
   const [reassign, setReassign] = useState<{ accountId: number; movement: Movement } | null>(null)
   const [showInactive, setShowInactive] = useState(false)
 
@@ -109,7 +111,7 @@ export default function AccountsPage() {
     .reduce<Record<string, number>>((t, l) => { t[l.currency] = (t[l.currency] ?? 0) + l.balance; return t }, {})
   const kindLabel = (k: Kind) => ({ cash: tx('Kasa', 'Cash'), bank: tx('Banka', 'Bank'), personal: tx('Şahsi', 'Personal'), online: tx('Online', 'Online') })[k]
   const choose = (id: number) => { setSelected(id); setTab('moves') }
-  const startTransfer = (source: typeof transferSource = null) => { setMessage(''); setTransferSource(source); setForm('transfer') }
+  const startTransfer = (source: TransferSource | null = null) => { setMessage(''); setTransferSource(source); setForm('transfer') }
   const done = (text: string) => { setForm(null); setMessage(text); setReload(r => r + 1) }
 
   return (
@@ -191,7 +193,7 @@ export default function AccountsPage() {
             </div>
             {(tab === 'moves' || (tab === 'count' && acc.kind !== 'cash')) && <MovesTab key={acc.id} acc={acc} tx={tx} lang={lang} reload={reload}
               onReassign={finance ? movement => setReassign({ accountId: acc.id, movement }) : undefined}
-              onTransfer={finance && acc.active ? currency => startTransfer({ id: acc.id, currency }) : undefined} />}
+              onTransfer={finance && acc.active ? source => startTransfer({ id: acc.id, ...source }) : undefined} />}
             {tab === 'count' && acc.kind === 'cash' && <CountTab key={`c${acc.id}${reload}`} acc={acc} canSave={finance} tx={tx} lang={lang} onSaved={done} />}
             {tab === 'info' && <dl className="grid gap-3 p-4 text-sm sm:grid-cols-2">
               {[
@@ -237,7 +239,7 @@ export default function AccountsPage() {
 /* ───────────── Movements ───────────── */
 function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
   acc: Account; tx: Tx; lang: 'tr' | 'en'; reload: number
-  onReassign?: (movement: Movement) => void; onTransfer?: (currency: string) => void
+  onReassign?: (movement: Movement) => void; onTransfer?: (source: Omit<TransferSource, 'id'>) => void
 }) {
   const { sort: movementSort, toggle: movementToggle } = useSort<'date' | 'kind' | 'desc' | 'incoming' | 'outgoing' | 'balance'>({ key: 'date', dir: 'desc' })
   const supabase = useMemo(() => createClient(), [])
@@ -246,6 +248,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
   const [range, setRange] = useState<Range>(defaultRange('3m'))
   const [rows, setRows] = useState<Movement[] | null>(null)
   const [removed, setRemoved] = useState(0)
+  const [changes, setChanges] = useState<AccountChange[]>([])
 
   async function removeMove(m: Movement) {
     if (!window.confirm(tx('Bu kasa hareketi silinsin mi? Bu işlem geri alınamaz.', 'Delete this cash move? This cannot be undone.'))) return
@@ -261,6 +264,23 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
       .then(({ data }) => { if (live) setRows((data as Movement[]) ?? []) })
     return () => { live = false }
   }, [supabase, acc.id, currency, range, reload, removed])
+
+  // Payments and expenses that were moved here from another account.
+  useEffect(() => {
+    let live = true
+    supabase.from('movement_account_changes')
+      .select('payment_id, expense_id, changed_by_name, changed_at, from:accounts!from_account(name)')
+      .eq('to_account', acc.id).order('changed_at', { ascending: false })
+      .then(({ data }) => { if (live) setChanges((data as unknown as AccountChange[]) ?? []) })
+    return () => { live = false }
+  }, [supabase, acc.id, reload])
+  const changeOf = (m: Movement) => m.kind === 'payment' ? changes.find(c => c.payment_id === m.ref_id)
+    : m.kind === 'expense' ? changes.find(c => c.expense_id === m.ref_id) : undefined
+  const changeText = (m: Movement) => {
+    const c = changeOf(m)
+    if (!c) return null
+    return [tx(`${c.from?.name ?? '?'} hesabından taşındı`, `Moved from ${c.from?.name ?? '?'}`), fmtDate(c.changed_at, lang), c.changed_by_name].filter(Boolean).join(' · ')
+  }
 
   const line = acc.lines.find(l => l.currency === currency)
   const label = (k: Movement['kind']) => ({
@@ -280,7 +300,7 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
           ))}
         </div>
         <DateRangeFilter value={range} onChange={r => { setRows(null); setRange(r) }} />
-        {onTransfer && <Button variant="ghost" className="ml-auto" onClick={() => onTransfer(currency)}>
+        {onTransfer && <Button variant="ghost" className="ml-auto" onClick={() => onTransfer({ currency })}>
           <span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={14} /> {tx('Bu hesaptan virman', 'Transfer from this account')}</span>
         </Button>}
       </div>
@@ -311,14 +331,19 @@ function MovesTab({ acc, tx, lang, reload, onReassign, onTransfer }: {
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(m.day, lang)}</td>
                   <td className="px-3 py-2 whitespace-nowrap"><span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                     {Number(m.amount_in) > 0 ? <ArrowDownLeft size={13} color="color-mix(in srgb, #16A34A var(--im), #fff)" /> : <ArrowUpRight size={13} color="color-mix(in srgb, #EF4444 var(--im), #fff)" />}{label(m.kind)}</span></td>
-                  <td className="px-3 py-2"><p>{m.description}</p>{m.notes && <p className="text-xs text-muted">{m.notes}</p>}</td>
+                  <td className="px-3 py-2"><p>{m.description}</p>{m.notes && <p className="text-xs text-muted">{m.notes}</p>}
+                    {changeText(m) && <p className="text-xs text-brand">{changeText(m)}</p>}</td>
                   <td className="px-3 py-2 text-right tabular text-green-600">{Number(m.amount_in) > 0 ? money(m.amount_in, currency) : ''}</td>
                   <td className="px-3 py-2 text-right tabular text-red-500">{Number(m.amount_out) > 0 ? money(m.amount_out, currency) : ''}</td>
                   <td className="px-3 py-2 text-right tabular font-semibold">{money(m.balance, currency)}</td>
-                  {onReassign && <td className="px-2 text-right">
-                    {(m.kind === 'payment' || m.kind === 'expense') && <button type="button" onClick={() => onReassign(m)}
-                      aria-label={tx('Hesabı değiştir', 'Change account')} title={tx('Hesabı değiştir', 'Change account')}
+                  {onReassign && <td className="whitespace-nowrap px-2 text-right">
+                    {onTransfer && Number(m.amount_in) > 0 && <button type="button"
+                      onClick={() => onTransfer({ currency, amount: Number(m.amount_in), notes: m.kind === 'payment' ? `${m.description} ${tx('tahsilatı', 'payment')}` : undefined })}
+                      aria-label={tx('Başka hesaba virman yap', 'Transfer to another account')} title={tx('Başka hesaba virman yap', 'Transfer to another account')}
                       className="rounded-lg p-1.5 text-gray-600 hover:bg-brand-soft hover:text-brand"><ArrowLeftRight size={15} aria-hidden="true" /></button>}
+                    {(m.kind === 'payment' || m.kind === 'expense') && <button type="button" onClick={() => onReassign(m)}
+                      aria-label={tx('Yanlış kasa, düzelt', 'Wrong account, correct it')} title={tx('Yanlış kasa, düzelt', 'Wrong account, correct it')}
+                      className="rounded-lg p-1.5 text-gray-600 hover:bg-brand-soft hover:text-brand"><Pencil size={15} aria-hidden="true" /></button>}
                     {m.kind === 'move' && <button type="button" onClick={() => removeMove(m)}
                       aria-label={tx('Kasa hareketini sil', 'Delete cash move')} title={tx('Kasa hareketini sil', 'Delete cash move')}
                       className="rounded-lg p-1.5 text-gray-600 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden="true" /></button>}
@@ -340,6 +365,7 @@ function MovementAccountForm({ accountId, movement, accounts, tx, onClose, onSav
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const account = accounts.find(a => String(a.id) === target)
+  const current = accounts.find(a => a.id === accountId)?.name ?? tx('bu hesap', 'this account')
   const opening = account?.lines.find(line => line.currency === movement.currency)?.opening_date
 
   async function save() {
@@ -357,13 +383,14 @@ function MovementAccountForm({ accountId, movement, accounts, tx, onClose, onSav
     onSaved(tx('Hareketin hesabı güncellendi.', 'Movement account updated.') + ' ' + account.name)
   }
 
-  return <Modal title={tx('Hesabı değiştir', 'Change account')} onClose={() => { if (!saving) onClose() }}
+  return <Modal title={tx('Yanlış kasa, düzelt', 'Wrong account, correct it')} onClose={() => { if (!saving) onClose() }}
     footer={<div className="ml-auto flex gap-2">
       <Button variant="ghost" disabled={saving} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
       <Button disabled={!account || saving} onClick={save}>{tx('Kaydet', 'Save')}</Button>
     </div>}>
     <p className="text-sm text-gray-600">{movement.description} · {money(Number(movement.amount_in) || Number(movement.amount_out), movement.currency)}</p>
-    <label className="block text-xs font-semibold">{tx('Yeni hesap', 'New account')}
+    <Notice tone="amber">{tx(`Kayıt baştan yanlış hesaba girildiyse kullanın. ${current} hareketlerinden kalkar, seçtiğiniz hesapta görünür. Para gerçekten hesap değiştirdiyse virman yapın.`, `Use this if the record was entered in the wrong account. It leaves the movements of ${current} and appears in the account you choose. If the money really changed accounts, make a transfer.`)}</Notice>
+    <label className="block text-xs font-semibold">{tx('Doğru hesap', 'Correct account')}
       <select value={target} onChange={e => setTarget(e.target.value)} className={`${field} mt-1 block w-full`}>
         <option value="">{tx('Seçin', 'Choose')}</option>
         {accounts.filter(a => a.id !== accountId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -636,7 +663,7 @@ function AccountForm({ acc, canEdit, tx, onSaved }: { acc: Account | null; canEd
 
 /* ───────────── Transfer (virman / döviz bozdurma) ───────────── */
 function TransferForm({ accounts, source, tx, onClose, onSaved }: {
-  accounts: Account[]; source: { id: number; currency: string } | null; tx: Tx
+  accounts: Account[]; source: TransferSource | null; tx: Tx
   onClose: () => void; onSaved: (t: string) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
@@ -645,9 +672,9 @@ function TransferForm({ accounts, source, tx, onClose, onSaved }: {
   const [to, setTo] = useState<number | null>(null)
   const [toCur, setToCur] = useState(source?.currency ?? 'TRY')
   const [date, setDate] = useState(today())
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(source?.amount ? num(source.amount) : '')
   const [toAmount, setToAmount] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(source?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const fa = accounts.find(a => a.id === from), ta = accounts.find(a => a.id === to)
