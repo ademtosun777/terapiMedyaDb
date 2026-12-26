@@ -7,7 +7,7 @@ import { ClipboardList, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 import { money, monthLabel, num, parseAmount } from '@/lib/format'
-import { EquivalentBox, PaymentModes, ReceivedMoney, rateInput, useDayRate } from '@/components/ForeignPayment'
+import { EquivalentBox, PaymentModes, ReceivedMoney, useDayRate } from '@/components/ForeignPayment'
 import { Button, Card, Modal, Notice, field } from '@/components/ui'
 
 export type CollectionMethod = 'withholding' | 'invoiced' | 'cash'
@@ -311,12 +311,9 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   const [foreign, setForeign] = useState(false)
   const [receivedCurrency, setReceivedCurrency] = useState('GBP')
   const [receivedAmount, setReceivedAmount] = useState('')
-  const [typedRate, setTypedRate] = useState<string | null>(null)
   const [closeFull, setCloseFull] = useState(false)
-  const dayRate = useDayRate(foreign, receivedCurrency, 'TRY', date)
-  const rateText = typedRate ?? (dayRate ? rateInput(dayRate) : '')
+  const rate = useDayRate(foreign, receivedCurrency, 'TRY', date)
   const received = parseAmount(receivedAmount)
-  const rate = parseAmount(rateText)
   const credit = received && rate ? cents(received * rate) : null
 
   useEffect(() => {
@@ -327,9 +324,10 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   }, [supabase])
 
   async function saveForeign() {
-    if (!account || !date || !received || received <= 0 || !rate || rate <= 0 || credit === null) {
-      return setError(tx('Hesap, tarih, gelen tutar ve kuru girin.', 'Enter an account, date, the amount received and the rate.'))
+    if (!account || !date || !received || received <= 0) {
+      return setError(tx('Hesap, tarih ve gelen tutarı girin.', 'Enter an account, date and the amount received.'))
     }
+    if (!rate || credit === null) return setError(tx('Bu tarih için kur bulunamadı. Tarihi kontrol edin.', 'No rate found for this date. Check the date.'))
     if (!closeFull && credit > limit) {
       return setError(tx('Gelen para bu kalemden fazla. Farkı yok saymak için “tam kapat”ı işaretleyin ya da fazlayı avans bırakmak için Tahsilat Ekle’den girin.',
         'The money is more than this part. Tick “close fully” to ignore the difference, or use Add Payment to keep the rest as an advance.'))
@@ -367,20 +365,20 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
       <Button variant="ghost" disabled={saving} onClick={onClose}>{tx('Vazgeç', 'Cancel')}</Button>
       <Button disabled={saving || !account} onClick={save}>{tx('Kaydet', 'Save')}</Button>
     </div>}>
-    {canForeign && <PaymentModes tx={tx} foreign={foreign} onChange={on => { setForeign(on); setTypedRate(null); setError('') }} className="mb-3" />}
+    {canForeign && <PaymentModes tx={tx} foreign={foreign} onChange={on => { setForeign(on); setError('') }} className="mb-3" />}
     {!canForeign && <Notice>{tx(
       `Müşteriden KDV dahil ${money(collected(plan, part, limit))} alınır. Buraya KDV hariç ${money(limit)} girilir, borçtan bu düşer.`,
       `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
     {foreign && <div className="mb-3 grid gap-3">
-      <ReceivedMoney tx={tx} debtCurrency="TRY" currency={receivedCurrency} onCurrency={v => { setReceivedCurrency(v); setTypedRate(null) }}
-        amount={receivedAmount} onAmount={setReceivedAmount} rate={rateText} onRate={setTypedRate}>
+      <ReceivedMoney tx={tx} debtCurrency="TRY" currency={receivedCurrency} onCurrency={setReceivedCurrency}
+        amount={receivedAmount} onAmount={setReceivedAmount} rate={rate}>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={closeFull} onChange={e => setCloseFull(e.target.checked)} />
           {tx(`Bu kalemi tam kapat (${money(limit)} düşülür, kur farkı yok sayılır)`, `Close this part fully (${money(limit)} is taken off; the currency difference is ignored)`)}
         </label>
       </ReceivedMoney>
       <EquivalentBox tx={tx} debtCurrency="TRY" receivedCurrency={receivedCurrency} received={received} credit={credit} target={limit}
-        closeFull={closeFull} dayRate={dayRate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} />
+        closeFull={closeFull} dayRate={rate} overText={tx('bu kaleme sığmaz', 'does not fit this part')} />
     </div>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{tx('Hesap', 'Account')}<select className={field} value={account} onChange={e => setAccount(e.target.value)}>

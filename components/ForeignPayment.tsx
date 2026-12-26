@@ -8,8 +8,7 @@ import { field } from '@/components/ui'
 
 type Tx = (tr: string, en: string) => string
 const RECEIVED = ['GBP', 'EUR', 'USD', 'AED', 'TRY']
-const rate4 = (v: number, useGrouping = true) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping }).format(v)
-export const rateInput = (v: number) => rate4(v, false)
+const rate4 = (v: number) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(v)
 export const receivedOptions = (debtCurrency: string) => RECEIVED.filter(c => c !== debtCurrency)
 
 /** The day's rate from the received currency to the debt currency; null while loading or when there is none. */
@@ -25,7 +24,7 @@ export function useDayRate(enabled: boolean, received: string, debt: string, dat
         if (!live) return
         const tryOf = (c: string) => c === 'TRY' ? 1 : Number(data?.find(r => r.currency === c)?.rate_try ?? 0)
         const from = tryOf(received), to = tryOf(debt)
-        setFound({ key, rate: from && to ? from / to : null })
+        setFound({ key, rate: from && to ? Math.round(from / to * 10000) / 10000 : null })
       })
     return () => { live = false }
   }, [enabled, received, debt, date, key])
@@ -48,9 +47,9 @@ export function PaymentModes({ tx, foreign, onChange, className = '' }: { tx: Tx
 }
 
 /** The money that came in, in its own tinted block so it is not mixed up with the debt. */
-export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, onAmount, rate, onRate, children }: {
+export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, onAmount, rate, children }: {
   tx: Tx; debtCurrency: string; currency: string; onCurrency: (v: string) => void
-  amount: string; onAmount: (v: string) => void; rate: string; onRate: (v: string) => void; children?: ReactNode
+  amount: string; onAmount: (v: string) => void; rate: number | null; children?: ReactNode
 }) {
   const input = `${field} mt-1 w-full min-w-0`
   return <fieldset className="grid content-start gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 pb-4 pt-3 sm:grid-cols-3">
@@ -63,9 +62,9 @@ export function ReceivedMoney({ tx, debtCurrency, currency, onCurrency, amount, 
     <label className="text-xs font-semibold">{tx('Gelen tutar', 'Amount received')}
       <input inputMode="decimal" value={amount} onChange={e => onAmount(e.target.value)} placeholder="0,00" className={`${input} text-right tabular`} />
     </label>
-    <label className="text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
-      <input inputMode="decimal" value={rate} onChange={e => onRate(e.target.value)} placeholder="0,0000" className={`${input} text-right tabular`} />
-    </label>
+    <div className="text-right text-xs font-semibold">{tx(`Kur (${debtCurrency})`, `Rate (${debtCurrency})`)}
+      <p className="mt-1 py-2 text-sm tabular">{rate === null ? '—' : rate4(rate)}</p>
+    </div>
     {children && <div className="sm:col-span-3">{children}</div>}
   </fieldset>
 }
