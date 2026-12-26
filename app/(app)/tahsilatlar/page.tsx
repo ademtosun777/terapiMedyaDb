@@ -197,7 +197,7 @@ export default function PaymentsPage() {
         </label>
         {payer && !selectedBalances && <Empty>{tx('Bakiye yükleniyor…', 'Loading balance…')}</Empty>}
         {selectedBalances?.error && <Notice tone="red">{selectedBalances.error}</Notice>}
-        {selectedBalances?.rows && <PaymentForm key={payer} tx={tx} companyId={Number(payer)} balances={selectedBalances.rows} embedded
+        {selectedBalances?.rows && <PaymentForm key={payer} tx={tx} companyId={Number(payer)} balances={selectedBalances.rows}
           onCancel={() => setAdding(false)} onSaved={text => { setAdding(false); setMessage(text); setPage(0); setRevision(value => value + 1) }} />}
       </Modal>}
       {editing !== null && finance && <PaymentEdit id={editing} canDelete onClose={() => setEditing(null)} onSaved={text => {

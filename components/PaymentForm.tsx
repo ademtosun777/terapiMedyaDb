@@ -1,20 +1,19 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Wallet } from 'lucide-react'
 import { DateInput } from '@/components/DateInput'
 import { EquivalentBox, PaymentModes, ReceivedMoney, RegularMoney, RemainingBox, receivedOptions, useDayRate } from '@/components/PaymentParts'
-import { Button, Card, field } from '@/components/ui'
-import { TINT, money, num, parseAmount } from '@/lib/format'
+import { Button, field } from '@/components/ui'
+import { money, num, parseAmount } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
 
 type Tx = (tr: string, en: string) => string
 export type PaymentBalance = { currency: string; remaining: number | null }
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-/** Tahsilat ekle: the database allocates it to open orders, oldest due date first. */
-export function PaymentForm({ tx, companyId, balances, selection, embedded = false, onCancel, onSaved }: {
-  tx: Tx; companyId: number; balances: PaymentBalance[]; embedded?: boolean; onCancel: () => void; onSaved: (text: string) => void
+/** Tahsilat ekle, shown inside a Modal: the database allocates it to open orders, oldest due date first. */
+export function PaymentForm({ tx, companyId, balances, selection, onCancel, onSaved }: {
+  tx: Tx; companyId: number; balances: PaymentBalance[]; onCancel: () => void; onSaved: (text: string) => void
   selection?: { ids: number[]; currency: string; amount: number }
 }) {
   const supabase = useMemo(() => createClient(), [])
@@ -127,9 +126,9 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
       : tx(`${money(value, currency)} tahsilat kaydedildi ve açık siparişlere dağıtıldı.`, `${money(value, currency)} payment saved and applied to open orders.`))
   }
 
-  const content = <>
-      <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
-      {!foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
+  return <>
+      <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className="mb-3" />
+      {!foreign && <div className="mb-3 grid gap-3">
         <RegularMoney tx={tx} currency={debtCurrency} currencies={[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])]}
           onCurrency={selection ? undefined : changeCurrency} amount={selection ? num(selection.amount) : amount} onAmount={selection ? undefined : setAmount}>
           {selection ? <p className="text-xs text-muted">{tx('Tutar seçtiğiniz siparişlerden geliyor.', 'The amount comes from the selected orders.')}</p>
@@ -141,7 +140,7 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
         <RemainingBox tx={tx} of={selection ? 'orders' : 'customer'} currency={debtCurrency} amount={regular} target={target} applied={selection || auto ? Math.min(regular, target) : 0}
           overText={tx('avans kalır', 'stays as an advance')} />
       </div>}
-      {foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
+      {foreign && <div className="mb-3 grid gap-3">
         <ReceivedMoney tx={tx} debtCurrency={debtCurrency} currency={receivedCurrency} onCurrency={setPickedCurrency}
           amount={receivedAmount} onAmount={setReceivedAmount} rate={rate}>
           {target > 0 && <label className="flex items-center gap-2 text-sm">
@@ -160,7 +159,7 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
             {[...new Set([currency, ...debtCurrencies])].map(c => <option key={c}>{c}</option>)}
           </select>} />
       </div>}
-      <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : `grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3`}>
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
           <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
         </label>
@@ -174,11 +173,11 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
             {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
-        <label className={`text-xs font-semibold ${embedded ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}
+        <label className="text-xs font-semibold sm:col-span-2">{tx('Not', 'Note')}
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
         </label>
       </div>
-      <div className={embedded ? "mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3" : "flex flex-wrap items-center gap-3 px-4 pb-4"}>
+      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
         {error && <span className="text-sm text-red-500">{error}</span>}
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
@@ -186,6 +185,4 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
         </div>
       </div>
   </>
-
-  return embedded ? content : <Card title={tx('Tahsilat ekle', 'Add payment')} icon={<Wallet size={16} color="color-mix(in srgb, #16A34A var(--im), #fff)" />} tint={TINT.payments}>{content}</Card>
 }

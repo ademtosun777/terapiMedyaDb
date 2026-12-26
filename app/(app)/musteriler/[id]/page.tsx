@@ -175,7 +175,7 @@ export default function CustomerCard() {
               <Link href={`/rapor/borc/${c.id}`} target="_blank" className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><FileText size={14} /> {tx('Bakiye Kartı', 'Balance Statement')}</Link>
               {finance && <button onClick={() => { setEditCompany(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Pencil size={13} /> {tx('Düzenle', 'Edit')}</button>}
               {finance && <button onClick={() => { setOrderForm('new'); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Sipariş', 'Order')}</button>}
-              {finance && <button onClick={() => { setShowForm(v => !v); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
+              {finance && <button onClick={() => { setShowForm(true); setMessage(null) }} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white bg-brand hover:opacity-90 inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat', 'Payment')}</button>}
               {finance && <button type="button" onClick={() => setAddingPlan(true)} className="px-3 py-1.5 rounded-xl text-sm font-medium bg-white border border-line hover:bg-bg inline-flex items-center gap-1.5"><Plus size={14} /> {tx('Tahsilat Planı', 'Add Collection Plan')}</button>}
             </div>
             <div className="flex max-w-full flex-wrap justify-end gap-2">
@@ -229,13 +229,15 @@ export default function CustomerCard() {
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       {showForm && finance && (
-        <PaymentForm tx={tx} companyId={c.id} balances={data.balances}
-          onCancel={() => setShowForm(false)}
-          onSaved={text => { setShowForm(false); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
+        <Modal title={tx('Tahsilat Ekle', 'Add Payment') + ' · ' + c.name} tint={TINT.payments} onClose={() => setShowForm(false)}>
+          <PaymentForm tx={tx} companyId={c.id} balances={data.balances}
+            onCancel={() => setShowForm(false)}
+            onSaved={text => { setShowForm(false); setMessage({ tone: 'green', text }); setReload(r => r + 1) }} />
+        </Modal>
       )}
 
       {showSelectedPayment && finance && selectedCurrency && (
-        <Modal title={tx('Seçili siparişlere tahsilat', 'Payment for selected orders')} onClose={() => setShowSelectedPayment(false)} wide>
+        <Modal title={tx('Seçili siparişlere tahsilat', 'Payment for selected orders')} tint={TINT.payments} onClose={() => setShowSelectedPayment(false)}>
           <PaymentForm tx={tx} companyId={c.id} balances={data.balances}
             selection={{ ids: selected.map(o => o.id), currency: selectedCurrency, amount: selectedAmount }}
             onCancel={() => setShowSelectedPayment(false)}
