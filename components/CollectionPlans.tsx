@@ -7,7 +7,7 @@ import { ClipboardList, Pencil, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/i18n'
 import { money, monthLabel, num, parseAmount } from '@/lib/format'
-import { EquivalentBox, PaymentModes, ReceivedMoney, useDayRate } from '@/components/ForeignPayment'
+import { EquivalentBox, PaymentModes, ReceivedMoney, RegularMoney, RemainingBox, useDayRate } from '@/components/PaymentParts'
 import { Button, Card, Modal, Notice, field } from '@/components/ui'
 
 export type CollectionMethod = 'withholding' | 'invoiced' | 'cash'
@@ -313,6 +313,7 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
   const [receivedAmount, setReceivedAmount] = useState('')
   const [closeFull, setCloseFull] = useState(false)
   const rate = useDayRate(foreign, receivedCurrency, 'TRY', date)
+  const regular = Math.max(0, parseAmount(amount) || 0)
   const received = parseAmount(receivedAmount)
   const credit = received && rate ? cents(received * rate) : null
 
@@ -369,6 +370,11 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
     {!canForeign && <Notice>{tx(
       `Müşteriden KDV dahil ${money(collected(plan, part, limit))} alınır. Buraya KDV hariç ${money(limit)} girilir, borçtan bu düşer.`,
       `The customer pays ${money(collected(plan, part, limit))} including VAT. Enter ${money(limit)} here, excluding VAT; this comes off the debt.`)}</Notice>}
+    {!foreign && <div className="mb-3 grid gap-3">
+      <RegularMoney tx={tx} title={canForeign ? undefined : tx('KDV hariç tutar', 'Amount excluding VAT')} currency="TRY" amount={amount} onAmount={setAmount} />
+      <RemainingBox tx={tx} of="part" currency="TRY" amount={regular} target={limit} applied={Math.min(regular, limit)} showReceived={canForeign}
+        overText={tx('bu kaleme sığmaz', 'does not fit this part')} overIsError />
+    </div>}
     {foreign && <div className="mb-3 grid gap-3">
       <ReceivedMoney tx={tx} debtCurrency="TRY" currency={receivedCurrency} onCurrency={setReceivedCurrency}
         amount={receivedAmount} onAmount={setReceivedAmount} rate={rate}>
@@ -387,8 +393,7 @@ export function CollectionPayment({ plan, part, limit, onClose, onSaved }: {
           .map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select></label>
       <label className="grid gap-1 text-sm">{tx('Tarih', 'Date')}<DateInput className={field} value={date} onChange={e => setDate(e.target.value)} /></label>
-      {!foreign && <label className="grid gap-1 text-sm">{tx('Tutar (TRY)', 'Amount (TRY)')}<input className={field} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>}
-      <label className={`grid gap-1 text-sm ${foreign ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}<input className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
+      <label className="grid gap-1 text-sm sm:col-span-2">{tx('Not', 'Note')}<input className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>
     {error && <Notice tone="red">{error}</Notice>}
   </Modal>

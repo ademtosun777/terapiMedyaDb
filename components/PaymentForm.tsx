@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Wallet } from 'lucide-react'
 import { DateInput } from '@/components/DateInput'
-import { EquivalentBox, PaymentModes, ReceivedMoney, receivedOptions, useDayRate } from '@/components/ForeignPayment'
+import { EquivalentBox, PaymentModes, ReceivedMoney, RegularMoney, RemainingBox, receivedOptions, useDayRate } from '@/components/PaymentParts'
 import { Button, Card, field } from '@/components/ui'
 import { TINT, money, num, parseAmount } from '@/lib/format'
 import { createClient } from '@/lib/supabase/client'
@@ -48,10 +48,13 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
   const target = selection ? selection.amount : Number(openBalances.find(b => b.currency === debtCurrency)?.remaining ?? 0)
   const applied = closeFull && target > 0 ? target : credit
 
+  const regular = Math.max(0, selection?.amount ?? (parseAmount(amount) || 0))
+
   function changeCurrency(next: string) {
     if (next === currency) return
     setCurrency(next)
-    setAmount(defaultAmount(next))
+    // An amount the user typed stays; the suggested one follows the currency.
+    if (amount === defaultAmount(currency)) setAmount(defaultAmount(next))
   }
 
   useEffect(() => {
@@ -126,6 +129,18 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
 
   const content = <>
       <PaymentModes tx={tx} foreign={foreign} onChange={changeMode} className={embedded ? 'mb-3' : 'px-4 pt-4 sm:max-w-lg'} />
+      {!foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
+        <RegularMoney tx={tx} currency={debtCurrency} currencies={[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])]}
+          onCurrency={selection ? undefined : changeCurrency} amount={selection ? num(selection.amount) : amount} onAmount={selection ? undefined : setAmount}>
+          {selection ? <p className="text-xs text-muted">{tx('Tutar seçtiğiniz siparişlerden geliyor.', 'The amount comes from the selected orders.')}</p>
+            : <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />
+              {tx('Açık siparişlere otomatik dağıt (en eski vadeden başlayarak)', 'Apply to open orders automatically (oldest due date first)')}
+            </label>}
+        </RegularMoney>
+        <RemainingBox tx={tx} of={selection ? 'orders' : 'customer'} currency={debtCurrency} amount={regular} target={target} applied={selection || auto ? Math.min(regular, target) : 0}
+          overText={tx('avans kalır', 'stays as an advance')} />
+      </div>}
       {foreign && <div className={embedded ? 'mb-3 grid gap-3' : 'grid gap-3 px-4 pt-4 lg:grid-cols-2'}>
         <ReceivedMoney tx={tx} debtCurrency={debtCurrency} currency={receivedCurrency} onCurrency={setPickedCurrency}
           amount={receivedAmount} onAmount={setReceivedAmount} rate={rate}>
@@ -145,7 +160,7 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
             {[...new Set([currency, ...debtCurrencies])].map(c => <option key={c}>{c}</option>)}
           </select>} />
       </div>}
-      <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : `grid gap-3 p-4 sm:grid-cols-2 ${foreign ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
+      <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : `grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3`}>
         <label className="text-xs font-semibold">{tx('Tarih', 'Date')}
           <DateInput value={date} onChange={e => setDate(e.target.value)} className={`${field} w-full mt-1`} />
         </label>
@@ -159,24 +174,11 @@ export function PaymentForm({ tx, companyId, balances, selection, embedded = fal
             {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
-        {!foreign && <><label className="text-xs font-semibold">{tx('Para birimi', 'Currency')}
-          <select value={currency} disabled={Boolean(selection)} onChange={e => changeCurrency(e.target.value)} className={`${field} w-full mt-1`}>
-            {[...new Set(['TRY', ...currencies, 'USD', 'EUR', 'GBP', 'AED'])].map(c => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-semibold">{tx('Tutar', 'Amount')}
-          <input inputMode="decimal" readOnly={Boolean(selection)} value={selection ? num(selection.amount) : amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" className={`${field} w-full mt-1 text-right tabular`} />
-        </label></>}
-        <label className={`text-xs font-semibold ${foreign && embedded ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}
+        <label className={`text-xs font-semibold ${embedded ? 'sm:col-span-2' : ''}`}>{tx('Not', 'Note')}
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx('ör. havale, dekont no', 'e.g. transfer, receipt no')} className={`${field} w-full mt-1`} />
         </label>
       </div>
       <div className={embedded ? "mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3" : "flex flex-wrap items-center gap-3 px-4 pb-4"}>
-        {!selection && !foreign && <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />
-          {tx('Açık siparişlere otomatik dağıt (en eski vadeden başlayarak)', 'Apply to open orders automatically (oldest due date first)')}
-        </label>}
-        {!selection && !foreign && !auto && <span className="text-xs text-muted">{tx('Dağıtılmazsa avans olarak kalır.', 'If not applied, it stays as an advance.')}</span>}
         {error && <span className="text-sm text-red-500">{error}</span>}
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={saving}>{tx('Vazgeç', 'Cancel')}</Button>
